@@ -18,7 +18,7 @@ Content-Transfer-Encoding: 8bit
 - Status „Bereit“ statt „Bereit – wirf!“ in allen Sprachen
 ---
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/homedarts-card.js      |  61 ++++-
+ .../homedarts/frontend/homedarts-card.js      |  64 ++++-
  .../homedarts/frontend/text/de.js             |   3 +-
  .../homedarts/frontend/text/en.js             |   3 +-
  .../homedarts/frontend/text/es.js             |   3 +-
@@ -43,20 +43,21 @@ Content-Transfer-Encoding: 8bit
  tests/__snapshots__/test_local_setup.ambr     |   5 +
  tests/__snapshots__/test_manual_board.ambr    |   5 +
  tests/frontend/building-blocks.test.mjs       |   4 +-
- tests/frontend/editors.test.mjs               |  12 +-
+ tests/frontend/editors.test.mjs               |  13 +-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
  tests/frontend/lobby.test.mjs                 |   1 +
  tests/frontend/more-players.test.mjs          |  93 +++++++
  tests/frontend/scoreboard-card.test.mjs       |   4 +-
  tests/frontend/status-card.test.mjs           |   6 +-
+ tests/frontend/strategy.test.mjs              |   2 +
  tests/test_journal.py                         |   4 +-
  tests/test_more_players.py                    | 238 ++++++++++++++++++
  tests/test_party_players.py                   |   6 +-
  tests/test_practice.py                        |   2 +-
  tests/test_practice_rules.py                  |   9 +-
  tests/test_tournament.py                      |   2 +-
- 39 files changed, 600 insertions(+), 94 deletions(-)
+ 40 files changed, 605 insertions(+), 95 deletions(-)
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/test_more_players.py
 
@@ -105,7 +106,7 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..3142c6a 100644
+index ed95c64..b80827b 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
 @@ -229,6 +229,8 @@ const LEADERBOARD_DEFAULTS = {
@@ -268,7 +269,15 @@ index ed95c64..3142c6a 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6463,6 +6487,7 @@ const FORMS = {
+@@ -6088,6 +6112,7 @@ const STRATEGY_SCOREBOARD = [
+   "idle_panels",
+   "fullscreen_button",
+   "keep_awake",
++  "visit_on_top",
+ ];
+ 
+ // The options set in the dashboard's settings, without the empty ones.
+@@ -6463,6 +6488,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -276,7 +285,16 @@ index ed95c64..3142c6a 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -7540,6 +7565,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -6579,7 +6605,7 @@ const strategyForm = (hass) => [
+     type: "expandable",
+     name: "scoreboard",
+     schema: [
+-      toggles(["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake"], SCOREBOARD_DEFAULTS),
++      toggles(["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top"], SCOREBOARD_DEFAULTS),
+       voiceField,
+       dartCallsField(),
+       toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
+@@ -7540,6 +7566,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -291,7 +309,7 @@ index ed95c64..3142c6a 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7626,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7593,10 +7627,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -306,7 +324,7 @@ index ed95c64..3142c6a 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -11313,8 +11350,9 @@ function createElements(Base) {
+@@ -11313,8 +11351,9 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
@@ -317,7 +335,7 @@ index ed95c64..3142c6a 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11500,6 +11538,7 @@ function createElements(Base) {
+@@ -11500,6 +11539,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -1091,7 +1109,7 @@ index e001b21..082daa8 100644
    const pill = $(german, "style").textContent.match(/\.pill \{[^}]*\}/)[0];
    assert.match(pill, /flex-shrink: 0; max-width: 100%;/);
 diff --git a/tests/frontend/editors.test.mjs b/tests/frontend/editors.test.mjs
-index 8b01f4a..8c2af81 100644
+index 8b01f4a..44c616b 100644
 --- a/tests/frontend/editors.test.mjs
 +++ b/tests/frontend/editors.test.mjs
 @@ -173,6 +173,7 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
@@ -1131,6 +1149,14 @@ index 8b01f4a..8c2af81 100644
    assert.equal(caller.schema[0].schema[0].default, true);
    // For blind and low-vision players: every dart, the route and the target, all off by default.
    assert.deepEqual(
+@@ -428,6 +432,7 @@ test("the dashboard strategy has an editor with the board and the title", async
+       ["idle", true],
+       ["fullscreen_button", true],
+       ["keep_awake", true],
++      ["visit_on_top", false],
+     ]
+   );
+   assert.equal(scoreboard.schema[1].name, "caller_voice");
 diff --git a/tests/frontend/languages.test.mjs b/tests/frontend/languages.test.mjs
 index 8aa08ea..41d3967 100644
 --- a/tests/frontend/languages.test.mjs
@@ -1364,6 +1390,26 @@ index bb851d6..4e0b1fe 100644
    assert.equal(text(card, ".detection .name"), "Erkennung");
    assert.equal(text(card, ".update-badge"), "Update auf 1.5.0");
    assert.deepEqual(cameraRows(card)[0], ["camera problem", "Kamera 1", "Störung", "Störung", "Kalibrieren"]);
+diff --git a/tests/frontend/strategy.test.mjs b/tests/frontend/strategy.test.mjs
+index c69c1af..572ee9e 100644
+--- a/tests/frontend/strategy.test.mjs
++++ b/tests/frontend/strategy.test.mjs
+@@ -427,6 +427,7 @@ test("the dashboard's settings choose the scoreboard's caller, keypad, games and
+       lobby_games: ["501", "cricket"],
+       idle_panels: [],
+       keep_awake: false,
++      visit_on_top: true,
+       title: "Not an option",
+       call_scores: null,
+     },
+@@ -443,6 +444,7 @@ test("the dashboard's settings choose the scoreboard's caller, keypad, games and
+       idle: false,
+       lobby_games: ["501", "cricket"],
+       keep_awake: false,
++      visit_on_top: true,
+     });
+   }
+   // Without settings, or with settings that are not an object, the card keeps its own defaults.
 diff --git a/tests/test_journal.py b/tests/test_journal.py
 index 3fda8bc..e53ed71 100644
 --- a/tests/test_journal.py
