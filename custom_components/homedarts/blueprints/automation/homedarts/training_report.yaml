@@ -1,0 +1,140 @@
+blueprint:
+  name: "HomeDarts: training report"
+  description: >-
+    Sends a summary of your training session at a fixed time, for example
+    a notification with your 3-dart average every evening. Days without
+    darts are skipped: the report checks the "Darts today" sensor of the
+    same board, so a finished session is not reported again the next day.
+
+
+    Your actions can use the variables `darts`, `average`, `highest`,
+    `scores_180`, `darts_today` and `summary` (a ready-made sentence in the
+    language of Home Assistant, from the session of the "Training darts"
+    sensor). To
+    start a new session every day, add "New training session" of your board
+    as the last action.
+
+
+    [Settings and examples in the guide](https://dennis-otto.github.io/homedarts-for-autodarts/automations.html#training-report)
+  domain: automation
+  author: Dennis Otto
+  source_url: https://github.com/Dennis-Otto/homedarts-for-autodarts/blob/main/blueprints/automation/homedarts/training_report.yaml
+  homeassistant:
+    min_version: "2026.8.0"
+  input:
+    schedule:
+      name: Schedule
+      icon: mdi:clock-outline
+      input:
+        report_time:
+          name: Time
+          description: >-
+            When the report is sent. Choose a time late in the day: darts
+            count for the day on which they are thrown.
+          default: "21:00:00"
+          selector:
+            time: {}
+        minimum_darts:
+          name: Minimum darts
+          description: Skip the report when fewer darts were thrown today.
+          default: 1
+          selector:
+            number:
+              min: 1
+              max: 1000
+              mode: box
+              unit_of_measurement: darts
+    statistics:
+      name: Statistics
+      icon: mdi:chart-box-outline
+      input:
+        darts_sensor:
+          name: Training darts
+          description: The "Training darts" sensor of your board.
+          selector:
+            entity:
+              filter:
+                - integration: homedarts
+                  domain: sensor
+                  unit_of_measurement: darts
+        average_sensor:
+          name: Training 3-dart average
+          description: The "Training 3-dart average" sensor of your board.
+          selector:
+            entity:
+              filter:
+                - integration: homedarts
+                  domain: sensor
+                  unit_of_measurement: points
+        highest_sensor:
+          name: Training highest visit
+          description: The "Training highest visit" sensor of your board.
+          selector:
+            entity:
+              filter:
+                - integration: homedarts
+                  domain: sensor
+                  unit_of_measurement: points
+        maximum_sensor:
+          name: Training 180s
+          description: The "Training 180s" sensor of your board.
+          selector:
+            entity:
+              filter:
+                - integration: homedarts
+                  domain: sensor
+                  unit_of_measurement: visits
+    report:
+      name: Report
+      icon: mdi:message-text
+      input:
+        report_actions:
+          name: Actions
+          description: For example a notification with the `summary`.
+          selector:
+            action: {}
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time
+    at: !input report_time
+
+variables:
+  darts_sensor: !input darts_sensor
+  average_sensor: !input average_sensor
+  highest_sensor: !input highest_sensor
+  maximum_sensor: !input maximum_sensor
+  minimum_darts: !input minimum_darts
+  darts: "{{ states(darts_sensor) | int(0) }}"
+  average: "{{ states(average_sensor) | float(0) | round(1) }}"
+  highest: "{{ states(highest_sensor) | int(0) }}"
+  scores_180: "{{ states(maximum_sensor) | int(0) }}"
+  # The "Darts today" sensor of the same board: the one with a daily goal.
+  darts_today: >-
+    {% set ns = namespace(darts=none) %}
+    {%- for entity in device_entities(device_id(darts_sensor) or '') %}
+    {%- if entity.startswith('sensor.') and state_attr(entity, 'goal_reached') is not none %}
+    {%- set ns.darts = states(entity) | int(0) %}
+    {%- endif %}
+    {%- endfor %}
+    {{- ns.darts }}
+  # In the language of Home Assistant from the "Training darts" sensor; in
+  # English where it has no summary, as with a release before the one that added it.
+  summary: >-
+    {% set spoken = state_attr(darts_sensor, 'summary') %}
+    {%- if spoken %}{{ spoken }}{% else %}{{ darts }} darts, 3-dart average {{
+    average }}, highest visit {{ highest }}{{
+    (', ' ~ scores_180 ~ ' × 180') if scores_180 > 0 else '' }}.{% endif %}
+
+conditions:
+  - alias: The session has darts to report
+    condition: template
+    value_template: "{{ darts > 0 }}"
+  - alias: Enough darts today, or in the session if the board has no darts today
+    condition: template
+    value_template: >-
+      {{ (darts_today if darts_today is not none else darts) >= minimum_darts }}
+
+actions: !input report_actions

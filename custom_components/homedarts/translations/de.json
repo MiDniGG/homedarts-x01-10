@@ -1,0 +1,2091 @@
+{
+  "title": "HomeDarts for Autodarts",
+  "config": {
+    "step": {
+      "user": {
+        "title": "HomeDarts einrichten",
+        "description": "Suche Autodarts-Boards im Netzwerk, gib eine Board-Adresse ein oder richte eine Dartscheibe ohne Autodarts ein.",
+        "menu_options": {
+          "takeover": "Boards der Integration Autodarts übernehmen",
+          "discover": "Boards im Netzwerk suchen",
+          "local": "Board-Adresse eingeben",
+          "manual": "Dartscheibe ohne Autodarts: jeden Dart selbst eingeben",
+          "granboard": "Granboard über Bluetooth (experimentell)"
+        }
+      },
+      "reconfigure": {
+        "title": "HomeDarts neu konfigurieren",
+        "description": "Suche das Board erneut oder ändere seine lokale Adresse. Das bestehende Board und seine Entitäten bleiben erhalten.",
+        "menu_options": {
+          "discover": "Boards im Netzwerk suchen",
+          "local": "Board-Adresse eingeben"
+        }
+      },
+      "reconfigure_manual": {
+        "title": "Autodarts-Board anschließen",
+        "description": "Deine Dartscheibe hat Autodarts bekommen? Schließe das Board an: Die Dartscheibe behält ihre Spiele, Statistiken, Entitäten und Dashboards und bekommt die Erkennung, die Kameras und die Steuerung des Boards.",
+        "menu_options": {
+          "discover": "Boards im Netzwerk suchen",
+          "local": "Board-Adresse eingeben"
+        }
+      },
+      "local": {
+        "title": "Lokales Board verbinden",
+        "description": "Gib die IP-Adresse oder den Hostnamen des Board Managers ein, ohne http:// und ohne Port. Das Board muss bereits im Board Manager eingerichtet sein.",
+        "data": {
+          "host": "Board-IP oder Hostname",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des PCs mit dem Autodarts Board Manager, zum Beispiel 192.168.1.50. Ohne http:// und ohne Port.",
+          "port": "API-Port des Board Managers, normalerweise 3180."
+        }
+      },
+      "manual": {
+        "title": "Dartscheibe ohne Autodarts",
+        "description": "Für eine Dartscheibe ohne automatische Erkennung: Du gibst jeden Dart auf dem Tastenfeld der Karten ein, und die Spiele, die Trainingseinheiten und alle Statistiken funktionieren wie mit Autodarts.",
+        "data": {
+          "name": "Name"
+        },
+        "data_description": {
+          "name": "Benennt das Board, sein Gerät und seine Entitäten, zum Beispiel Dartscheibe oder Keller."
+        }
+      },
+      "granboard": {
+        "title": "Granboard über Bluetooth",
+        "description": "Wähle das Granboard, das Bluetooth von Home Assistant sieht. Seine Darts zählen wie auf einer Dartscheibe ohne Autodarts.",
+        "data": {
+          "address": "Granboard"
+        },
+        "data_description": {
+          "address": "Schalte das Board ein: Home Assistant findet es über einen Bluetooth-Adapter oder einen ESPHome-Bluetooth-Proxy in Reichweite."
+        }
+      },
+      "granboard_confirm": {
+        "title": "Granboard über Bluetooth (experimentell)",
+        "description": "Home Assistant empfängt die Darts des Granboards mit der Adresse {address} und spielt damit die Spiele, das Training und die Statistiken wie auf einer Dartscheibe ohne Autodarts. Die Taste des Boards gibt an den nächsten Spieler weiter, und das Tastenfeld der Karten korrigiert weiterhin einen Dart. Die Unterstützung des Granboards ist experimentell: Melde bitte ein Feld, das falsch zählt.",
+        "data": {
+          "name": "Name"
+        },
+        "data_description": {
+          "name": "Benennt das Board, sein Gerät und seine Entitäten, zum Beispiel Granboard oder Keller."
+        }
+      },
+      "discover": {
+        "title": "Board auswählen",
+        "description": "Autodarts hat diese Boards für dein Netzwerk gefunden. Die Suche nutzt denselben Dienst wie die Board-Manager-App und sieht deine öffentliche IP-Adresse. Anschließend wird das Board lokal verbunden, ohne Autodarts-Anmeldung.",
+        "data": {
+          "board_id": "Board"
+        },
+        "data_description": {
+          "board_id": "Bereits eingerichtete Boards werden nicht angezeigt."
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Autodarts-Board gefunden",
+        "description": "Autodarts-Board unter {host} hinzufügen? Board Manager {version}, {cameras} Kameras. Es funktioniert lokal, ohne Autodarts-Anmeldung."
+      },
+      "takeover": {
+        "title": "Von Autodarts übernehmen",
+        "description": "HomeDarts for Autodarts ist der neue Name der Integration Autodarts. Diese Boards sind noch unter dem alten Namen eingerichtet:\n\n{boards}\n\nBeim Übernehmen bleibt alles erhalten: die Einstellungen, die Entitäten mit ihren IDs, ihrem Verlauf und ihren Statistiken, das Training, die Spiele und die Berichte, die Highlights, Exporte und Sprachpakete und die Karten in deinen Dashboards. Danach werden die alte Integration und ihre Dateien entfernt. Automationen und Skripte, die ihre Aktionen aufrufen, etwa `autodarts.start_game`, brauchen den neuen Namen, `homedarts.start_game`: Eine Reparatur listet sie auf. Starte Home Assistant danach neu."
+      }
+    },
+    "error": {
+      "invalid_host": "Gib nur eine IP-Adresse oder einen Hostnamen ein.",
+      "cannot_connect_local": "Der lokale Board Manager ist nicht erreichbar oder liefert keine gültigen Daten.",
+      "board_not_configured": "Im Board Manager ist noch keine Board-ID eingerichtet. Schließe dort zuerst die Einrichtung des Boards ab.",
+      "no_boards_found": "Es wurden keine neuen Boards automatisch gefunden. Gib stattdessen die Board-Adresse ein.",
+      "discovery_failed": "Die Board-Suche ist gerade nicht erreichbar. Gib stattdessen die Board-Adresse ein.",
+      "board_access_denied": "Das Board verweigert den Zugriff (HTTP 401 oder 403). Der Board Manager braucht keine Anmeldung; prüfe Proxys und Firewalls zwischen Home Assistant und dem Board."
+    },
+    "abort": {
+      "already_configured": "Dieses Autodarts-Board ist bereits eingerichtet.",
+      "wrong_board": "Diese Adresse gehört zu einem anderen Board.",
+      "reconfigure_successful": "Die Konfiguration wurde aktualisiert.",
+      "cannot_connect_local": "Das im Netzwerk gemeldete Board antwortet nicht. Prüfe, ob der Board Manager läuft.",
+      "board_not_configured": "Im Board Manager ist noch keine Board-ID eingerichtet. Schließe dort zuerst die Einrichtung des Boards ab.",
+      "already_in_progress": "Die Einrichtung dieses Boards läuft bereits.",
+      "address_updated": "Dieses Autodarts-Board ist bereits eingerichtet. Seine Adresse wurde aktualisiert, und die Integration wird neu geladen.",
+      "board_connected": "Das Autodarts-Board ist angeschlossen. Die Dartscheibe behält ihre Spiele, Statistiken und Dashboards, und die Integration lädt neu.",
+      "no_granboards": "Bluetooth von Home Assistant sieht kein Granboard, das noch nicht eingerichtet ist. Schalte das Board ein, halte es in Reichweite eines Bluetooth-Adapters oder eines ESPHome-Bluetooth-Proxys und versuche es erneut.",
+      "nothing_to_take_over": "Es gibt kein Board der Integration Autodarts mehr zum Übernehmen."
+    },
+    "flow_title": "{name}",
+    "create_entry": {
+      "default": "Das Board ist eingerichtet. Für ein fertiges Dashboard mit Anzeigetafel, Training und Statistik öffne **Einstellungen → Dashboards → Dashboard hinzufügen** und wähle **HomeDarts**."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HomeDarts-Optionen",
+        "description": "**Eigene Trainingspläne** kommen zu den fertigen Plänen des Scoreboards hinzu; einer mit `weekdays` wird an diesen Tagen zum Plan des Tages.\n\n**Online-Matches (experimentell, nur Autodarts-Boards):** Die Integration sieht die Darts auf deinem Board, aber nicht das Spiel eines Online-Matches auf play.autodarts.io. Die Browser-Erweiterung Tools for Autodarts kann dessen Momente wie ein Überwerfen, einen Game Shot oder eine 180 an Home Assistant senden. Diese Momente kommen als Board-Ereignisse an, deren Typ mit `online_` beginnt.",
+        "data": {
+          "online_bridge": "Online-Matches von Tools for Autodarts empfangen",
+          "online_bridge_remote": "Aufrufe von außerhalb deines Heimnetzes annehmen",
+          "online_bridge_new_address": "Neue geheime Adresse erzeugen",
+          "plans": "Eigene Trainingspläne"
+        },
+        "data_description": {
+          "online_bridge": "Öffnet eine geheime Webhook-Adresse für die Browser-Erweiterung. Der nächste Schritt zeigt sie.",
+          "online_bridge_remote": "Nur für eine https-Adresse über Home Assistant Cloud oder deine eigene Domain. Aus: Nur Geräte in deinem Heimnetz können die Adresse aufrufen.",
+          "online_bridge_new_address": "Die bisherige Adresse funktioniert dann nicht mehr. Trage die neue in Tools for Autodarts ein.",
+          "plans": "Eine Liste in YAML: jeder Plan mit einem `name`, seinen `steps` und, wenn du möchtest, den `weekdays`, an denen er der Plan des Tages ist. Die Seite Trainingspläne der Dokumentation hat ein Beispiel. Eine leere Liste bedeutet keine Pläne. Die Trainingskarte hat dafür auch einen Editor."
+        }
+      },
+      "online_bridge": {
+        "title": "Adresse für Tools for Autodarts",
+        "description": "Nach dem Absenden nimmt Home Assistant unter dieser geheimen Adresse Momente von Online-Matches an:\n\n`{url}`\n\nSchalte in Tools for Autodarts **WLED** ein, wähle **Import CSV** und füge die Zeilen unten ein. Jede Zeile legt einen Effekt vom Typ URL an, der die Adresse mit `?event=` und seinem Trigger aufruft. Importiere nur die Zeilen, die du brauchst: Tools for Autodarts spielt pro Trigger einen Effekt und wählt zufällig einen aus, wenn sich mehrere einen Trigger teilen.\n\n```\n{effects}\n```\n\nDer Sensor *Letztes Ereignis der Online-Brücke* zeigt den zuletzt angekommenen Moment. Behalte die Adresse für dich: Wer sie kennt, kann deinem Home Assistant Momente eines Spiels senden."
+      }
+    },
+    "error": {
+      "plans_list": "Die Pläne sind eine Liste von höchstens {plans} Plänen. Beginne jeden Plan mit `- name:`.",
+      "plan_fields": "Plan {plan} ist nicht gültig: Ein Plan hat einen `name`, seine `steps` und, wenn du möchtest, `weekdays`, sonst nichts.",
+      "plan_name": "Plan {plan} braucht einen `name` mit 1 bis 40 Zeichen.",
+      "plan_name_taken": "Plan {plan}: Der Name {value} gehört schon einem anderen Plan oder einem, der mit HomeDarts kommt. Jeder Plan braucht einen eigenen Namen.",
+      "plan_steps": "Plan {plan} braucht eine Liste mit 1 bis 12 `steps`.",
+      "plan_weekdays": "Plan {plan}: {value} ist kein Wochentag. Schreibe die `weekdays` als Liste aus monday bis sunday.",
+      "step_fields": "Plan {plan}, Schritt {step} ist nicht gültig: Ein Schritt hat einen `drill`, höchstens eines von `darts`, `rounds` und `until` und `options` nur im Checkout-Training.",
+      "step_drill": "Plan {plan}, Schritt {step}: {value} ist kein Trainingsspiel. Schreibe eines von {drills}.",
+      "step_limits": "Plan {plan}, Schritt {step} hat mehr als eine Grenze. Behalte eines von `darts`, `rounds` und `until`.",
+      "step_limit": "Plan {plan}, Schritt {step}: `darts` ist eine ganze Zahl von 1 bis 1000, `rounds` eine von 1 bis 300, und `until` kann nur `finished` sein.",
+      "step_endless": "Plan {plan}, Schritt {step}: {value} endet nie von selbst und braucht `darts` oder `rounds`.",
+      "step_options": "Plan {plan}, Schritt {step}: Nur `checkout` hat `options`, ein `low` und ein `high` von 2 bis 170 mit einem Finish aus drei Darts dazwischen."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "board_event": {
+        "name": "Letztes Ereignis"
+      },
+      "last_throw": {
+        "name": "Letzter Dart"
+      },
+      "num_throws": {
+        "name": "Darts in der Aufnahme"
+      },
+      "local_status": {
+        "name": "Erkennungsstatus",
+        "state": {
+          "offline": "Offline",
+          "starting": "Startet",
+          "stopping": "Stoppt",
+          "stopped": "Gestoppt",
+          "throw": "Bereit zum Werfen",
+          "takeout": "Entnahme",
+          "takeout_in_progress": "Darts werden entnommen",
+          "calibrating": "Kalibrierung läuft",
+          "error": "Fehler",
+          "manual": "Eingabe von Hand"
+        }
+      },
+      "last_throw_score": {
+        "name": "Punkte letzter Dart"
+      },
+      "local_visit_score": {
+        "name": "Erkannte Aufnahmepunkte"
+      },
+      "detection_fps": {
+        "name": "Erkennungsbildrate"
+      },
+      "camera_fps": {
+        "name": "Bildrate Kamera {number}"
+      },
+      "training_darts": {
+        "name": "Training Darts"
+      },
+      "training_triples": {
+        "name": "Training Triples"
+      },
+      "training_bulls": {
+        "name": "Training Bull-Treffer"
+      },
+      "training_scores_180": {
+        "name": "Training 180er"
+      },
+      "training_points": {
+        "name": "Training Punkte"
+      },
+      "training_doubles": {
+        "name": "Training Doubles"
+      },
+      "training_misses": {
+        "name": "Training Fehlwürfe"
+      },
+      "training_visits": {
+        "name": "Training Aufnahmen"
+      },
+      "training_scores_100": {
+        "name": "Training 100+ Aufnahmen"
+      },
+      "training_scores_140": {
+        "name": "Training 140+ Aufnahmen"
+      },
+      "training_average": {
+        "name": "Training 3-Dart-Average"
+      },
+      "training_highest_visit": {
+        "name": "Training höchste Aufnahme"
+      },
+      "training_started": {
+        "name": "Beginn der Trainingssession"
+      },
+      "cpu_usage": {
+        "name": "CPU-Auslastung"
+      },
+      "memory_usage": {
+        "name": "Speichernutzung"
+      },
+      "training_last_session": {
+        "name": "Average der letzten Session"
+      },
+      "host_os": {
+        "name": "Betriebssystem"
+      },
+      "host_processor": {
+        "name": "Prozessor"
+      },
+      "vision_version": {
+        "name": "Version der Erkennungssoftware"
+      },
+      "calibration_error": {
+        "name": "Kalibrierungsabweichung"
+      },
+      "practice_remaining": {
+        "name": "Übungsspiel Restpunkte"
+      },
+      "practice_checkout": {
+        "name": "Übungsspiel Checkout-Weg"
+      },
+      "practice_target": {
+        "name": "Übungsspiel Ziel"
+      },
+      "practice_first_9_average": {
+        "name": "Übungsspiel First-9-Average"
+      },
+      "practice_checkout_rate": {
+        "name": "Übungsspiel Checkout-Quote"
+      },
+      "practice_doubles_rate": {
+        "name": "Übungsspiel Doppelquote"
+      },
+      "practice_legs_played": {
+        "name": "Übungsspiel gespielte Legs"
+      },
+      "correction_rate": {
+        "name": "Korrekturquote der Erkennung"
+      },
+      "personal_best": {
+        "name": "Letzte Bestleistung"
+      },
+      "darts_today": {
+        "name": "Darts heute"
+      },
+      "training_streak": {
+        "name": "Trainingsserie"
+      },
+      "player_profiles": {
+        "name": "Spielerprofile"
+      },
+      "last_match": {
+        "name": "Letztes Match"
+      },
+      "favourite_double": {
+        "name": "Lieblingsdouble"
+      },
+      "online_bridge_last_event": {
+        "name": "Letztes Ereignis der Online-Brücke"
+      },
+      "weekly_report": {
+        "name": "Wochenbericht"
+      },
+      "achievements": {
+        "name": "Erfolge"
+      },
+      "tournament": {
+        "name": "Turnier",
+        "state": {
+          "no_tournament": "Kein Turnier",
+          "round_1": "Runde 1",
+          "round_2": "Runde 2",
+          "round_3": "Runde 3",
+          "round_4": "Runde 4",
+          "round_5": "Runde 5",
+          "round_6": "Runde 6",
+          "round_7": "Runde 7",
+          "round_of_32": "Sechzehntelfinale",
+          "round_of_16": "Achtelfinale",
+          "quarter_final": "Viertelfinale",
+          "semi_final": "Halbfinale",
+          "third_place": "Spiel um Platz 3",
+          "final": "Finale",
+          "winners_round_1": "Gewinnerrunde 1",
+          "winners_round_2": "Gewinnerrunde 2",
+          "winners_round_3": "Gewinnerrunde 3",
+          "winners_round_4": "Gewinnerrunde 4",
+          "winners_final": "Finale der Gewinner",
+          "losers_round_1": "Verliererrunde 1",
+          "losers_round_2": "Verliererrunde 2",
+          "losers_round_3": "Verliererrunde 3",
+          "losers_round_4": "Verliererrunde 4",
+          "losers_round_5": "Verliererrunde 5",
+          "losers_round_6": "Verliererrunde 6",
+          "losers_round_7": "Verliererrunde 7",
+          "losers_final": "Finale der Verlierer",
+          "grand_final": "Großes Finale",
+          "grand_final_reset": "Entscheidungsfinale",
+          "finished": "Beendet"
+        },
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "playing": "Match läuft",
+              "waiting": "Wartet auf das nächste Match",
+              "finished": "Beendet"
+            }
+          },
+          "format": {
+            "name": "Format",
+            "state": {
+              "round_robin": "Jeder gegen jeden",
+              "knockout": "K.-o.-System",
+              "double_knockout": "Doppel-K.-o.-System",
+              "groups_knockout": "Gruppen und K.-o.-System"
+            }
+          }
+        }
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Erkennung starten"
+      },
+      "stop": {
+        "name": "Erkennung stoppen"
+      },
+      "reset": {
+        "name": "Erkennung zurücksetzen"
+      },
+      "restart": {
+        "name": "Board Manager neu starten"
+      },
+      "calibrate": {
+        "name": "Automatische Kalibrierung starten"
+      },
+      "connect": {
+        "name": "Cloud-Verbindung herstellen"
+      },
+      "disconnect": {
+        "name": "Cloud-Verbindung trennen"
+      },
+      "start_streams": {
+        "name": "Kamerastreams starten"
+      },
+      "stop_streams": {
+        "name": "Kamerastreams stoppen"
+      },
+      "calibrate_camera": {
+        "name": "Kamera {number} kalibrieren"
+      },
+      "reset_training": {
+        "name": "Neue Trainingssession"
+      },
+      "practice_new_leg": {
+        "name": "Übungsspiel neues Leg"
+      },
+      "practice_new_match": {
+        "name": "Übungsspiel neues Match"
+      },
+      "tournament_start": {
+        "name": "Turnier starten"
+      },
+      "tournament_next_match": {
+        "name": "Nächstes Turniermatch"
+      },
+      "tournament_stop": {
+        "name": "Turnier beenden"
+      }
+    },
+    "switch": {
+      "detection": {
+        "name": "Erkennung"
+      },
+      "upstream": {
+        "name": "Cloud-Verbindung"
+      },
+      "auto_calibrate_on_start": {
+        "name": "Beim Start kalibrieren"
+      },
+      "auto_calibrate": {
+        "name": "Automatisch nachkalibrieren"
+      },
+      "auto_distortion": {
+        "name": "Verzerrungskorrektur"
+      },
+      "free_stuck_takeout": {
+        "name": "Hängende Entnahme lösen"
+      },
+      "training_session": {
+        "name": "Trainingssession"
+      },
+      "training_auto_start": {
+        "name": "Sessions automatisch starten"
+      },
+      "practice_double_out": {
+        "name": "Übungsspiel Double-Out"
+      },
+      "practice_double_in": {
+        "name": "Übungsspiel Double-In"
+      },
+      "practice_bull_off": {
+        "name": "Übungsspiel Ausbullen"
+      },
+      "practice_bull_off_distance": {
+        "name": "Übungsspiel Ausbullen nach Abstand"
+      },
+      "practice_personal_routes": {
+        "name": "Übungsspiel persönliche Checkout-Wege"
+      },
+      "practice_teams": {
+        "name": "Übungsspiel Teams"
+      },
+      "achievements_enabled": {
+        "name": "Erfolge freischalten"
+      },
+      "tournament_third_place": {
+        "name": "Turnier Spiel um Platz 3"
+      },
+      "tournament_random_draw": {
+        "name": "Turnier zufällige Auslosung"
+      },
+      "practice_manual_entry": {
+        "name": "Übungsspiel manuelle Eingabe"
+      },
+      "practice_three_in_a_bed": {
+        "name": "Übungsspiel Wild Mouse Three in a Bed"
+      },
+      "practice_bermuda_halve_on_miss": {
+        "name": "Übungsspiel Bermuda halbieren ohne Treffer"
+      }
+    },
+    "select": {
+      "standby_minutes": {
+        "name": "Kamera-Standby",
+        "state": {
+          "5": "5 Minuten",
+          "10": "10 Minuten",
+          "15": "15 Minuten",
+          "30": "30 Minuten",
+          "60": "60 Minuten"
+        }
+      },
+      "practice_game": {
+        "name": "Übungsspiel",
+        "state": {
+          "off": "Aus",
+          "301": "301",
+          "501": "501",
+          "701": "701",
+          "around_the_clock": "Around the Clock",
+          "doubles": "Doppeltraining",
+          "checkout": "Checkout-Training",
+          "bobs_27": "Bob's 27",
+          "cricket": "Cricket",
+          "101": "101",
+          "901": "901",
+          "1001": "1001",
+          "shanghai": "Shanghai",
+          "halve_it": "Halve-It",
+          "killer": "Killer",
+          "cut_throat": "Cut-Throat Cricket",
+          "tactics": "Tactics",
+          "wild_mouse": "Wild Mouse",
+          "random_cricket": "Random Cricket",
+          "hidden_cricket": "Hidden Cricket",
+          "golf": "Golf",
+          "baseball": "Baseball",
+          "count_up": "Count-Up",
+          "bermuda": "Bermuda",
+          "round_the_world": "Round the World",
+          "gotcha": "Gotcha",
+          "checkout_121": "121-Checkout",
+          "catch_40": "Catch 40",
+          "jdc_challenge": "JDC Challenge",
+          "singles": "Singles-Training"
+        }
+      },
+      "practice_in_mode": {
+        "name": "Übungsspiel In-Modus",
+        "state": {
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_out_mode": {
+        "name": "Übungsspiel Out-Modus",
+        "state": {
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_bull_mode": {
+        "name": "Übungsspiel Bull-Modus",
+        "state": {
+          "25_50": "25/50",
+          "50_50": "50/50"
+        }
+      },
+      "weekly_report_day": {
+        "name": "Tag des Wochenberichts",
+        "state": {
+          "monday": "Montag",
+          "tuesday": "Dienstag",
+          "wednesday": "Mittwoch",
+          "thursday": "Donnerstag",
+          "friday": "Freitag",
+          "saturday": "Samstag",
+          "sunday": "Sonntag"
+        }
+      },
+      "practice_golf_holes": {
+        "name": "Übungsspiel Golf-Löcher"
+      },
+      "practice_round_the_world_order": {
+        "name": "Übungsspiel Round-the-World-Reihenfolge",
+        "state": {
+          "ascending": "1 bis 20, Bull",
+          "descending": "20 bis 1, Bull",
+          "random": "Zufällig, Bull"
+        }
+      },
+      "tournament_format": {
+        "name": "Turnierformat",
+        "state": {
+          "round_robin": "Jeder gegen jeden",
+          "knockout": "K.-o.-System",
+          "double_knockout": "Doppel-K.-o.-System",
+          "groups_knockout": "Gruppen und K.-o.-System"
+        }
+      },
+      "tournament_game": {
+        "name": "Turnierspiel",
+        "state": {
+          "101": "101",
+          "301": "301",
+          "501": "501",
+          "701": "701",
+          "901": "901",
+          "1001": "1001",
+          "cricket": "Cricket",
+          "cut_throat": "Cut-Throat Cricket",
+          "tactics": "Tactics",
+          "wild_mouse": "Wild Mouse",
+          "random_cricket": "Random Cricket",
+          "hidden_cricket": "Hidden Cricket"
+        }
+      }
+    },
+    "number": {
+      "training_idle_timeout": {
+        "name": "Session-Timeout"
+      },
+      "practice_players": {
+        "name": "Übungsspiel Spielerzahl"
+      },
+      "practice_legs": {
+        "name": "Übungsspiel Legs zum Satzgewinn"
+      },
+      "practice_sets": {
+        "name": "Übungsspiel Sätze zum Sieg"
+      },
+      "training_daily_goal": {
+        "name": "Tagesziel"
+      },
+      "practice_start": {
+        "name": "Übungsspiel Startpunkte Spieler {number}"
+      },
+      "practice_max_rounds": {
+        "name": "Übungsspiel maximale Runden"
+      },
+      "practice_max_players": {
+        "name": "Übungsspiel maximale Spieler"
+      },
+      "practice_count_up_rounds": {
+        "name": "Übungsspiel Count-Up-Runden"
+      },
+      "practice_gotcha_target": {
+        "name": "Übungsspiel Gotcha-Zielpunktzahl"
+      },
+      "tournament_groups": {
+        "name": "Turniergruppen"
+      },
+      "tournament_advance": {
+        "name": "Turnier Weiter je Gruppe"
+      },
+      "tournament_pause": {
+        "name": "Turnierpause"
+      },
+      "tournament_summary": {
+        "name": "Turnier Dauer der Zusammenfassung"
+      },
+      "practice_bot_level": {
+        "name": "Übungsspiel Bot-Stärke"
+      },
+      "practice_bot_delay": {
+        "name": "Übungsspiel Bot-Pause"
+      }
+    },
+    "binary_sensor": {
+      "local_connected": {
+        "name": "Lokale Verbindung"
+      },
+      "granboard_connected": {
+        "name": "Granboard-Verbindung"
+      },
+      "hand_detected": {
+        "name": "Hand erkannt"
+      },
+      "image_stable": {
+        "name": "Bild stabil"
+      },
+      "takeout_partial": {
+        "name": "Darts teilweise entfernt"
+      },
+      "takeout_full": {
+        "name": "Darts vollständig entfernt"
+      },
+      "cameras_active": {
+        "name": "Kameras aktiv"
+      },
+      "calibrating": {
+        "name": "Kalibrierung läuft"
+      },
+      "realtime_connected": {
+        "name": "Echtzeitverbindung"
+      },
+      "camera_problem": {
+        "name": "Kamerastörung"
+      },
+      "individual_camera_problem": {
+        "name": "Störung Kamera {number}"
+      },
+      "cloud_link": {
+        "name": "Cloud-Verbindung"
+      },
+      "calibration_problem": {
+        "name": "Kalibrierungsproblem"
+      }
+    },
+    "camera": {
+      "board_camera": {
+        "name": "Kamera {number}"
+      }
+    },
+    "event": {
+      "board_events": {
+        "name": "Ereignisse",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "dart_detected": "Dart erkannt",
+              "dart_corrected": "Dart korrigiert",
+              "takeout_started": "Entnahme begonnen",
+              "takeout_finished": "Entnahme abgeschlossen",
+              "stuck_hand": "Hängende Hand",
+              "stuck_hand_cleared": "Hängende Hand gelöst",
+              "status_changed": "Status geändert",
+              "visit_thrown": "Aufnahme geworfen",
+              "visit_completed": "Aufnahme abgeschlossen",
+              "session_started": "Session gestartet",
+              "session_ended": "Session beendet",
+              "bust": "Überworfen",
+              "leg_won": "Leg gewonnen",
+              "match_won": "Match gewonnen",
+              "turn_changed": "Spielerwechsel",
+              "game_started": "Spiel gestartet",
+              "game_ended": "Spiel beendet",
+              "drill_finished": "Trainingsspiel beendet",
+              "plan_step_finished": "Schritt des Trainingsplans beendet",
+              "plan_finished": "Trainingsplan beendet",
+              "checkout_attempt": "Checkout-Versuch",
+              "personal_best": "Bestleistung",
+              "daily_goal_reached": "Tagesziel erreicht",
+              "bull_off_won": "Ausbullen gewonnen",
+              "tournament_started": "Turnier gestartet",
+              "tournament_match_finished": "Turniermatch beendet",
+              "tournament_finished": "Turnier beendet",
+              "online_game_on": "Online: Game on",
+              "online_visit": "Online: Aufnahme",
+              "online_dart": "Online: Dart",
+              "online_busted": "Online: überworfen",
+              "online_game_shot": "Online: Game Shot",
+              "online_match_shot": "Online: Match Shot",
+              "online_bull_off": "Online: Ausbullen beginnt",
+              "online_tournament_ready": "Online: Turniermatch bereit",
+              "online_match_left": "Online: Match verlassen",
+              "weekly_report": "Wochenbericht",
+              "achievement_unlocked": "Erfolg freigeschaltet",
+              "visit_undone": "Aufnahme zurückgenommen",
+              "player_renamed": "Spieler umbenannt"
+            }
+          },
+          "achievement": {
+            "name": "Erfolg",
+            "state": {
+              "maximum": "180",
+              "ton_plus": "100+-Aufnahmen",
+              "ton_forty": "140+-Aufnahmen",
+              "high_finish": "High Finish",
+              "short_leg": "Kurzes Leg",
+              "nine_darter": "Neun-Darter",
+              "legs_won": "Gewonnene Legs",
+              "matches_won": "Gewonnene Matches",
+              "hat_trick": "Hattrick",
+              "all_doubles": "Alle Doubles",
+              "cricket_nine": "Neun Marks",
+              "shanghai": "Shanghai",
+              "around_the_clock": "Around the Clock",
+              "bobs_27": "Bob's 27",
+              "streak": "Serie",
+              "darts_thrown": "Geworfene Darts",
+              "plans_finished": "Trainingspläne"
+            }
+          },
+          "mode": {
+            "name": "Modus",
+            "state": {
+              "practice": "Übung",
+              "match": "Match",
+              "party": "Partyspiel",
+              "training": "Trainingsspiel",
+              "tournament": "Turnier"
+            }
+          },
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "manual": "Von Hand",
+              "new_session": "Neue Session",
+              "first_dart": "Erster Dart",
+              "idle": "Inaktiv",
+              "won": "Gewonnen",
+              "stopped": "Gestoppt",
+              "replaced": "Ersetzt"
+            }
+          }
+        }
+      }
+    },
+    "update": {
+      "board_software": {
+        "name": "Software"
+      }
+    },
+    "text": {
+      "practice_player": {
+        "name": "Übungsspiel Spieler {number}"
+      },
+      "tournament_players": {
+        "name": "Turnierspieler",
+        "state_attributes": {
+          "players": {
+            "name": "Spieler"
+          }
+        }
+      }
+    },
+    "calendar": {
+      "training_calendar": {
+        "name": "Trainingskalender"
+      }
+    },
+    "time": {
+      "weekly_report_time": {
+        "name": "Uhrzeit des Wochenberichts"
+      }
+    }
+  },
+  "exceptions": {
+    "action_failed": {
+      "message": "Das Board hat die Aktion nicht angenommen. Prüfe die Verbindung zum Board Manager und versuche es erneut."
+    },
+    "board_unavailable": {
+      "message": "Der Board Manager antwortet nicht."
+    },
+    "wrong_board": {
+      "message": "Die eingerichtete Adresse gehört zu einem anderen Board."
+    },
+    "no_local_address": {
+      "message": "Gib die lokale Adresse des Board Managers ein: Öffne das Menü dieses Eintrags und wähle Neu konfigurieren."
+    },
+    "no_board": {
+      "message": "Es ist kein Autodarts-Board mit lokaler Verbindung geladen."
+    },
+    "several_boards": {
+      "message": "Es sind mehrere Autodarts-Boards eingerichtet. Wähle das Board."
+    },
+    "duplicate_player": {
+      "message": "{name} steht mehrfach in der Spielerliste. Jeder Spieler braucht einen eigenen Namen."
+    },
+    "invalid_player_name": {
+      "message": "Ein Spielername darf keine geschweiften Klammern, kein Prozentzeichen, keine Raute (#) und keine Steuerzeichen enthalten."
+    },
+    "name_too_long": {
+      "message": "„{name}“ ist zu lang für einen Spielernamen, der höchstens {limit} Zeichen hat."
+    },
+    "killer_players": {
+      "message": "Killer braucht mindestens zwei Spieler."
+    },
+    "unknown_player": {
+      "message": "Es gibt kein Spielerprofil mit dem Namen {name}."
+    },
+    "player_in_tournament": {
+      "message": "{name} spielt im Turnier mit. Beende das Turnier, bevor du den Spieler umbenennst, zusammenführst oder löschst."
+    },
+    "merge_in_play": {
+      "message": "{name} und {other} spielen beide im laufenden Match. Führe sie zusammen, wenn es vorbei ist."
+    },
+    "board_access_denied": {
+      "message": "Der Board Manager verweigert den Zugriff. Er braucht normalerweise keine Anmeldung; prüfe Proxys und Firewalls zwischen Home Assistant und dem Board."
+    },
+    "unsupported_response": {
+      "message": "Der Board Manager antwortet in einem Format, das diese Version der Integration nicht versteht."
+    },
+    "storage_newer": {
+      "message": "Das gespeicherte Training dieses Boards stammt aus einer neueren Version der Integration. Installiere diese Version wieder oder stelle ein Backup wieder her; die gespeicherten Daten bleiben unverändert."
+    },
+    "storage_unreadable": {
+      "message": "Das gespeicherte Training dieses Boards kann gerade nicht gelesen werden. Home Assistant versucht es erneut; die gespeicherten Daten bleiben unverändert."
+    },
+    "storage_invalid": {
+      "message": "Das gespeicherte Training dieses Boards kann nicht wiederhergestellt werden. Bitte melde das als Fehler; die gespeicherten Daten bleiben unverändert."
+    },
+    "not_supported": {
+      "message": "Dieses Board unterstützt die Aktion nicht."
+    },
+    "export_folder": {
+      "message": "Der Exportordner {folder} darf nicht versteckt sein, und Home Assistant muss dort Schreiben erlauben: in www, den Medienordnern und den Ordnern aus allowlist_external_dirs."
+    },
+    "export_failed": {
+      "message": "Der Export konnte nicht geschrieben werden: {error}"
+    },
+    "highlight_camera_missing": {
+      "message": "Die Kamera {camera} gibt es nicht, oder sie ist deaktiviert. Die Kameras eines Autodarts-Boards sind deaktiviert, bis du sie auf der Seite des Boards aktivierst."
+    },
+    "highlight_camera_unavailable": {
+      "message": "Die Kamera {camera} ist nicht verfügbar."
+    },
+    "highlight_no_picture": {
+      "message": "Die Kamera {camera} hat kein Bild geliefert."
+    },
+    "highlight_folder": {
+      "message": "Der Highlight-Ordner {folder} darf nicht versteckt sein, und Home Assistant muss dort Schreiben erlauben: in www, den Medienordnern und den Ordnern aus allowlist_external_dirs."
+    },
+    "highlight_failed": {
+      "message": "Das Highlight-Foto konnte nicht gespeichert werden: {error}"
+    },
+    "highlight_limit": {
+      "message": "In der letzten Stunde wurden {count} Highlight-Fotos gespeichert, mehr speichert die Integration nicht. Versuche es später erneut."
+    },
+    "voice_pack_no_score": {
+      "message": "Keine Punkte"
+    },
+    "voice_pack_bust": {
+      "message": "Überworfen"
+    },
+    "voice_pack_leg": {
+      "message": "Game shot, und das Leg!"
+    },
+    "voice_pack_match": {
+      "message": "Game shot, und das Match!"
+    },
+    "voice_pack_require": {
+      "message": "Du brauchst"
+    },
+    "voice_pack_require_score": {
+      "message": "Du brauchst {remaining}"
+    },
+    "voice_pack_target": {
+      "message": "Ziel"
+    },
+    "voice_pack_any_double": {
+      "message": "Beliebiges Double"
+    },
+    "voice_pack_name": {
+      "message": "Das Voice-Pack {pack} hat keinen gültigen Ordnernamen: bis zu 64 Buchstaben, Ziffern, Leerzeichen, Punkte, Bindestriche und Unterstriche, die mit einem Buchstaben oder einer Ziffer beginnen und enden."
+    },
+    "voice_pack_engine_missing": {
+      "message": "Die Text-to-Speech-Engine {engine} gibt es nicht."
+    },
+    "voice_pack_busy": {
+      "message": "Gerade wird ein Voice-Pack erzeugt. Versuch es noch einmal, wenn es fertig ist."
+    },
+    "voice_pack_no_media": {
+      "message": "Home Assistant hat keinen Medienordner für die Voice-Packs."
+    },
+    "voice_pack_engine": {
+      "message": "Die Engine {engine} kann {language} mit diesen Optionen nicht sprechen: {error}"
+    },
+    "voice_pack_folder": {
+      "message": "Home Assistant erlaubt nicht, in den Ordner der Voice-Packs zu schreiben, {folder}."
+    },
+    "voice_pack_recorded": {
+      "message": "Das Voice-Pack {pack} gibt es schon, und es wurde nicht erzeugt, etwa ein Pack von darts-caller. Es bleibt, wie es ist; wähle einen anderen Namen."
+    },
+    "voice_pack_failed": {
+      "message": "Das Voice-Pack {pack} konnte nicht erzeugt werden: {error}"
+    },
+    "unknown_person": {
+      "message": "Es gibt keine Person {person} in Home Assistant."
+    },
+    "team_players": {
+      "message": "Teams brauchen vier Spieler: Spieler 1 und 3 gegen Spieler 2 und 4."
+    },
+    "team_game": {
+      "message": "Teams spielen X01 und die Cricket-Spiele."
+    },
+    "invalid_start_score": {
+      "message": "Startpunkte sind 0 (die des Spiels) oder 2 bis 1001."
+    },
+    "tournament_players": {
+      "message": "Dieses Turnierformat braucht {min} bis {max} Spieler, nicht {count}."
+    },
+    "tournament_groups": {
+      "message": "{count} Spieler passen nicht in {groups} Gruppen: Jede Gruppe braucht drei bis acht Spieler, mehr als die {advance}, die weiterkommen."
+    },
+    "no_tournament": {
+      "message": "Es läuft kein Turnier."
+    },
+    "tournament_running": {
+      "message": "Es läuft bereits ein Turnier. Beende es, bevor du ein neues startest."
+    },
+    "tournament_finished": {
+      "message": "Das Turnier ist vorbei. Beende es oder starte ein neues."
+    },
+    "tournament_match_running": {
+      "message": "Das Turniermatch {first} gegen {second} läuft noch. Spiel es zu Ende oder beende das Turnier."
+    },
+    "tournament_no_match": {
+      "message": "Für dieses Board ist noch kein Match des Turniers bereit. Es beginnt, sobald ein anderes Board ein Ergebnis hat."
+    },
+    "board_in_tournament": {
+      "message": "{board} spielt schon in einem Turnier. Beende zuerst dieses Turnier."
+    },
+    "tournament_boards": {
+      "message": "Ein Turnier spielt auf bis zu {max} Boards zugleich."
+    },
+    "unknown_board": {
+      "message": "{board} ist kein Board von HomeDarts."
+    },
+    "no_dart": {
+      "message": "Die aktuelle Aufnahme hat keinen Dart {dart}."
+    },
+    "no_plan": {
+      "message": "Auf diesem Board läuft kein Trainingsplan."
+    },
+    "unknown_plan": {
+      "message": "Es gibt keinen Trainingsplan namens {plan}. Nutze warm_up, doubles_day, checkout_day, jdc_week oder den Namen eines eigenen Plans."
+    },
+    "invalid_plan": {
+      "message": "Aus diesen Schritten wird kein Trainingsplan. Ein Plan hat ein bis zwölf Schritte. Jeder Schritt nennt ein Trainingsspiel als drill und höchstens eines von darts, rounds und until. Das Checkout-Training und die 121-Leiter brauchen darts oder rounds."
+    },
+    "plan_in_tournament": {
+      "message": "Auf diesem Board läuft ein Turnier. Beende es zuerst, um einen Trainingsplan zu starten."
+    },
+    "bot_dart": {
+      "message": "Die Darts des Bots lassen sich nicht korrigieren."
+    },
+    "manual_entry_off": {
+      "message": "Die manuelle Eingabe ist aus. Schalte zuerst Übungsspiel manuelle Eingabe ein."
+    },
+    "bot_turn": {
+      "message": "Der Bot ist am Board. Warte seine Aufnahme ab oder beende sie mit Nächster Spieler."
+    },
+    "visit_full": {
+      "message": "Die Aufnahme hat schon drei Darts. Gib mit Nächster Spieler weiter."
+    },
+    "visit_not_x01": {
+      "message": "Die Punkte einer Aufnahme lassen sich eingeben, solange ein X01-Leg läuft; in anderen Spielen und beim Ausbullen gibst du die Darts ein."
+    },
+    "visit_impossible": {
+      "message": "Keine Aufnahme ergibt {score} von {remaining} mit diesen Regeln und Darts. Prüfe die Punkte."
+    },
+    "checkout_impossible": {
+      "message": "Keine Aufnahme checkt {remaining} mit diesen Regeln und Darts aus."
+    },
+    "visit_at_double": {
+      "message": "Die Darts auf ein Doppel dürfen höchstens die {darts} Darts der Aufnahme sein, und beim Checkout mindestens einer."
+    },
+    "visit_on_board": {
+      "message": "Das Board hat Darts dieser Aufnahme. Korrigiere sie, oder ziehe sie, bevor du die Punkte der Aufnahme eingibst."
+    },
+    "empty_visit": {
+      "message": "Die Aufnahme hat keine Darts zum Beenden. Ohne Darts gibst du in X01, den Cricket- und den Partyspielen weiter, nicht aber in Trainingsspielen, beim Ausbullen und während bei Killer die Zahlen gewählt werden."
+    },
+    "undo_unavailable": {
+      "message": "Es gibt keine Aufnahme zum Zurücknehmen. Zurücknehmen geht für die letzte abgeschlossene Aufnahme, solange kein Dart im Board steckt und sich weder das Spiel noch die Trainingssession seitdem geändert haben."
+    },
+    "invalid_bot_level": {
+      "message": "Die Bot-Stärke ist 0 (kein Bot) oder ein 3-Dart-Average von 20 bis 120."
+    },
+    "bot_seat": {
+      "message": "Mit dem Bot bleibt ein Platz weniger für die Spieler: Der Bot nimmt den letzten Platz ein."
+    },
+    "too_many_players": {
+      "message": "Dieses Spiel nimmt höchstens {count} Spieler; Partyspiele bis zu acht."
+    },
+    "invalid_segment": {
+      "message": "{segment} ist kein Feld des Boards. Gib S1 bis S20, D1 bis D20, T1 bis T20, 25 (oder S25, SB, OB) für das äußere Bull, BULL (oder D25, DB, 50) für das Bullseye oder MISS ein."
+    },
+    "no_bed": {
+      "message": "Nenne das Feld mit segment oder die Stelle des Darts mit x und y."
+    },
+    "invalid_position": {
+      "message": "Gib die Position mit x und y an, beide von -{limit} bis {limit}: 1 ist der äußere Rand des Doppelrings, und y zeigt zur 20."
+    },
+    "bed_position": {
+      "message": "Die angegebene Position liegt in {found}, nicht in {segment}."
+    },
+    "too_many_start_scores": {
+      "message": "Die Startpunkte nennen {scores} Werte, es spielen aber nur {players} Spieler. Gib höchstens einen Wert pro Spieler an, in Wurfreihenfolge."
+    },
+    "team_start_scores": {
+      "message": "Teams spielen von den Startpunkten der Spieler 1 und 2, ein Wert pro Team. Gib höchstens zwei Werte an."
+    },
+    "unwinnable_start": {
+      "message": "Startpunkte von 3 lassen sich mit Double- oder Master-In und Double- oder Master-Out nicht auschecken, außer beide sind Master: Die einzigen Darts, die eröffnen, D1 und T1, lassen 1 übrig oder enden auf einem Triple. Wähle andere Startpunkte oder andere In- und Out-Modi."
+    },
+    "export_limit": {
+      "message": "In der letzten Stunde wurden {count} Exporte geschrieben, mehr schreibt die Integration nicht. Versuche es später erneut."
+    },
+    "backup_failed": {
+      "message": "Das Backup konnte nicht geschrieben werden: {error}"
+    },
+    "backup_file": {
+      "message": "Das Backup {file} muss eine JSON-Datei außerhalb versteckter Ordner sein, in einem Ordner, aus dem Home Assistant lesen darf: www, die Medienordner und die Ordner aus allowlist_external_dirs."
+    },
+    "backup_invalid": {
+      "message": "{file} ist kein Backup von HomeDarts, oder es ist beschädigt."
+    },
+    "backup_newer": {
+      "message": "Das Backup {file} stammt aus einer neueren Version der Integration. Installiere diese oder eine spätere Version, um es wiederherzustellen."
+    },
+    "backup_merged_board": {
+      "message": "Das Backup {file} enthält Darts, die dieses Board schon hat: Es ist ein Backup dieses Boards, ein zweites Backup eines schon zusammengeführten Boards oder eines, das ein hier zusammengeführtes Board oder Backup mitbringt. Zusammengeführt würden sie doppelt zählen. Führe jedes andere Board einmal zusammen, oder stelle mit Ersetzen wieder her."
+    },
+    "restore_failed": {
+      "message": "Das Backup konnte nicht wiederhergestellt werden: {error}"
+    },
+    "unknown_game": {
+      "message": "Kein Spiel heißt „{game}“. Nenne eines der Übungsspiele, etwa 501, Cricket oder Around the Clock."
+    },
+    "voice_game_on": {
+      "message": "Game on: {game} mit {players}."
+    },
+    "voice_game_on_alone": {
+      "message": "Game on: {game}."
+    },
+    "voice_and": {
+      "message": "und"
+    },
+    "voice_bot": {
+      "message": "dem Bot"
+    },
+    "not_their_turn": {
+      "message": "{name} ist dran, nicht {player}."
+    },
+    "visit_no_score": {
+      "message": "Gib die Punkte der Aufnahme an, oder Checkout für eine Aufnahme, die den Rest checkt."
+    },
+    "checkout_score": {
+      "message": "Ein Checkout wirft den Rest, {remaining}, nicht {score}."
+    },
+    "voice_visit": {
+      "message": "{score} für {name}, noch {left}."
+    },
+    "voice_bust": {
+      "message": "Überworfen: {name} bleibt bei {left}."
+    },
+    "voice_leg": {
+      "message": "Game shot, und das Leg, {name}!"
+    },
+    "voice_match": {
+      "message": "Game shot, und das Match, {name}!"
+    },
+    "voice_game_shot": {
+      "message": "Game shot!"
+    },
+    "voice_next": {
+      "message": "{name} ist dran."
+    },
+    "voice_next_left": {
+      "message": "{name}, du brauchst {left}."
+    },
+    "voice_dart": {
+      "message": "{bed}."
+    },
+    "voice_dart_left": {
+      "message": "{bed}, noch {left}."
+    },
+    "voice_dart_bust": {
+      "message": "{bed}: überworfen!"
+    },
+    "voice_undone": {
+      "message": "Zurückgenommen: {score} von {name}."
+    },
+    "voice_player": {
+      "message": "Spieler {number}"
+    },
+    "voice_bed_single": {
+      "message": "Single {number}"
+    },
+    "voice_bed_double": {
+      "message": "Doppel {number}"
+    },
+    "voice_bed_triple": {
+      "message": "Triple {number}"
+    },
+    "voice_bed_bull": {
+      "message": "Bull"
+    },
+    "voice_bed_outer": {
+      "message": "25"
+    },
+    "voice_bed_miss": {
+      "message": "Fehlwurf"
+    },
+    "caller_require": {
+      "message": "{name}, du brauchst {remaining}"
+    },
+    "caller_setup": {
+      "message": "{name}, stell dir die {leave}"
+    },
+    "caller_setup_alone": {
+      "message": "Stell dir die {leave}"
+    },
+    "caller_limit_leg": {
+      "message": "Rundenlimit, und das Leg, {name}!"
+    },
+    "caller_limit_leg_alone": {
+      "message": "Rundenlimit, und das Leg!"
+    },
+    "caller_limit_match": {
+      "message": "Rundenlimit, und das Match, {name}!"
+    },
+    "caller_limit_match_alone": {
+      "message": "Rundenlimit, und das Match!"
+    },
+    "caller_bull_off_turn": {
+      "message": "{name}, dein Wurf aufs Bull"
+    },
+    "caller_bull_off": {
+      "message": "{name} beginnt. Game on!"
+    },
+    "caller_bot": {
+      "message": "Bot"
+    },
+    "caller_maximum": {
+      "message": "Einhundertachtzig!"
+    },
+    "caller_treble": {
+      "message": "Triple {number}"
+    },
+    "report_title": {
+      "message": "Deine Dartwoche"
+    },
+    "report_darts": {
+      "message": "{darts} Darts."
+    },
+    "report_darts_time": {
+      "message": "{darts} Darts in {time} am Board."
+    },
+    "report_darts_sessions": {
+      "message": "{darts} Darts, {sessions}."
+    },
+    "report_darts_time_sessions": {
+      "message": "{darts} Darts in {time} am Board, {sessions}."
+    },
+    "report_minute": {
+      "message": "1 Minute"
+    },
+    "report_minutes": {
+      "message": "{count} Minuten"
+    },
+    "report_session": {
+      "message": "1 Session"
+    },
+    "report_sessions": {
+      "message": "{count} Sessions"
+    },
+    "report_average": {
+      "message": "3-Dart-Average {average}."
+    },
+    "report_average_change": {
+      "message": "3-Dart-Average {average} ({change} zur Vorwoche)."
+    },
+    "report_best_visit": {
+      "message": "Beste Aufnahme {score}."
+    },
+    "report_best_visit_180": {
+      "message": "Beste Aufnahme {score}, {count} × 180."
+    },
+    "report_checkout_rate": {
+      "message": "Checkout-Quote {rate} %."
+    },
+    "report_streak_day": {
+      "message": "1 Tag in Folge."
+    },
+    "report_streak_days": {
+      "message": "{count} Tage in Folge."
+    },
+    "report_new_best": {
+      "message": "1 neue Bestleistung."
+    },
+    "report_new_bests": {
+      "message": "{count} neue Bestleistungen."
+    },
+    "report_plan": {
+      "message": "1 Trainingsplan beendet."
+    },
+    "report_plans": {
+      "message": "{count} Trainingspläne beendet."
+    },
+    "training_summary": {
+      "message": "{darts} Darts, 3-Dart-Average {average}, höchste Aufnahme {highest}."
+    },
+    "training_summary_180": {
+      "message": "{darts} Darts, 3-Dart-Average {average}, höchste Aufnahme {highest}, {count} × 180."
+    },
+    "reminder_goal_dart": {
+      "message": "Noch 1 Dart bis zu deinem Tagesziel von {goal}."
+    },
+    "reminder_goal_darts": {
+      "message": "Noch {count} Darts bis zu deinem Tagesziel von {goal}."
+    },
+    "reminder_streak_day": {
+      "message": "Wirf heute einen Dart, um deine Serie von 1 Tag zu halten."
+    },
+    "reminder_streak_days": {
+      "message": "Wirf heute einen Dart, um deine Serie von {count} Tagen zu halten."
+    }
+  },
+  "issues": {
+    "wrong_board": {
+      "title": "Autodarts-Board-Adresse zeigt auf ein anderes Board",
+      "description": "Das Board unter {address} hat eine andere Board-ID als das Board dieses Eintrags und bleibt deshalb offline. Öffne HomeDarts for Autodarts, wähle **Neu konfigurieren** und suche dort das richtige Board aus."
+    },
+    "board_manager_1": {
+      "title": "Board auf den neuen Autodarts Board Manager umstellen",
+      "description": "Dieses Board nutzt noch die klassische Board-Manager-App. Autodarts ersetzt sie durch den Headless Board Manager 2 und schaltet die alte Version ab, sobald die meisten Spieler umgestiegen sind. Installiere Board Manager 2 auf dem Board-PC; die Integration stellt sich automatisch um und funktioniert weiter lokal."
+    },
+    "calibration_recommended": {
+      "title": "Autodarts-Board kalibrieren",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Jetzt kalibrieren",
+            "description": "Das Board hat {rate} % der letzten Darts korrigiert. Eine neue Kalibrierung senkt das meist.\n\nZiehe vorher alle Darts aus dem Board. Die Kalibrierung dauert ein paar Sekunden."
+          }
+        },
+        "abort": {
+          "calibration_failed": "Das Board hat die Kalibrierung nicht angenommen. Versuche es erneut oder kalibriere über die Board-Status-Karte.",
+          "board_unavailable": "Das Board ist nicht geladen. Prüfe die Verbindung und versuche es erneut."
+        }
+      }
+    },
+    "calibration_missing": {
+      "title": "Autodarts-Board kalibrieren",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Jetzt kalibrieren",
+            "description": "Das Board meldet, dass es nicht kalibriert ist oder die Kalibrierung einer Kamera fehlgeschlagen ist. Bis es kalibriert ist, können Darts falsch zählen.\n\nZiehe vorher alle Darts aus dem Board. Die Kalibrierung dauert ein paar Sekunden."
+          }
+        },
+        "abort": {
+          "calibration_failed": "Das Board hat die Kalibrierung nicht angenommen. Versuche es erneut oder kalibriere über die Board-Status-Karte.",
+          "board_unavailable": "Das Board ist nicht geladen. Prüfe die Verbindung und versuche es erneut."
+        }
+      }
+    },
+    "stuck_hand": {
+      "title": "Autodarts-Board sieht ständig eine Hand",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Erkennung neu starten",
+            "description": "Das Board meldet seit über einer Minute eine Hand vor sich, die sich nicht bewegt, und erkennt dabei keine Darts. Wahrscheinlich hat sich das Licht geändert, während die Erkennung lief, etwa durch einen eingeschalteten Lichtring. Eine Kalibrierung löst das nicht, das Stoppen und Starten der Erkennung schon.\n\nErkennung jetzt neu starten? Nimm vorher die Hand vom Board.\n\nDamit es nicht wiederkommt, schalte das Licht, bevor die Erkennung startet, oder starte die Erkennung danach neu."
+          }
+        },
+        "abort": {
+          "restart_failed": "Das Board hat den Neustart nicht angenommen. Versuche es noch einmal, oder stoppe und starte die Erkennung mit ihrem Schalter.",
+          "board_unavailable": "Das Board ist nicht geladen. Prüfe die Verbindung und versuche es noch einmal."
+        }
+      }
+    },
+    "board_access_denied": {
+      "title": "Autodarts-Board verweigert den Zugriff",
+      "description": "Das Board unter {address} antwortet mit HTTP 401 oder 403. Der Board Manager selbst braucht keine Anmeldung, also blockiert etwas zwischen Home Assistant und dem Board die Anfragen, zum Beispiel ein Reverse Proxy, eine Firewall oder eine Anmeldung vor Port 3180. Lass Home Assistant auf das Board zugreifen; der Hinweis verschwindet dann von selbst."
+    },
+    "unsupported_response": {
+      "title": "Autodarts-Board antwortet in einem unbekannten Format",
+      "description": "Das Board beantwortet {reads} in einem Format, das diese Version der Integration nicht versteht, zum Beispiel nach einem Update des Board Managers. Werte aus diesen Abfragen werden nicht aktualisiert. Aktualisiere HomeDarts for Autodarts; bleibt der Hinweis, melde ihn zusammen mit den Diagnosedaten."
+    },
+    "board_moved": {
+      "title": "Autodarts-Board unter neuer Adresse gefunden",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Neue Adresse verwenden",
+            "description": "Ein Board mit der Board-ID dieses Eintrags antwortet unter {new}, unter seiner eingerichteten Adresse aber nicht mehr.\n\nDas Board dort verbinden? Bestätige nur, wenn es dein Board ist: Jedes Gerät in deinem Netzwerk kann eine Board-ID vorgeben. Die Integration wird neu geladen; Entitäten, Training und Einstellungen bleiben erhalten."
+          }
+        },
+        "abort": {
+          "board_unavailable": "Das Board antwortet unter der neuen Adresse nicht mehr. Warte auf den nächsten Hinweis oder öffne die Integration und wähle **Neu konfigurieren**."
+        }
+      }
+    },
+    "blueprint_edited": {
+      "title": "Blueprint nicht aktualisiert: {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Blueprint nicht aktualisiert: {name}",
+            "description": "Die Datei `{path}` gleicht keiner Version dieses Blueprints, die HomeDarts kennt: Du hast sie geändert oder aus einem neueren Stand des Repositorys importiert. Deshalb hat das Update der Integration sie gelassen, wie sie ist, während die Integration die Version von {name} mitbringt, die zu ihr gehört.\n\nDeine Datei durch diese Version ersetzen oder deine Datei behalten? Vor dem Ersetzen fragt HomeDarts noch einmal nach.",
+            "menu_options": {
+              "confirm": "Meine Datei ersetzen",
+              "keep": "Meine Datei behalten"
+            }
+          },
+          "confirm": {
+            "title": "Blueprint ersetzen",
+            "description": "Die Datei `{path}` gleicht keiner Version dieses Blueprints, die HomeDarts kennt: Du hast sie geändert oder aus einem neueren Stand des Repositorys importiert. Deshalb hat das Update der Integration sie gelassen, wie sie ist, während die Integration die Version von {name} mitbringt, die zu ihr gehört.\n\nDeine Datei durch diese Version ersetzen? Deine Änderungen an der Datei gehen verloren; die Automationen aus dem Blueprint behalten ihre Einstellungen und werden neu geladen."
+          }
+        },
+        "abort": {
+          "not_shipped": "Diese Version der Integration bringt diesen Blueprint nicht mehr mit, deshalb bleibt deine Datei, wie sie ist.",
+          "write_failed": "Home Assistant konnte die Datei nicht schreiben. Prüfe, ob der Blueprint-Ordner deiner Konfiguration beschreibbar ist, und versuche es erneut.",
+          "kept": "Deine Datei `{path}` bleibt, wie sie ist, und der Hinweis wandert zu den ignorierten Reparaturen; dort kannst du ihn öffnen, um die Datei später zu ersetzen. Ein späteres Release, das diesen Blueprint ändert, fragt erneut."
+        }
+      }
+    },
+    "backup_available": {
+      "title": "Ein Backup von {board} ist vorhanden",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Ein Backup von {board} ist vorhanden",
+            "description": "{board} wurde ohne gespeicherte Daten hinzugefügt, und es gibt ein Backup eines Boards mit derselben Board-ID vom {date}, etwa das beim Löschen des Boards geschriebene.\n\nDas Backup wiederherstellen oder den Neuanfang behalten? Vor dem Wiederherstellen fragt HomeDarts noch einmal nach.",
+            "menu_options": {
+              "confirm": "Backup wiederherstellen",
+              "keep": "Neuanfang behalten"
+            }
+          },
+          "confirm": {
+            "title": "Backup wiederherstellen",
+            "description": "{board} wurde ohne gespeicherte Daten hinzugefügt, und es gibt ein Backup eines Boards mit derselben Board-ID vom {date}, etwa das beim Löschen des Boards geschriebene.\n\nWiederherstellen? Das Board lädt neu, mit dem Training, den Spielen, den Spielerprofilen mit Fortschritt und Abzeichen, den persönlichen Bestwerten und dem Kalender des Backups; was es seit dem Hinzufügen gespeichert hat, wird ersetzt. Hat es seitdem Spielerdaten gespeichert, werden diese zuerst gesichert."
+          }
+        },
+        "abort": {
+          "board_unavailable": "Das Board ist nicht mehr eingerichtet.",
+          "restore_failed": "Das Backup konnte nicht wiederhergestellt werden. Die Aktion homedarts.restore stellt es wieder her und nennt den Grund, wenn es nicht klappt.",
+          "kept": "{board} behält, was es seit dem Hinzufügen gespeichert hat, und der Hinweis wandert zu den ignorierten Reparaturen. Das Backup bleibt im Ordner homedarts/backups des Medienordners: Die Aktion homedarts.restore stellt es wieder her, ebenso dieser Hinweis, wenn du ihn bei den ignorierten Reparaturen öffnest."
+        }
+      }
+    },
+    "backup_available_other": {
+      "title": "Ein Backup von {backup} ist für {board} vorhanden",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Ein Backup von {backup} ist für {board} vorhanden",
+            "description": "{board} wurde ohne gespeicherte Daten hinzugefügt, und es gibt ein Backup von {backup} vom {date}, einer Dartscheibe ohne Autodarts, die nicht mehr eingerichtet ist. Eine Dartscheibe ohne Autodarts bekommt mit jeder Einrichtung eine neue Board-ID, darum ist dies das neueste Backup mit Spielerdaten einer solchen Scheibe, das keinem Board gehört, etwa das beim Löschen geschriebene.\n\nDas Backup wiederherstellen oder den Neuanfang behalten? Vor dem Wiederherstellen fragt HomeDarts noch einmal nach.",
+            "menu_options": {
+              "confirm": "Backup wiederherstellen",
+              "keep": "Neuanfang behalten"
+            }
+          },
+          "confirm": {
+            "title": "Backup wiederherstellen",
+            "description": "{board} wurde ohne gespeicherte Daten hinzugefügt, und es gibt ein Backup von {backup} vom {date}, einer Dartscheibe ohne Autodarts, die nicht mehr eingerichtet ist. Eine Dartscheibe ohne Autodarts bekommt mit jeder Einrichtung eine neue Board-ID, darum ist dies das neueste Backup mit Spielerdaten einer solchen Scheibe, das keinem Board gehört, etwa das beim Löschen geschriebene.\n\nIn {board} wiederherstellen? Das Board lädt neu, mit dem Training, den Spielen, den Spielerprofilen mit Fortschritt und Abzeichen, den persönlichen Bestwerten und dem Kalender des Backups; was es seit dem Hinzufügen gespeichert hat, wird ersetzt, und die Backups von {backup} werden die von {board}. Hat es seitdem Spielerdaten gespeichert, werden diese zuerst gesichert."
+          }
+        },
+        "abort": {
+          "board_unavailable": "Das Board ist nicht mehr eingerichtet.",
+          "restore_failed": "Das Backup konnte nicht wiederhergestellt werden. Die Aktion homedarts.restore stellt es wieder her und nennt den Grund, wenn es nicht klappt.",
+          "kept": "{board} behält, was es seit dem Hinzufügen gespeichert hat, und der Hinweis wandert zu den ignorierten Reparaturen. Das Backup von {backup} bleibt im Ordner homedarts/backups des Medienordners: Die Aktion homedarts.restore stellt es wieder her, ebenso dieser Hinweis, wenn du ihn bei den ignorierten Reparaturen öffnest."
+        }
+      }
+    },
+    "takeover_duplicate": {
+      "title": "Das HomeDarts-Board {entry} blockiert die Übernahme des Autodarts-Boards {board}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Das HomeDarts-Board {entry} blockiert die Übernahme des Autodarts-Boards {board}",
+            "description": "Das HomeDarts-Board {entry} wurde über die Suche oder seine Adresse neu eingerichtet, für ein Board, das das Autodarts-Board {board} der Integration unter ihrem alten Namen noch belegt. Deshalb kann der Wechsel zu HomeDarts {board} nicht übernehmen, und seine Entitäten, Statistiken, sein Training und seine Optionen bleiben bei der alten Integration.\n\nDas Autodarts-Board {board} übernehmen oder beide Boards so lassen, wie sie sind? Vor der Übernahme fragt HomeDarts noch einmal nach.",
+            "menu_options": {
+              "confirm": "Board übernehmen",
+              "keep": "Beide lassen"
+            }
+          },
+          "confirm": {
+            "title": "Autodarts-Board {board} übernehmen",
+            "description": "Das HomeDarts-Board {entry} wurde über die Suche oder seine Adresse neu eingerichtet, für ein Board, das das Autodarts-Board {board} der Integration unter ihrem alten Namen noch belegt. Deshalb kann der Wechsel zu HomeDarts {board} nicht übernehmen, und seine Entitäten, Statistiken, sein Training und seine Optionen bleiben bei der alten Integration.\n\nDas HomeDarts-Board {entry} löschen und das Autodarts-Board {board} übernehmen? Es wird ein Board von HomeDarts, mit seinen Entitäts-IDs, seinem Verlauf und seinem Training, und der Wechsel zu HomeDarts wird abgeschlossen. Was das HomeDarts-Board {entry} seit seiner Einrichtung aufgezeichnet hat, bleibt als Sicherung erhalten, wie beim Löschen eines Boards."
+          }
+        },
+        "abort": {
+          "nothing_to_take_over": "Das Board der Integration Autodarts ist nicht mehr eingerichtet, es gibt also nichts mehr zu übernehmen.",
+          "kept": "Beide Boards bleiben, wie sie sind: Das Autodarts-Board {board} behält seine Entitäten, Statistiken und sein Training bei der Integration unter ihrem alten Namen, und der Hinweis wandert zu den ignorierten Reparaturen; dort kannst du ihn öffnen, um das Board später zu übernehmen."
+        }
+      }
+    },
+    "takeover_references": {
+      "title": "Einige Automationen, Skripte oder Dashboards nutzen noch den alten Namen",
+      "description": "HomeDarts for Autodarts hat deine Boards übernommen. Diese nutzen noch Aktionen oder Karten der Integration unter ihrem alten Namen Autodarts, die es nicht mehr gibt:\n\n{items}\n\nErsetze in ihren Aktionen `autodarts.` durch `homedarts.`, etwa `homedarts.start_game`, und in den Typen der Karten `custom:autodarts` durch `custom:homedarts`. Diese Reparatur sieht bei jedem Start von Home Assistant erneut nach und verschwindet, sobald nichts mehr übrig ist."
+    },
+    "takeover_restart": {
+      "title": "Home Assistant neu starten, um den Wechsel zu HomeDarts abzuschließen",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Home Assistant neu starten",
+            "description": "HomeDarts for Autodarts hat deine Boards übernommen und die Dateien der Integration unter ihrem alten Namen entfernt. Ein Neustart entlädt sie. Home Assistant jetzt neu starten?"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "start_game": {
+      "name": "Spiel starten",
+      "description": "Startet ein Übungsspiel am Board: X01, Cricket, ein Partyspiel oder ein Trainingsspiel, auf Wunsch mit Spielern und Matchformat.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "game": {
+          "name": "Spiel",
+          "description": "X01 von 101 bis 1001 Punkten, ein Cricket-Spiel, ein Partyspiel oder ein Trainingsspiel. Auch ein Name, wie ihn die Spielauswahl zeigt, in jeder Sprache der Integration, etwa „Around the Clock“ oder „Doppeltraining“."
+        },
+        "players": {
+          "name": "Spieler",
+          "description": "Namen von einem bis vier Spielern in Wurfreihenfolge. Ohne Namen bleibt die Spielerzahl, wie sie ist."
+        },
+        "legs": {
+          "name": "Legs zum Satzgewinn",
+          "description": "Legs, die im Match einen Satz gewinnen."
+        },
+        "sets": {
+          "name": "Sätze zum Sieg",
+          "description": "Sätze, die das Match gewinnen."
+        },
+        "in_mode": {
+          "name": "In-Modus",
+          "description": "Wie X01-Legs beginnen: mit jedem Dart (Straight), mit einem Double oder dem Bullseye (Double) oder mit einem Double, einem Triple oder dem Bullseye (Master)."
+        },
+        "out_mode": {
+          "name": "Out-Modus",
+          "description": "Wie X01-Legs enden: auf jedem Dart (Straight), auf einem Double oder dem Bullseye (Double) oder auf einem Double, einem Triple oder dem Bullseye (Master)."
+        },
+        "bull_mode": {
+          "name": "Bull-Modus",
+          "description": "Was das Bull in X01 zählt: 25 das Single-Bull und 50 das Bullseye (25/50) oder 50 beide (50/50). Nur das Bullseye zählt als Double."
+        },
+        "max_rounds": {
+          "name": "Maximale Runden",
+          "description": "Runden, nach denen die niedrigste Restpunktzahl ein X01-Leg gewinnt, 1 bis 50; bei Gleichstand geht es Runde um Runde weiter. 0 spielt ohne Grenze."
+        },
+        "double_out": {
+          "name": "Double-Out",
+          "description": "Ersetzt durch den Out-Modus: an ist Double, aus ist Straight. X01-Legs enden auf einem Double oder dem Bullseye."
+        },
+        "double_in": {
+          "name": "Double-In",
+          "description": "Ersetzt durch den In-Modus: an ist Double, aus ist Straight. X01-Legs beginnen mit einem Double oder dem Bullseye."
+        },
+        "bull_off": {
+          "name": "Ausbullen",
+          "description": "Die Spieler werfen zuerst aufs Bull; wer am nächsten liegt, beginnt das Match."
+        },
+        "bull_off_distance": {
+          "name": "Ausbullen nach Abstand",
+          "description": "Bei zwei Darts im selben Bull-Feld entscheidet der vom Board gemessene Abstand statt eines neuen Wurfs."
+        },
+        "teams": {
+          "name": "Teams",
+          "description": "Vier Spieler spielen X01 oder ein Cricket-Spiel als zwei Teams: Spieler 1 und 3 gegen Spieler 2 und 4."
+        },
+        "three_in_a_bed": {
+          "name": "Three in a Bed",
+          "description": "Wild Mouse: Drei Darts einer Aufnahme im selben Feld schließen ein eigenes Ziel, wie es die Regeln vorsehen. Aus lässt es weg."
+        },
+        "start_scores": {
+          "name": "Startpunkte",
+          "description": "X01-Startpunkte der Spieler in Wurfreihenfolge, für ein Handicap, zum Beispiel 501 und 301; auch der Platz des Bots nach den Spielern hat welche. 0 oder ein fehlender Wert spielt die Startpunkte des Spiels. Teams spielen von den Startpunkten der Spieler 1 und 2."
+        },
+        "fair_start": {
+          "name": "Fairer Start",
+          "description": "X01: Jeder Spieler startet mit den Punkten, die sein Average der letzten 30 Legs gegen den stärksten Spieler wert ist. Der stärkste Spieler behält die Startpunkte des Spiels, ebenso ein Spieler ohne Legs. Der Bot zählt mit seiner Stärke, ein Team mit dem Average beider Partner. Nicht zusammen mit Startpunkten."
+        },
+        "holes": {
+          "name": "Golf-Löcher",
+          "description": "Löcher einer Runde Golf: 9 oder 18."
+        },
+        "rounds": {
+          "name": "Count-Up-Runden",
+          "description": "Runden von Count-Up, 1 bis 20."
+        },
+        "halve_on_miss": {
+          "name": "Bermuda halbieren",
+          "description": "Bermuda: Eine Aufnahme ohne Treffer halbiert die Punkte, wie bei play.autodarts.io. Aus behält die Punkte."
+        },
+        "order": {
+          "name": "Round-the-World-Reihenfolge",
+          "description": "Die Reihenfolge der Zahlen in Round the World vor dem Bull: 1 bis 20, 20 bis 1 oder zufällig."
+        },
+        "target_score": {
+          "name": "Gotcha-Zielpunktzahl",
+          "description": "Die Punktzahl, bis zu der Gotcha zählt, 101 bis 1001; der Out-Modus entscheidet, wie es endet."
+        },
+        "bot_level": {
+          "name": "Bot-Stärke",
+          "description": "Gegen den Bot spielen, in X01 und den Cricket-Spielen: der 3-Dart-Average, den er spielt, 20 bis 120; 0 spielt ohne Bot. Der Bot wirft nach den Spielern."
+        }
+      }
+    },
+    "start_plan": {
+      "name": "Trainingsplan starten",
+      "description": "Startet einen Trainingsplan auf dem Board: mehrere Trainingsspiele nacheinander. Nenne einen Plan, gib seine Schritte an oder nichts von beidem für den Plan des Tages.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehr als einem Board nötig."
+        },
+        "plan": {
+          "name": "Plan",
+          "description": "Ein Plan, der zur Integration gehört, oder der Name eines eigenen Plans aus den Optionen des Boards."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Name eines Plans, der mit seinen Schritten angegeben wird, oder des Plans, der starten soll."
+        },
+        "steps": {
+          "name": "Schritte",
+          "description": "Die Schritte in ihrer Reihenfolge, anstelle eines Plans. Jeder nennt ein Trainingsspiel als `drill` und, wenn du möchtest, die `darts` oder `rounds`, die er dauern darf, oder `until: finished`, die Vorgabe. Mit `options`, etwa `low: 40` und `high: 100`, bleibt das Checkout-Training bei diesen Finishes."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Wer trainiert. Ohne Namen bleibt Spieler 1."
+        }
+      }
+    },
+    "next_plan_step": {
+      "name": "Schritt des Trainingsplans überspringen",
+      "description": "Verlässt den aktuellen Schritt des Trainingsplans für den nächsten. Nach dem letzten Schritt ist der Plan beendet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehr als einem Board nötig."
+        }
+      }
+    },
+    "stop_plan": {
+      "name": "Trainingsplan stoppen",
+      "description": "Stoppt den Trainingsplan und sein Spiel auf dem Board.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehr als einem Board nötig."
+        }
+      }
+    },
+    "delete_player": {
+      "name": "Spielerprofil löschen",
+      "description": "Vergisst Statistik, Bestleistungen und direkte Vergleiche eines Spielers. Auch aus den Bestleistungen des Boards und den Spielernamen des Übungsspiels verschwindet der Name; der Match-Verlauf behält ihn. Einen Spieler des laufenden Turniers kannst du erst löschen, wenn das Turnier beendet ist. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Nur bei mehreren Boards nötig."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung."
+        }
+      }
+    },
+    "export": {
+      "name": "Trainingsdaten exportieren",
+      "description": "Schreibt Trainingssessions, Übungsmatches oder Spielerprofile als CSV- oder JSON-Datei, standardmäßig nach homedarts/exports im Medienordner, und gibt ihren Pfad und einen Download-Link zurück. Exporte enthalten Spielernamen. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Nur bei mehr als einem Board nötig."
+        },
+        "format": {
+          "name": "Format",
+          "description": "CSV für Tabellenkalkulationen oder JSON. CSV mit allem ist eine ZIP-Datei mit einer CSV-Datei pro Tabelle."
+        },
+        "what": {
+          "name": "Inhalt",
+          "description": "Trainingssessions und Übungsmatches der letzten 365 Tage, die Spielerprofile oder alles."
+        },
+        "folder": {
+          "name": "Ordner",
+          "description": "Optional. Ein Ordner relativ zum Konfigurationsordner oder ein absoluter Pfad, in den Home Assistant schreiben darf: www, ein Medienordner oder ein Ordner aus allowlist_external_dirs. Dateien in www sind ohne Anmeldung unter /local/ erreichbar. Ohne Ordner: homedarts/exports im Medienordner."
+        }
+      }
+    },
+    "backup": {
+      "name": "Board sichern",
+      "description": "Schreibt alles, was das Board speichert, mit dem Training, den Spielen, den Spielerprofilen mit Fortschritt und Abzeichen, den persönlichen Bestwerten, dem Wochenbericht und dem Kalender, in eine Backup-Datei in homedarts/backups im Medienordner und gibt ihren Pfad und einen Download-Link zurück. Die neuesten fünf Backups jedes Boards bleiben. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Nur bei mehr als einem Board nötig."
+        }
+      }
+    },
+    "restore": {
+      "name": "Backup wiederherstellen",
+      "description": "Holt ein Backup von homedarts.backup zurück, oder das, das beim Löschen eines Boards geschrieben wurde. Das Board lädt dafür neu. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board, das das Backup bekommt. Nur bei mehr als einem Board nötig."
+        },
+        "file": {
+          "name": "Backup-Datei",
+          "description": "Das Backup, relativ zum Konfigurationsordner oder als absoluter Pfad, etwa /media/homedarts/backups/…, in einem Ordner, aus dem Home Assistant lesen darf: www, ein Medienordner oder ein Ordner aus allowlist_external_dirs."
+        },
+        "mode": {
+          "name": "Modus",
+          "description": "Ersetzen: Das Board speichert, was das Backup enthält, und was es vorher gespeichert hat, ist weg. Zusammenführen: Die Profile, der Fortschritt, die Abzeichen und die Matches der Spieler aus dem Backup eines anderen Boards, die Sessions und Matches seines Kalenders und seine besseren persönlichen Bestwerte kommen zu diesem Board dazu; ein schon zusammengeführtes Backup ändert beim zweiten Mal nichts. Die Spieler eines Boards werden einmal je Quell-Board zusammengeführt: Ein Backup dieses Boards oder ein zweites Backup eines schon zusammengeführten Boards wird abgelehnt. Vor beidem wird gesichert, was das Board enthält, damit sich eine Wiederherstellung rückgängig machen lässt."
+        }
+      }
+    },
+    "save_highlight": {
+      "name": "Highlight-Foto speichern",
+      "description": "Speichert das Bild einer Kamera als Foto, benannt nach dem Zeitpunkt, dem Spieler und dem, was es zeigt, standardmäßig in der Highlight-Galerie unter homedarts/highlights im Medienordner, und gibt die Datei und ihre Adresse zurück. Ist die Kamera deaktiviert oder nicht verfügbar, liefert sie kein Bild oder ist der Ordner nicht erlaubt, schlägt die Aktion fehl und gibt nichts zurück. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "camera": {
+          "name": "Kamera",
+          "description": "Die Kamera, die das Foto macht, etwa eine Board-Kamera. Die Kameras eines Boards sind deaktiviert, bis du sie aktivierst."
+        },
+        "folder": {
+          "name": "Ordner",
+          "description": "Optional. Ein Ordner relativ zum Konfigurationsordner oder ein absoluter Pfad, in den Home Assistant schreiben darf: www, ein Medienordner oder ein Ordner aus allowlist_external_dirs. Dateien in www sind ohne Anmeldung unter /local/ erreichbar. Ohne Ordner: die Highlight-Galerie, homedarts/highlights im Medienordner."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Optional. Der Spieler auf dem Foto, für seinen Namen und seinen Titel in der Galerie."
+        },
+        "label": {
+          "name": "Bezeichnung",
+          "description": "Optional. Was das Foto zeigt, am Ende seines Namens, etwa 180 oder checkout-121. Eine Zahl zeigt die Galerie als Punkte."
+        },
+        "clip_camera": {
+          "name": "Clip-Kamera",
+          "description": "Optional. Eine Kamera mit Videostream, die den Moment zusätzlich als Clip neben dem Foto aufnimmt, unter seinem Namen mit .mp4, wo die Galerie ihn abspielt. Die Aufnahme läuft im Hintergrund, die Antwort nennt den Clip und seine Adresse also sofort; die Datei entsteht, wenn die Aufnahme endet. Eine Kamera ohne Stream oder eine, die schon aufnimmt, lässt das Foto ohne Clip."
+        },
+        "clip_lookback": {
+          "name": "Sekunden davor",
+          "description": "Optional. Wie viel des Clips vor dem Foto liegt, aus dem, was der laufende Stream der Kamera vorhält. Standard 5."
+        },
+        "clip_duration": {
+          "name": "Sekunden danach",
+          "description": "Optional. Wie viel des Clips auf das Foto folgt. Standard 8."
+        },
+        "keep": {
+          "name": "Behaltene Highlights",
+          "description": "Optional. Die neuesten Highlights, die nach dem Speichern eines Fotos in der Galerie bleiben; ältere Fotos werden mit ihren Clips gelöscht. 0 behält alle. Ein eigener Ordner wird nie aufgeräumt. Standard 1000."
+        }
+      }
+    },
+    "voice_sound": {
+      "name": "Sound eines Voice-Packs",
+      "description": "Sucht den Sound einer Ansage in einem Voice-Pack in homedarts/voices des Medienordners, für einen Mediaplayer: den ersten der Schlüssel, den das Pack hat, etwa 180, busted oder yr_40, und davon eine Datei nach Zufall. Die Antwort ist leer, wenn das Pack keinen davon hat, damit die Ansage stattdessen gesprochen werden kann. Die Caller-Blueprints nutzen sie.",
+      "fields": {
+        "pack": {
+          "name": "Voice-Pack",
+          "description": "Der Ordner des Packs in homedarts/voices des Medienordners, zum Beispiel russ-bray."
+        },
+        "keys": {
+          "name": "Schlüssel",
+          "description": "Die Schlüssel des Sounds; es zählt der erste, den das Pack hat, zum Beispiel yr_40 und you_require. Es sind die Dateinamen der Voice-Packs von darts-caller: 0 bis 180, busted, gameshot, matchshot, yr_2 bis yr_170, s1 bis t20, bull, bullseye, outside oder der Name eines Spielers."
+        }
+      }
+    },
+    "generate_voice_pack": {
+      "name": "Voice-Pack erzeugen",
+      "description": "Nimmt ein Voice-Pack für den Caller mit einer Text-to-Speech-Engine auf, etwa Piper für eine Stimme, die zu Hause bleibt: jede Punktzahl von 0 bis 180, keine Punkte, das Game shot und das Match, was ein Spieler braucht, und jeden Dart, unter den Dateinamen der Voice-Packs von darts-caller in homedarts/voices des Medienordners. Das dauert einige Minuten, ein Pack nach dem anderen, und ersetzt ein Pack, das die Aktion vorher erzeugt hat, nie eines, das du dorthin kopiert hast. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "tts_entity": {
+          "name": "Text-to-Speech-Engine",
+          "description": "Die Engine, die spricht, zum Beispiel Piper oder Home Assistant Cloud."
+        },
+        "language": {
+          "name": "Sprache",
+          "description": "Die Sprache der Stimme, zum Beispiel de-DE oder en-GB. Die Ansagen sind in ihrer Sprache, auf Englisch für eine Sprache, die die Integration nicht spricht."
+        },
+        "pack": {
+          "name": "Voice-Pack",
+          "description": "Der Name des Packs, ein Ordner in homedarts/voices des Medienordners, zum Beispiel piper-de."
+        },
+        "voice": {
+          "name": "Stimme",
+          "description": "Optional. Eine Stimme der Engine, zum Beispiel de_DE-thorsten-medium für Piper. Ohne sie spricht die Engine mit ihrer eigenen."
+        }
+      }
+    },
+    "link_player": {
+      "name": "Spieler mit Person verknüpfen",
+      "description": "Macht einen Spieler zu einer Person von Home Assistant: Das Bild der Person erscheint auf der Anzeigetafel, der Spielerkarte und in der Spielauswahl, die außerdem Spieler zuerst zeigt, die zu Hause sind. Eine Person ist ein Spieler; eine neue Verknüpfung ersetzt die alte. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Nur bei mehreren Boards nötig."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung. Ein Spieler ohne Profil bekommt eines."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Die Person von Home Assistant, die dieser Spieler ist."
+        }
+      }
+    },
+    "unlink_player": {
+      "name": "Spieler-Verknüpfung lösen",
+      "description": "Vergisst, welche Person ein Spieler ist. Die Statistik des Spielers bleibt. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Nur bei mehreren Boards nötig."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung."
+        }
+      }
+    },
+    "rename_player": {
+      "name": "Spieler umbenennen",
+      "description": "Gibt einem Spielerprofil einen neuen Namen und behält alles, was dazugehört: Statistik, Abzeichen, Bestleistungen, den Match-Verlauf, die direkten Vergleiche, den Kalender und die Verknüpfung mit einer Person. Ein Name, den schon ein anderes Profil hat, führt die beiden Profile zu einem zusammen, als hätte ein Spieler alle Darts geworfen. Ein Spieler des laufenden Turniers behält seinen Namen. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Nur bei mehreren Boards nötig."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung."
+        },
+        "new_name": {
+          "name": "Neuer Name",
+          "description": "Der neue Name, höchstens 20 Zeichen. Auch eine neue Schreibweise desselben Namens geht, etwa Sam für sam; der Name eines anderen Profils führt die beiden zusammen."
+        }
+      }
+    },
+    "start_tournament": {
+      "name": "Turnier starten",
+      "description": "Lost ein Turnier mit drei bis 32 Spielern aus und startet das erste Match: jeder gegen jeden, im K.-o.-System, im Doppel-K.-o.-System oder in Gruppen mit anschließendem K.-o.-System, mit Matches in X01 oder Cricket. Ein laufendes Turnier muss vorher beendet werden.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "boards": {
+          "name": "Boards",
+          "description": "Weitere Boards, die zur selben Zeit Matches des Turniers spielen, über ihr Gerät oder ihren Eintrag: Jedes Board spielt ein eigenes Match, und das Board der Aktion führt das Turnier. Bis zu acht Boards."
+        },
+        "players": {
+          "name": "Spieler",
+          "description": "Namen der Spieler in der Reihenfolge der Auslosung: drei bis acht für jeder gegen jeden, mindestens sechs für Gruppen, bis zu 32 in jedem Format außer jeder gegen jeden. Ohne Namen spielen die Spieler aus Turnierspieler."
+        },
+        "start_scores": {
+          "name": "Startpunkte",
+          "description": "X01-Startpunkte der Spieler in der Reihenfolge der Namen, für ein Handicap, zum Beispiel 501, 501 und 301. 0 oder ein fehlender Wert spielt die Startpunkte des Spiels."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Jeder gegen jeden: Alle spielen einmal gegeneinander. K.-o.-System: Die Sieger kommen weiter bis ins Finale. Doppel-K.-o.-System: Wer zum zweiten Mal verliert, scheidet aus. Gruppen und K.-o.-System: In jeder Gruppe spielen alle gegeneinander, und die Besten jeder Gruppe kommen ins K.-o.-System."
+        },
+        "game": {
+          "name": "Spiel",
+          "description": "X01 von 101 bis 1001 Punkten, Cricket, Cut-Throat Cricket oder Tactics."
+        },
+        "legs": {
+          "name": "Legs zum Satzgewinn",
+          "description": "Legs, die in jedem Match einen Satz gewinnen. Ohne Angabe gelten die Legs zum Satzgewinn des Übungsspiels."
+        },
+        "sets": {
+          "name": "Sätze zum Sieg",
+          "description": "Sätze, die ein Match gewinnen. Ohne Angabe gelten die Sätze des Übungsspiels."
+        },
+        "double_out": {
+          "name": "Double-Out",
+          "description": "X01-Legs enden auf einem Double oder dem Bullseye."
+        },
+        "double_in": {
+          "name": "Double-In",
+          "description": "X01-Legs beginnen mit einem Double oder dem Bullseye."
+        },
+        "bull_off": {
+          "name": "Ausbullen",
+          "description": "Vor jedem Match entscheidet das Ausbullen, wer beginnt."
+        },
+        "bull_off_distance": {
+          "name": "Ausbullen nach Abstand",
+          "description": "Bei zwei Darts im selben Bull-Feld entscheidet der vom Board gemessene Abstand statt eines neuen Wurfs."
+        },
+        "third_place": {
+          "name": "Spiel um Platz 3",
+          "description": "Im K.-o.-System mit mindestens vier Spielern, auch nach den Gruppen, spielen die Verlierer der Halbfinals um Platz 3."
+        },
+        "groups": {
+          "name": "Gruppen",
+          "description": "Gruppen und K.-o.-System: die Zahl der Gruppen, 2 bis 8, mit je drei bis acht Spielern; 0 macht Gruppen von etwa vier Spielern. Ohne sie gilt Turniergruppen."
+        },
+        "advance": {
+          "name": "Weiter je Gruppe",
+          "description": "Gruppen und K.-o.-System: wie viele Spieler jeder Gruppe ins K.-o.-System kommen, 1 bis 4 und weniger, als die Gruppe hat. Ohne Angabe gilt Turnier Weiter je Gruppe."
+        },
+        "random_draw": {
+          "name": "Zufällige Auslosung",
+          "description": "Lost die Reihenfolge der Spieler zufällig aus, statt die Reihenfolge der Namen zu nehmen."
+        },
+        "seed": {
+          "name": "Startwert",
+          "description": "Eine Zahl für eine zufällige Auslosung: Dieselbe Zahl lost dieselbe Reihenfolge aus."
+        },
+        "pause": {
+          "name": "Pause",
+          "description": "Sekunden zwischen zwei Matches, nach der Zusammenfassung; 0 wartet auf Nächstes Turniermatch."
+        },
+        "summary": {
+          "name": "Zusammenfassung",
+          "description": "Sekunden, die die Zusammenfassung eines Matches zu sehen ist, bevor die Pause beginnt."
+        }
+      }
+    },
+    "stop_tournament": {
+      "name": "Turnier beenden",
+      "description": "Beendet das Turnier. Das laufende Match geht als Übungsspiel weiter.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        }
+      }
+    },
+    "next_tournament_match": {
+      "name": "Nächstes Turniermatch",
+      "description": "Startet das nächste Match des Turniers, ohne das Ende der Pause abzuwarten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        }
+      }
+    },
+    "correct_dart": {
+      "name": "Dart korrigieren",
+      "description": "Legt einen Dart der aktuellen Aufnahme für das Übungsspiel und die Trainingssession in ein anderes Feld, als hätte das Board ihn dort erkannt. Das Board behält seine eigene Erkennung. Die Position, die das Board erkannt hat, entfällt: Mit x und y steckt der Dart dort, sonst hat er keine Position und bleibt aus den Dart-Positionen heraus.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "dart": {
+          "name": "Dart",
+          "description": "Der Dart der aktuellen Aufnahme: 1, 2 oder 3."
+        },
+        "segment": {
+          "name": "Feld",
+          "description": "Wo der Dart steckt: S1 bis S20, D1 bis D20, T1 bis T20, 25 (oder S25, SB, OB) für das äußere Bull, BULL (oder D25, DB, 50) für das Bullseye oder MISS. Nötig ohne x und y; mit ihnen muss es das Feld an dieser Stelle sein."
+        },
+        "x": {
+          "name": "Position x",
+          "description": "Wo der Dart steckt, von links nach rechts: 0 ist die Mitte, 1 der äußere Rand des Doppelrings. Zusammen mit y ergibt sie das Feld."
+        },
+        "y": {
+          "name": "Position y",
+          "description": "Wo der Dart steckt, von unten nach oben zur 20: 0 ist die Mitte, 1 der äußere Rand des Doppelrings."
+        }
+      }
+    },
+    "throw_dart": {
+      "name": "Dart eingeben",
+      "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Braucht Übungsspiel manuelle Eingabe. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "segment": {
+          "name": "Feld",
+          "description": "Wo der Dart steckt: S1 bis S20, D1 bis D20, T1 bis T20, 25 (oder S25, SB, OB) für das äußere Bull, BULL (oder D25, DB, 50) für das Bullseye oder MISS. Nötig ohne x und y; mit ihnen muss es das Feld an dieser Stelle sein."
+        },
+        "x": {
+          "name": "Position x",
+          "description": "Wo der Dart steckt, von links nach rechts: 0 ist die Mitte, 1 der äußere Rand des Doppelrings. Zusammen mit y ergibt sie das Feld."
+        },
+        "y": {
+          "name": "Position y",
+          "description": "Wo der Dart steckt, von unten nach oben zur 20: 0 ist die Mitte, 1 der äußere Rand des Doppelrings."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Der Name des Spielers, für den der Dart ist, wie ein Sprachassistent ihn hört. Die Aktion lehnt den Dart ab, während ein anderer Spieler am Board ist."
+        }
+      }
+    },
+    "enter_visit": {
+      "name": "Aufnahmepunkte eingeben",
+      "description": "Gibt eine X01-Aufnahme mit ihrer Punktzahl ein, etwa 140, statt dreier Darts, und gibt weiter. Schon von Hand eingegebene Darts der Aufnahme weichen ihr. Braucht Übungsspiel manuelle Eingabe; die Felder bleiben unbekannt, deshalb zählt für die Statistik nur die Punktzahl. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "score": {
+          "name": "Punkte",
+          "description": "Die Punkte der Aufnahme, 0 bis 180. Was der Spieler noch hat, checkt aus, oder ist Überworfen, wo keine Aufnahme es auschecken kann; mehr ist Überworfen, ebenso ein Rest von 1 bei Double-Out. Nötig ohne Checkout."
+        },
+        "checkout": {
+          "name": "Checkout",
+          "description": "Die Aufnahme checkt den Rest des Spielers, statt Punkten."
+        },
+        "darts": {
+          "name": "Darts",
+          "description": "Die Darts der Aufnahme, 1 bis 3; weniger als 3 nur beim Checkout. Standard: 3."
+        },
+        "darts_at_double": {
+          "name": "Darts auf ein Doppel",
+          "description": "Wie viele davon auf ein Doppel gingen, für die Checkout-Quote. Standard: 1 beim Checkout, sonst 0."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Der Name des Spielers, für den die Aufnahme ist, wie ein Sprachassistent ihn hört. Die Aktion lehnt die Aufnahme ab, während ein anderer Spieler am Board ist."
+        }
+      }
+    },
+    "next_player": {
+      "name": "Nächster Spieler",
+      "description": "Beendet die aktuelle Aufnahme, ohne die Darts zu ziehen, damit der nächste Spieler wirft. Ohne Darts setzt der Spieler am Board in X01, den Cricket- und den Partyspielen aus; in Partyspielen zählt das als drei Fehlwürfe. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        }
+      }
+    },
+    "undo_visit": {
+      "name": "Aufnahme zurücknehmen",
+      "description": "Nimmt die letzte abgeschlossene Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, und die Darts der Aufnahme werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit Nächster Spieler zu beenden. Die Aufnahmen des Bots danach werden ebenfalls zurückgenommen. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        }
+      }
+    }
+  },
+  "selector": {
+    "game": {
+      "options": {
+        "301": "301",
+        "501": "501",
+        "701": "701",
+        "around_the_clock": "Around the Clock",
+        "doubles": "Doppeltraining",
+        "checkout": "Checkout-Training",
+        "bobs_27": "Bob's 27",
+        "cricket": "Cricket",
+        "101": "101",
+        "901": "901",
+        "1001": "1001",
+        "shanghai": "Shanghai",
+        "halve_it": "Halve-It",
+        "killer": "Killer",
+        "cut_throat": "Cut-Throat Cricket",
+        "tactics": "Tactics",
+        "wild_mouse": "Wild Mouse",
+        "random_cricket": "Random Cricket",
+        "hidden_cricket": "Hidden Cricket",
+        "golf": "Golf",
+        "baseball": "Baseball",
+        "count_up": "Count-Up",
+        "bermuda": "Bermuda",
+        "round_the_world": "Round the World",
+        "gotcha": "Gotcha",
+        "checkout_121": "121-Checkout",
+        "catch_40": "Catch 40",
+        "jdc_challenge": "JDC Challenge",
+        "singles": "Singles-Training"
+      }
+    },
+    "world_order": {
+      "options": {
+        "ascending": "1 bis 20, Bull",
+        "descending": "20 bis 1, Bull",
+        "random": "Zufällig, Bull"
+      }
+    },
+    "x01_mode": {
+      "options": {
+        "straight": "Straight",
+        "double": "Double",
+        "master": "Master"
+      }
+    },
+    "bull_mode": {
+      "options": {
+        "25_50": "25/50",
+        "50_50": "50/50"
+      }
+    },
+    "export_format": {
+      "options": {
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
+    "export_what": {
+      "options": {
+        "sessions": "Trainingssessions",
+        "matches": "Übungsmatches",
+        "profiles": "Spielerprofile",
+        "all": "Alles"
+      }
+    },
+    "restore_mode": {
+      "options": {
+        "replace": "Ersetzen",
+        "merge": "Zusammenführen"
+      }
+    },
+    "tournament_format": {
+      "options": {
+        "round_robin": "Jeder gegen jeden",
+        "knockout": "K.-o.-System",
+        "double_knockout": "Doppel-K.-o.-System",
+        "groups_knockout": "Gruppen und K.-o.-System"
+      }
+    },
+    "plan": {
+      "options": {
+        "warm_up": "Aufwärmen 15 Minuten",
+        "doubles_day": "Doppel-Tag",
+        "checkout_day": "Checkout-Tag",
+        "jdc_week": "JDC-Woche"
+      }
+    }
+  }
+}

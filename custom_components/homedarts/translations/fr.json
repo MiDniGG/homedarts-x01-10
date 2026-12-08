@@ -1,0 +1,2091 @@
+{
+  "title": "HomeDarts for Autodarts",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurer HomeDarts",
+        "description": "Recherchez des cibles Autodarts sur votre réseau, saisissez l'adresse d'une cible ou configurez une cible sans Autodarts.",
+        "menu_options": {
+          "takeover": "Reprendre les cibles de l'intégration Autodarts",
+          "discover": "Rechercher des cibles sur ce réseau",
+          "local": "Saisir l'adresse de la cible",
+          "manual": "Cible sans Autodarts\u00a0: saisir soi-même chaque fléchette",
+          "granboard": "Granboard via Bluetooth (expérimental)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer HomeDarts",
+        "description": "Recherchez à nouveau la cible ou modifiez son adresse locale. Votre cible et vos entités existantes sont conservées.",
+        "menu_options": {
+          "discover": "Rechercher des cibles sur ce réseau",
+          "local": "Saisir l'adresse de la cible"
+        }
+      },
+      "reconfigure_manual": {
+        "title": "Connecter une cible Autodarts",
+        "description": "Votre cible a désormais Autodarts\u00a0? Connectez-la\u00a0: la cible garde ses jeux, ses statistiques, ses entités et ses tableaux de bord, et reçoit la détection, les caméras et les commandes de la cible.",
+        "menu_options": {
+          "discover": "Rechercher des cibles sur ce réseau",
+          "local": "Saisir l'adresse de la cible"
+        }
+      },
+      "local": {
+        "title": "Connecter une cible locale",
+        "description": "Saisissez l'adresse IP ou le nom d'hôte de Board Manager, sans http:// ni numéro de port. La cible doit déjà être configurée dans Board Manager.",
+        "data": {
+          "host": "IP ou nom d'hôte de la cible",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Adresse IP ou nom d'hôte du PC sur lequel tourne Autodarts Board Manager, par exemple 192.168.1.50. Sans http:// ni numéro de port.",
+          "port": "Port de l'API Board Manager, en général 3180."
+        }
+      },
+      "manual": {
+        "title": "Cible sans Autodarts",
+        "description": "Pour une cible sans comptage automatique\u00a0: vous saisissez chaque fléchette sur le pavé des cartes, et les jeux, les séances d'entraînement et toutes les statistiques fonctionnent comme avec Autodarts.",
+        "data": {
+          "name": "Nom"
+        },
+        "data_description": {
+          "name": "Nomme la cible, son appareil et ses entités, par exemple Cible ou Garage."
+        }
+      },
+      "granboard": {
+        "title": "Granboard via Bluetooth",
+        "description": "Choisissez le Granboard que le Bluetooth de Home Assistant voit. Ses fléchettes comptent comme sur une cible sans Autodarts.",
+        "data": {
+          "address": "Granboard"
+        },
+        "data_description": {
+          "address": "Allumez la cible\u00a0: Home Assistant la trouve par un adaptateur Bluetooth ou un proxy Bluetooth ESPHome à portée."
+        }
+      },
+      "granboard_confirm": {
+        "title": "Granboard via Bluetooth (expérimental)",
+        "description": "Home Assistant reçoit les fléchettes du Granboard à l'adresse {address} et joue avec elles les jeux, l'entraînement et les statistiques, comme sur une cible sans Autodarts. Le bouton de la cible passe au joueur suivant, et le pavé des cartes corrige toujours une fléchette. La prise en charge du Granboard est expérimentale\u00a0: signalez un secteur qui compte mal.",
+        "data": {
+          "name": "Nom"
+        },
+        "data_description": {
+          "name": "Nomme la cible, son appareil et ses entités, par exemple Granboard ou Garage."
+        }
+      },
+      "discover": {
+        "title": "Choisissez votre cible",
+        "description": "Autodarts a répertorié ces cibles pour votre réseau. La recherche passe par le même service que l'application Board Manager, qui voit votre adresse IP publique. La cible est ensuite connectée en local, sans connexion à Autodarts.",
+        "data": {
+          "board_id": "Cible"
+        },
+        "data_description": {
+          "board_id": "Les cibles déjà configurées n'apparaissent pas dans la liste."
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Cible Autodarts détectée",
+        "description": "Ajouter la cible Autodarts à l'adresse {host}\u00a0? Board Manager {version}, {cameras} caméras. Elle fonctionne en local, sans connexion à Autodarts."
+      },
+      "takeover": {
+        "title": "Reprendre depuis Autodarts",
+        "description": "HomeDarts for Autodarts est le nouveau nom de l'intégration Autodarts. Ces cibles sont encore configurées sous l'ancien nom\u00a0:\n\n{boards}\n\nLes reprendre conserve tout\u00a0: les paramètres, les entités avec leurs ID, leur historique et leurs statistiques, l'entraînement, les parties et les rapports, les temps forts, les exports et les packs de voix, ainsi que les cartes de vos tableaux de bord. L'ancienne intégration et ses fichiers sont ensuite supprimés. Les automatisations et les scripts qui appellent ses actions, comme `autodarts.start_game`, ont besoin du nouveau nom, `homedarts.start_game`\u00a0: une réparation les énumère. Redémarrez Home Assistant ensuite."
+      }
+    },
+    "error": {
+      "invalid_host": "Saisissez uniquement une adresse IP ou un nom d'hôte.",
+      "cannot_connect_local": "Impossible de joindre Board Manager en local, ou sa réponse n'est pas valide.",
+      "board_not_configured": "Aucun ID de cible n'est configuré dans Board Manager. Commencez par y terminer la configuration de la cible.",
+      "no_boards_found": "Aucune nouvelle cible n'a été trouvée automatiquement. Saisissez plutôt l'adresse de la cible.",
+      "discovery_failed": "La recherche de cibles est indisponible pour le moment. Saisissez plutôt l'adresse de la cible.",
+      "board_access_denied": "La cible a refusé l'accès (HTTP 401 ou 403). Board Manager ne nécessite aucune connexion\u00a0; vérifiez les proxys et les pare-feu entre Home Assistant et la cible."
+    },
+    "abort": {
+      "already_configured": "Cette cible Autodarts est déjà configurée.",
+      "wrong_board": "Cette adresse appartient à une autre cible.",
+      "reconfigure_successful": "La configuration a été mise à jour.",
+      "cannot_connect_local": "La cible annoncée sur votre réseau ne répond pas. Vérifiez que Board Manager est bien lancé.",
+      "board_not_configured": "Aucun ID de cible n'est configuré dans Board Manager. Commencez par y terminer la configuration de la cible.",
+      "already_in_progress": "La configuration de cette cible est déjà en cours.",
+      "address_updated": "Cette cible Autodarts est déjà configurée. Son adresse a été mise à jour et l'intégration est rechargée.",
+      "board_connected": "La cible Autodarts est connectée. La cible garde ses jeux, ses statistiques et ses tableaux de bord, et l'intégration est rechargée.",
+      "no_granboards": "Le Bluetooth de Home Assistant ne voit aucun Granboard qui ne soit pas encore configuré. Allumez la cible, gardez-la à portée d'un adaptateur Bluetooth ou d'un proxy Bluetooth ESPHome, puis réessayez.",
+      "nothing_to_take_over": "Il ne reste aucune cible de l'intégration Autodarts à reprendre."
+    },
+    "flow_title": "{name}",
+    "create_entry": {
+      "default": "La cible est configurée. Pour un tableau de bord prêt à l'emploi avec le tableau des scores, l'entraînement et les statistiques, ouvrez **Paramètres → Tableaux de bord → Ajouter un tableau de bord** et choisissez **HomeDarts**."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options de HomeDarts",
+        "description": "**Les plans d'entraînement personnels** s'ajoutent aux plans tout prêts du tableau des scores\u00a0; un plan avec `weekdays` devient le plan du jour ces jours-là.\n\n**Matchs en ligne (expérimental, cibles Autodarts uniquement)\u00a0:** l'intégration voit les fléchettes sur votre cible, mais pas le déroulement d'un match en ligne sur play.autodarts.io. L'extension de navigateur Tools for Autodarts peut envoyer les moments forts de ce match, comme un bust, un game shot ou un 180, à Home Assistant. Ils arrivent sous forme d'événements de la cible dont le type commence par `online_`.",
+        "data": {
+          "online_bridge": "Recevoir les matchs en ligne depuis Tools for Autodarts",
+          "online_bridge_remote": "Accepter les appels depuis l'extérieur de votre réseau domestique",
+          "online_bridge_new_address": "Créer une nouvelle adresse secrète",
+          "plans": "Plans d'entraînement personnels"
+        },
+        "data_description": {
+          "online_bridge": "Ouvre une adresse de webhook secrète pour l'extension de navigateur. L'étape suivante l'affiche.",
+          "online_bridge_remote": "Uniquement pour une adresse https via Home Assistant Cloud ou votre propre domaine. Désactivé\u00a0: seuls les appareils de votre réseau domestique peuvent appeler l'adresse.",
+          "online_bridge_new_address": "L'adresse actuelle cessera de fonctionner. Saisissez la nouvelle dans Tools for Autodarts.",
+          "plans": "Une liste en YAML\u00a0: chaque plan avec un `name`, ses `steps` et, si vous le souhaitez, les `weekdays` où il est le plan du jour. La page Plans d'entraînement de la documentation donne un exemple. Une liste vide signifie aucun plan. La carte d'entraînement a aussi un éditeur pour eux."
+        }
+      },
+      "online_bridge": {
+        "title": "Adresse pour Tools for Autodarts",
+        "description": "Après validation, Home Assistant accepte les moments forts des matchs en ligne à cette adresse secrète\u00a0:\n\n`{url}`\n\nDans Tools for Autodarts, activez **WLED**, choisissez **Import CSV** et collez les lignes ci-dessous. Chaque ligne crée un effet de type URL qui appelle l'adresse avec `?event=` et son déclencheur. N'importez que les lignes dont vous avez besoin\u00a0: Tools for Autodarts n'exécute qu'un effet par déclencheur et en choisit un au hasard lorsque plusieurs partagent le même déclencheur.\n\n```\n{effects}\n```\n\nLe capteur *Dernier événement de la passerelle en ligne* affiche le dernier moment reçu. Gardez cette adresse pour vous\u00a0: quiconque la connaît peut envoyer des moments d'une partie à votre Home Assistant."
+      }
+    },
+    "error": {
+      "plans_list": "Les plans sont une liste d'au plus {plans} plans. Commencez chaque plan par `- name:`.",
+      "plan_fields": "Le plan {plan} n'est pas valide\u00a0: un plan a un `name`, ses `steps` et, si vous le souhaitez, des `weekdays`, et rien d'autre.",
+      "plan_name": "Le plan {plan} a besoin d'un `name` de 1 à 40 caractères.",
+      "plan_name_taken": "Plan {plan}\u00a0: le nom {value} est déjà pris par un autre plan ou par un plan livré avec HomeDarts. Chaque plan a besoin d'un nom bien à lui.",
+      "plan_steps": "Le plan {plan} a besoin d'une liste de 1 à 12 `steps`.",
+      "plan_weekdays": "Plan {plan}\u00a0: {value} n'est pas un jour de la semaine. Écrivez les `weekdays` comme une liste de monday à sunday.",
+      "step_fields": "Plan {plan}, étape {step}\u00a0: elle n'est pas valide. Une étape a un `drill`, au plus un de `darts`, `rounds` et `until`, et des `options` seulement dans l'entraînement au checkout.",
+      "step_drill": "Plan {plan}, étape {step}\u00a0: {value} n'est pas un jeu d'entraînement. Écrivez l'un de ceux-ci\u00a0: {drills}.",
+      "step_limits": "Plan {plan}, étape {step}\u00a0: elle a plus d'une limite. Gardez un seul de `darts`, `rounds` et `until`.",
+      "step_limit": "Plan {plan}, étape {step}\u00a0: `darts` est un nombre entier de 1 à 1000, `rounds` un de 1 à 300, et `until` ne peut être que `finished`.",
+      "step_endless": "Plan {plan}, étape {step}\u00a0: {value} ne s'arrête jamais de lui-même et a besoin de `darts` ou `rounds`.",
+      "step_options": "Plan {plan}, étape {step}\u00a0: seul `checkout` a des `options`, un `low` et un `high` de 2 à 170 avec entre eux un finish en trois fléchettes."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "board_event": {
+        "name": "Dernier événement"
+      },
+      "last_throw": {
+        "name": "Dernière fléchette"
+      },
+      "num_throws": {
+        "name": "Fléchettes de la volée"
+      },
+      "local_status": {
+        "name": "État de la détection",
+        "state": {
+          "offline": "Hors ligne",
+          "starting": "Démarrage en cours",
+          "stopping": "Arrêt en cours",
+          "stopped": "Arrêtée",
+          "throw": "Prête à lancer",
+          "takeout": "Retrait",
+          "takeout_in_progress": "Retrait des fléchettes",
+          "calibrating": "Calibrage en cours",
+          "error": "Erreur",
+          "manual": "Saisie à la main"
+        }
+      },
+      "last_throw_score": {
+        "name": "Score de la dernière fléchette"
+      },
+      "local_visit_score": {
+        "name": "Score détecté de la volée"
+      },
+      "detection_fps": {
+        "name": "Fréquence d'images de la détection"
+      },
+      "camera_fps": {
+        "name": "Fréquence d'images de la caméra {number}"
+      },
+      "training_darts": {
+        "name": "Fléchettes de l'entraînement"
+      },
+      "training_triples": {
+        "name": "Triples de l'entraînement"
+      },
+      "training_bulls": {
+        "name": "Bulls de l'entraînement"
+      },
+      "training_scores_180": {
+        "name": "180 de l'entraînement"
+      },
+      "training_points": {
+        "name": "Points de l'entraînement"
+      },
+      "training_doubles": {
+        "name": "Doubles de l'entraînement"
+      },
+      "training_misses": {
+        "name": "Ratés de l'entraînement"
+      },
+      "training_visits": {
+        "name": "Volées de l'entraînement"
+      },
+      "training_scores_100": {
+        "name": "Volées à 100+ de l'entraînement"
+      },
+      "training_scores_140": {
+        "name": "Volées à 140+ de l'entraînement"
+      },
+      "training_average": {
+        "name": "Moyenne 3 fléchettes de l'entraînement"
+      },
+      "training_highest_visit": {
+        "name": "Meilleure volée de l'entraînement"
+      },
+      "training_started": {
+        "name": "Début de la session d'entraînement"
+      },
+      "cpu_usage": {
+        "name": "Utilisation du CPU"
+      },
+      "memory_usage": {
+        "name": "Utilisation de la mémoire"
+      },
+      "training_last_session": {
+        "name": "Moyenne de la dernière session"
+      },
+      "host_os": {
+        "name": "Système d'exploitation"
+      },
+      "host_processor": {
+        "name": "Processeur"
+      },
+      "vision_version": {
+        "name": "Version du logiciel de détection"
+      },
+      "calibration_error": {
+        "name": "Écart de calibrage"
+      },
+      "practice_remaining": {
+        "name": "Points restants de la partie"
+      },
+      "practice_checkout": {
+        "name": "Combinaison de finish de la partie"
+      },
+      "practice_target": {
+        "name": "Zone visée de la partie"
+      },
+      "practice_first_9_average": {
+        "name": "Moyenne First 9 de la partie"
+      },
+      "practice_checkout_rate": {
+        "name": "Taux de finish de la partie"
+      },
+      "practice_doubles_rate": {
+        "name": "Taux de doubles de la partie"
+      },
+      "practice_legs_played": {
+        "name": "Manches jouées de la partie"
+      },
+      "correction_rate": {
+        "name": "Taux de correction de la détection"
+      },
+      "personal_best": {
+        "name": "Dernier record personnel"
+      },
+      "darts_today": {
+        "name": "Fléchettes aujourd'hui"
+      },
+      "training_streak": {
+        "name": "Série d'entraînement"
+      },
+      "player_profiles": {
+        "name": "Profils de joueurs"
+      },
+      "last_match": {
+        "name": "Dernier match"
+      },
+      "favourite_double": {
+        "name": "Double préféré"
+      },
+      "online_bridge_last_event": {
+        "name": "Dernier événement de la passerelle en ligne"
+      },
+      "weekly_report": {
+        "name": "Rapport hebdomadaire"
+      },
+      "achievements": {
+        "name": "Succès"
+      },
+      "tournament": {
+        "name": "Tournoi",
+        "state": {
+          "no_tournament": "Aucun tournoi",
+          "round_1": "Tour 1",
+          "round_2": "Tour 2",
+          "round_3": "Tour 3",
+          "round_4": "Tour 4",
+          "round_5": "Tour 5",
+          "round_6": "Tour 6",
+          "round_7": "Tour 7",
+          "round_of_32": "Seizième de finale",
+          "round_of_16": "Huitième de finale",
+          "quarter_final": "Quart de finale",
+          "semi_final": "Demi-finale",
+          "third_place": "Petite finale",
+          "final": "Finale",
+          "winners_round_1": "Tour 1 des gagnants",
+          "winners_round_2": "Tour 2 des gagnants",
+          "winners_round_3": "Tour 3 des gagnants",
+          "winners_round_4": "Tour 4 des gagnants",
+          "winners_final": "Finale des gagnants",
+          "losers_round_1": "Tour 1 des perdants",
+          "losers_round_2": "Tour 2 des perdants",
+          "losers_round_3": "Tour 3 des perdants",
+          "losers_round_4": "Tour 4 des perdants",
+          "losers_round_5": "Tour 5 des perdants",
+          "losers_round_6": "Tour 6 des perdants",
+          "losers_round_7": "Tour 7 des perdants",
+          "losers_final": "Finale des perdants",
+          "grand_final": "Grande finale",
+          "grand_final_reset": "Finale décisive",
+          "finished": "Terminé"
+        },
+        "state_attributes": {
+          "status": {
+            "name": "Statut",
+            "state": {
+              "playing": "Match en cours",
+              "waiting": "En attente du prochain match",
+              "finished": "Terminé"
+            }
+          },
+          "format": {
+            "name": "Format",
+            "state": {
+              "round_robin": "Poule unique",
+              "knockout": "Élimination directe",
+              "double_knockout": "Double élimination",
+              "groups_knockout": "Poules et élimination directe"
+            }
+          }
+        }
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Démarrer la détection"
+      },
+      "stop": {
+        "name": "Arrêter la détection"
+      },
+      "reset": {
+        "name": "Réinitialiser la détection"
+      },
+      "restart": {
+        "name": "Redémarrer Board Manager"
+      },
+      "calibrate": {
+        "name": "Démarrer le calibrage automatique"
+      },
+      "connect": {
+        "name": "Établir la liaison cloud"
+      },
+      "disconnect": {
+        "name": "Couper la liaison cloud"
+      },
+      "start_streams": {
+        "name": "Démarrer les flux des caméras"
+      },
+      "stop_streams": {
+        "name": "Arrêter les flux des caméras"
+      },
+      "calibrate_camera": {
+        "name": "Calibrer la caméra {number}"
+      },
+      "reset_training": {
+        "name": "Nouvelle session d'entraînement"
+      },
+      "practice_new_leg": {
+        "name": "Nouvelle manche de la partie"
+      },
+      "practice_new_match": {
+        "name": "Nouveau match de la partie"
+      },
+      "tournament_start": {
+        "name": "Démarrer le tournoi"
+      },
+      "tournament_next_match": {
+        "name": "Match suivant du tournoi"
+      },
+      "tournament_stop": {
+        "name": "Terminer le tournoi"
+      }
+    },
+    "switch": {
+      "detection": {
+        "name": "Détection"
+      },
+      "upstream": {
+        "name": "Liaison cloud"
+      },
+      "auto_calibrate_on_start": {
+        "name": "Calibrer au démarrage"
+      },
+      "auto_calibrate": {
+        "name": "Recalibrage automatique"
+      },
+      "auto_distortion": {
+        "name": "Correction de la distorsion"
+      },
+      "free_stuck_takeout": {
+        "name": "Débloquer un retrait bloqué"
+      },
+      "training_session": {
+        "name": "Session d'entraînement"
+      },
+      "training_auto_start": {
+        "name": "Démarrer les sessions automatiquement"
+      },
+      "practice_double_out": {
+        "name": "Double out de la partie"
+      },
+      "practice_double_in": {
+        "name": "Double in de la partie"
+      },
+      "practice_bull_off": {
+        "name": "Bull-off de la partie"
+      },
+      "practice_bull_off_distance": {
+        "name": "Bull-off de la partie départagé à la distance"
+      },
+      "practice_personal_routes": {
+        "name": "Combinaisons de finish personnelles de la partie"
+      },
+      "practice_teams": {
+        "name": "Équipes de la partie"
+      },
+      "achievements_enabled": {
+        "name": "Débloquer les succès"
+      },
+      "tournament_third_place": {
+        "name": "Petite finale du tournoi"
+      },
+      "tournament_random_draw": {
+        "name": "Tirage au sort du tournoi"
+      },
+      "practice_manual_entry": {
+        "name": "Saisie manuelle de la partie"
+      },
+      "practice_three_in_a_bed": {
+        "name": "Three in a bed de la partie Wild Mouse"
+      },
+      "practice_bermuda_halve_on_miss": {
+        "name": "Division sans touche de la partie Bermuda"
+      }
+    },
+    "select": {
+      "standby_minutes": {
+        "name": "Veille des caméras",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "30": "30 minutes",
+          "60": "60 minutes"
+        }
+      },
+      "practice_game": {
+        "name": "Partie",
+        "state": {
+          "off": "Désactivée",
+          "301": "301",
+          "501": "501",
+          "701": "701",
+          "around_the_clock": "Around the Clock",
+          "doubles": "Entraînement aux doubles",
+          "checkout": "Entraînement au finish",
+          "bobs_27": "Bob's 27",
+          "cricket": "Cricket",
+          "101": "101",
+          "901": "901",
+          "1001": "1001",
+          "shanghai": "Shanghai",
+          "halve_it": "Halve-It",
+          "killer": "Killer",
+          "cut_throat": "Cut-Throat Cricket",
+          "tactics": "Tactics",
+          "wild_mouse": "Wild Mouse",
+          "random_cricket": "Random Cricket",
+          "hidden_cricket": "Hidden Cricket",
+          "golf": "Golf",
+          "baseball": "Baseball",
+          "count_up": "Count-Up",
+          "bermuda": "Bermuda",
+          "round_the_world": "Round the World",
+          "gotcha": "Gotcha",
+          "checkout_121": "121 checkout",
+          "catch_40": "Catch 40",
+          "jdc_challenge": "JDC Challenge",
+          "singles": "Entraînement aux simples"
+        }
+      },
+      "practice_in_mode": {
+        "name": "Mode d'entrée de la partie",
+        "state": {
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_out_mode": {
+        "name": "Mode de sortie de la partie",
+        "state": {
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_bull_mode": {
+        "name": "Mode du bull de la partie",
+        "state": {
+          "25_50": "25/50",
+          "50_50": "50/50"
+        }
+      },
+      "weekly_report_day": {
+        "name": "Jour du rapport hebdomadaire",
+        "state": {
+          "monday": "Lundi",
+          "tuesday": "Mardi",
+          "wednesday": "Mercredi",
+          "thursday": "Jeudi",
+          "friday": "Vendredi",
+          "saturday": "Samedi",
+          "sunday": "Dimanche"
+        }
+      },
+      "practice_golf_holes": {
+        "name": "Trous de Golf de la partie"
+      },
+      "practice_round_the_world_order": {
+        "name": "Ordre de Round the World de la partie",
+        "state": {
+          "ascending": "1 à 20, bull",
+          "descending": "20 à 1, bull",
+          "random": "Au hasard, bull"
+        }
+      },
+      "tournament_format": {
+        "name": "Format du tournoi",
+        "state": {
+          "round_robin": "Poule unique",
+          "knockout": "Élimination directe",
+          "double_knockout": "Double élimination",
+          "groups_knockout": "Poules et élimination directe"
+        }
+      },
+      "tournament_game": {
+        "name": "Jeu du tournoi",
+        "state": {
+          "101": "101",
+          "301": "301",
+          "501": "501",
+          "701": "701",
+          "901": "901",
+          "1001": "1001",
+          "cricket": "Cricket",
+          "cut_throat": "Cut-Throat Cricket",
+          "tactics": "Tactics",
+          "wild_mouse": "Wild Mouse",
+          "random_cricket": "Random Cricket",
+          "hidden_cricket": "Hidden Cricket"
+        }
+      }
+    },
+    "number": {
+      "training_idle_timeout": {
+        "name": "Délai d'inactivité de la session"
+      },
+      "practice_players": {
+        "name": "Nombre de joueurs de la partie"
+      },
+      "practice_legs": {
+        "name": "Manches pour gagner un set de la partie"
+      },
+      "practice_sets": {
+        "name": "Sets pour gagner la partie"
+      },
+      "training_daily_goal": {
+        "name": "Objectif quotidien"
+      },
+      "practice_start": {
+        "name": "Score de départ du joueur {number} de la partie"
+      },
+      "practice_max_rounds": {
+        "name": "Tours maximum de la partie"
+      },
+      "practice_max_players": {
+        "name": "Joueurs maximum de la partie"
+      },
+      "practice_count_up_rounds": {
+        "name": "Tours de Count-Up de la partie"
+      },
+      "practice_gotcha_target": {
+        "name": "Score cible de Gotcha de la partie"
+      },
+      "tournament_groups": {
+        "name": "Poules du tournoi"
+      },
+      "tournament_advance": {
+        "name": "Qualifiés par poule du tournoi"
+      },
+      "tournament_pause": {
+        "name": "Pause du tournoi"
+      },
+      "tournament_summary": {
+        "name": "Durée du résumé du tournoi"
+      },
+      "practice_bot_level": {
+        "name": "Niveau du bot de la partie"
+      },
+      "practice_bot_delay": {
+        "name": "Pause du bot de la partie"
+      }
+    },
+    "binary_sensor": {
+      "local_connected": {
+        "name": "Connexion locale"
+      },
+      "granboard_connected": {
+        "name": "Connexion du Granboard"
+      },
+      "hand_detected": {
+        "name": "Main détectée"
+      },
+      "image_stable": {
+        "name": "Image stable"
+      },
+      "takeout_partial": {
+        "name": "Fléchettes partiellement retirées"
+      },
+      "takeout_full": {
+        "name": "Fléchettes entièrement retirées"
+      },
+      "cameras_active": {
+        "name": "Caméras actives"
+      },
+      "calibrating": {
+        "name": "Calibrage en cours"
+      },
+      "realtime_connected": {
+        "name": "Connexion en temps réel"
+      },
+      "camera_problem": {
+        "name": "Problème de caméra"
+      },
+      "individual_camera_problem": {
+        "name": "Problème de la caméra {number}"
+      },
+      "cloud_link": {
+        "name": "Liaison cloud"
+      },
+      "calibration_problem": {
+        "name": "Problème de calibrage"
+      }
+    },
+    "camera": {
+      "board_camera": {
+        "name": "Caméra {number}"
+      }
+    },
+    "event": {
+      "board_events": {
+        "name": "Événements",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "dart_detected": "Fléchette détectée",
+              "dart_corrected": "Fléchette corrigée",
+              "takeout_started": "Début du retrait",
+              "takeout_finished": "Fin du retrait",
+              "stuck_hand": "Main bloquée",
+              "stuck_hand_cleared": "Main bloquée résolue",
+              "status_changed": "Changement d'état",
+              "visit_thrown": "Volée lancée",
+              "visit_completed": "Volée terminée",
+              "session_started": "Session démarrée",
+              "session_ended": "Session terminée",
+              "bust": "Bust",
+              "leg_won": "Manche gagnée",
+              "match_won": "Match gagné",
+              "turn_changed": "Changement de joueur",
+              "game_started": "Partie démarrée",
+              "game_ended": "Partie terminée",
+              "drill_finished": "Jeu d'entraînement terminé",
+              "plan_step_finished": "Étape du plan d'entraînement terminée",
+              "plan_finished": "Plan d'entraînement terminé",
+              "checkout_attempt": "Tentative de finish",
+              "personal_best": "Record personnel",
+              "daily_goal_reached": "Objectif quotidien atteint",
+              "bull_off_won": "Bull-off gagné",
+              "tournament_started": "Tournoi démarré",
+              "tournament_match_finished": "Match du tournoi terminé",
+              "tournament_finished": "Tournoi terminé",
+              "online_game_on": "En ligne\u00a0: game on",
+              "online_visit": "En ligne\u00a0: volée",
+              "online_dart": "En ligne\u00a0: fléchette",
+              "online_busted": "En ligne\u00a0: bust",
+              "online_game_shot": "En ligne\u00a0: game shot",
+              "online_match_shot": "En ligne\u00a0: match shot",
+              "online_bull_off": "En ligne\u00a0: début du bull-off",
+              "online_tournament_ready": "En ligne\u00a0: match de tournoi prêt",
+              "online_match_left": "En ligne\u00a0: match quitté",
+              "weekly_report": "Rapport hebdomadaire",
+              "achievement_unlocked": "Succès débloqué",
+              "visit_undone": "Volée annulée",
+              "player_renamed": "Joueur renommé"
+            }
+          },
+          "achievement": {
+            "name": "Succès",
+            "state": {
+              "maximum": "180",
+              "ton_plus": "Volées à 100+",
+              "ton_forty": "Volées à 140+",
+              "high_finish": "Gros finish",
+              "short_leg": "Manche rapide",
+              "nine_darter": "Neuf fléchettes",
+              "legs_won": "Manches gagnées",
+              "matches_won": "Matchs gagnés",
+              "hat_trick": "Coup du chapeau",
+              "all_doubles": "Tous les doubles",
+              "cricket_nine": "Neuf marques",
+              "shanghai": "Shanghai",
+              "around_the_clock": "Around the Clock",
+              "bobs_27": "Bob's 27",
+              "streak": "Série",
+              "darts_thrown": "Fléchettes lancées",
+              "plans_finished": "Plans d'entraînement"
+            }
+          },
+          "mode": {
+            "name": "Mode",
+            "state": {
+              "practice": "Entraînement solo",
+              "match": "Match",
+              "party": "Jeu de soirée",
+              "training": "Jeu d'entraînement",
+              "tournament": "Tournoi"
+            }
+          },
+          "reason": {
+            "name": "Raison",
+            "state": {
+              "manual": "À la main",
+              "new_session": "Nouvelle session",
+              "first_dart": "Première fléchette",
+              "idle": "Inactivité",
+              "won": "Gagnée",
+              "stopped": "Arrêtée",
+              "replaced": "Remplacée"
+            }
+          }
+        }
+      }
+    },
+    "update": {
+      "board_software": {
+        "name": "Logiciel"
+      }
+    },
+    "text": {
+      "practice_player": {
+        "name": "Joueur {number} de la partie"
+      },
+      "tournament_players": {
+        "name": "Joueurs du tournoi",
+        "state_attributes": {
+          "players": {
+            "name": "Joueurs"
+          }
+        }
+      }
+    },
+    "calendar": {
+      "training_calendar": {
+        "name": "Calendrier d'entraînement"
+      }
+    },
+    "time": {
+      "weekly_report_time": {
+        "name": "Heure du rapport hebdomadaire"
+      }
+    }
+  },
+  "exceptions": {
+    "action_failed": {
+      "message": "La cible n'a pas accepté l'action. Vérifiez la connexion à Board Manager et réessayez."
+    },
+    "board_unavailable": {
+      "message": "Board Manager ne répond pas."
+    },
+    "wrong_board": {
+      "message": "L'adresse configurée appartient à une autre cible."
+    },
+    "no_local_address": {
+      "message": "Saisissez l'adresse locale de Board Manager\u00a0: ouvrez le menu de cette entrée et sélectionnez Reconfigurer."
+    },
+    "no_board": {
+      "message": "Aucune cible Autodarts avec une connexion locale n'est chargée."
+    },
+    "several_boards": {
+      "message": "Plusieurs cibles Autodarts sont configurées. Choisissez la cible."
+    },
+    "duplicate_player": {
+      "message": "{name} figure plusieurs fois dans la liste des joueurs. Chaque joueur doit avoir son propre nom."
+    },
+    "invalid_player_name": {
+      "message": "Un nom de joueur ne peut pas contenir d'accolades, de signe pour cent, de croisillon (#) ni de caractères de contrôle."
+    },
+    "name_too_long": {
+      "message": "«\u00a0{name}\u00a0» est trop long pour un nom de joueur, qui compte au plus {limit} caractères."
+    },
+    "killer_players": {
+      "message": "Il faut au moins deux joueurs pour Killer."
+    },
+    "unknown_player": {
+      "message": "Il n'existe aucun profil de joueur nommé {name}."
+    },
+    "player_in_tournament": {
+      "message": "{name} participe au tournoi. Terminez le tournoi avant de renommer, de fusionner ou de supprimer ce joueur."
+    },
+    "merge_in_play": {
+      "message": "{name} et {other} jouent tous les deux le match en cours. Fusionnez-les quand il est terminé."
+    },
+    "board_access_denied": {
+      "message": "Board Manager a refusé l'accès. Il ne nécessite normalement aucune connexion\u00a0; vérifiez les proxys et les pare-feu entre Home Assistant et la cible."
+    },
+    "unsupported_response": {
+      "message": "Board Manager répond dans un format que cette version de l'intégration ne comprend pas."
+    },
+    "storage_newer": {
+      "message": "L'entraînement enregistré de cette cible provient d'une version plus récente de l'intégration. Réinstallez cette version ou restaurez une sauvegarde\u00a0; les données enregistrées restent inchangées."
+    },
+    "storage_unreadable": {
+      "message": "L'entraînement enregistré de cette cible ne peut pas être lu pour le moment. Home Assistant réessaie\u00a0; les données enregistrées restent inchangées."
+    },
+    "storage_invalid": {
+      "message": "L'entraînement enregistré de cette cible ne peut pas être restauré. Veuillez le signaler comme bogue\u00a0; les données enregistrées restent inchangées."
+    },
+    "not_supported": {
+      "message": "Cette cible ne prend pas en charge l'action."
+    },
+    "export_folder": {
+      "message": "Le dossier d'export {folder} ne doit pas être masqué, et Home Assistant doit y autoriser l'écriture\u00a0: www, les dossiers multimédias et les dossiers de allowlist_external_dirs sont autorisés."
+    },
+    "export_failed": {
+      "message": "Impossible d'écrire l'export\u00a0: {error}"
+    },
+    "highlight_camera_missing": {
+      "message": "La caméra {camera} n'existe pas ou est désactivée. Les caméras d'une cible Autodarts sont désactivées tant que vous ne les activez pas sur la page de la cible."
+    },
+    "highlight_camera_unavailable": {
+      "message": "La caméra {camera} est indisponible."
+    },
+    "highlight_no_picture": {
+      "message": "La caméra {camera} n'a donné aucune image."
+    },
+    "highlight_folder": {
+      "message": "Le dossier des temps forts {folder} ne doit pas être masqué, et Home Assistant doit y autoriser l'écriture\u00a0: www, les dossiers multimédias et les dossiers de allowlist_external_dirs sont autorisés."
+    },
+    "highlight_failed": {
+      "message": "Impossible d'enregistrer la photo de temps fort\u00a0: {error}"
+    },
+    "highlight_limit": {
+      "message": "{count} photos de temps fort ont été enregistrées au cours de la dernière heure, le maximum pour l'intégration. Réessayez plus tard."
+    },
+    "voice_pack_no_score": {
+      "message": "Aucun point"
+    },
+    "voice_pack_bust": {
+      "message": "Aucun point"
+    },
+    "voice_pack_leg": {
+      "message": "Game shot, et la manche\u00a0!"
+    },
+    "voice_pack_match": {
+      "message": "Game shot, et le match\u00a0!"
+    },
+    "voice_pack_require": {
+      "message": "Il vous reste"
+    },
+    "voice_pack_require_score": {
+      "message": "Il vous reste {remaining}"
+    },
+    "voice_pack_target": {
+      "message": "Cible"
+    },
+    "voice_pack_any_double": {
+      "message": "N'importe quel double"
+    },
+    "voice_pack_name": {
+      "message": "Le pack de voix {pack} n'a pas de nom de dossier valide\u00a0: jusqu'à 64 lettres, chiffres, espaces, points, tirets et tirets bas, qui commencent et finissent par une lettre ou un chiffre."
+    },
+    "voice_pack_engine_missing": {
+      "message": "Le moteur de synthèse vocale {engine} n'existe pas."
+    },
+    "voice_pack_busy": {
+      "message": "Un pack de voix est en cours de génération. Réessayez quand il sera terminé."
+    },
+    "voice_pack_no_media": {
+      "message": "Home Assistant n'a pas de dossier multimédia pour les packs de voix."
+    },
+    "voice_pack_engine": {
+      "message": "Le moteur {engine} ne peut pas parler {language} avec ces options\u00a0: {error}"
+    },
+    "voice_pack_folder": {
+      "message": "Home Assistant n'autorise pas l'écriture dans le dossier des packs de voix, {folder}."
+    },
+    "voice_pack_recorded": {
+      "message": "Le pack de voix {pack} existe et n'a pas été généré, par exemple un pack de darts-caller. Il reste tel quel\u00a0; choisissez un autre nom."
+    },
+    "voice_pack_failed": {
+      "message": "Impossible de générer le pack de voix {pack}\u00a0: {error}"
+    },
+    "unknown_person": {
+      "message": "Il n'existe aucune personne {person} dans Home Assistant."
+    },
+    "team_players": {
+      "message": "Le jeu en équipes nécessite quatre joueurs\u00a0: les joueurs 1 et 3 contre les joueurs 2 et 4."
+    },
+    "team_game": {
+      "message": "Le jeu en équipes est possible en X01 et dans les jeux de Cricket."
+    },
+    "invalid_start_score": {
+      "message": "Un score de départ vaut 0 (score de départ du jeu) ou est compris entre 2 et 1001."
+    },
+    "tournament_players": {
+      "message": "Ce format de tournoi nécessite entre {min} et {max} joueurs, pas {count}."
+    },
+    "tournament_groups": {
+      "message": "{count} joueurs ne tiennent pas dans {groups} poules\u00a0: chaque poule nécessite entre trois et huit joueurs, plus que les {advance} qui se qualifient."
+    },
+    "no_tournament": {
+      "message": "Aucun tournoi n'est en cours."
+    },
+    "tournament_running": {
+      "message": "Un tournoi est déjà en cours. Terminez-le avant d'en démarrer un nouveau."
+    },
+    "tournament_finished": {
+      "message": "Le tournoi est fini. Terminez-le ou démarrez-en un nouveau."
+    },
+    "tournament_match_running": {
+      "message": "Le match du tournoi entre {first} et {second} est toujours en cours. Jouez-le jusqu'au bout, ou terminez le tournoi."
+    },
+    "tournament_no_match": {
+      "message": "Aucun match du tournoi n'est encore prêt pour cette cible. Il commence dès qu'une autre cible a un résultat."
+    },
+    "board_in_tournament": {
+      "message": "{board} joue déjà un tournoi. Terminez d'abord ce tournoi."
+    },
+    "tournament_boards": {
+      "message": "Un tournoi se joue sur {max} cibles à la fois au plus."
+    },
+    "unknown_board": {
+      "message": "{board} n'est pas une cible de HomeDarts."
+    },
+    "no_dart": {
+      "message": "La volée en cours n'a pas de fléchette {dart}."
+    },
+    "no_plan": {
+      "message": "Aucun plan d'entraînement n'est en cours sur cette cible."
+    },
+    "unknown_plan": {
+      "message": "Il n'existe aucun plan d'entraînement nommé {plan}. Utilisez warm_up, doubles_day, checkout_day, jdc_week ou le nom d'un plan personnel."
+    },
+    "invalid_plan": {
+      "message": "Ces étapes ne forment pas un plan d'entraînement. Un plan a une à douze étapes. Chaque étape nomme un jeu d'entraînement avec drill et au plus un de darts, rounds et until. L'entraînement au checkout et l'échelle 121 ont besoin de darts ou rounds."
+    },
+    "plan_in_tournament": {
+      "message": "Un tournoi est en cours sur cette cible. Arrêtez-le d'abord pour lancer un plan d'entraînement."
+    },
+    "bot_dart": {
+      "message": "Les fléchettes du bot ne peuvent pas être corrigées."
+    },
+    "manual_entry_off": {
+      "message": "La saisie manuelle est désactivée. Activez d'abord Saisie manuelle de la partie."
+    },
+    "bot_turn": {
+      "message": "Le bot est à la cible. Attendez la fin de sa volée, ou terminez-la avec Joueur suivant."
+    },
+    "visit_full": {
+      "message": "La volée compte déjà trois fléchettes. Passez la main avec Joueur suivant."
+    },
+    "visit_not_x01": {
+      "message": "Les points d'une volée se saisissent pendant un leg de X01\u00a0; dans les autres jeux et pour le bull-off, saisissez ses fléchettes."
+    },
+    "visit_impossible": {
+      "message": "Aucune volée ne fait {score} à partir de {remaining} avec ces règles et ces fléchettes. Vérifiez les points."
+    },
+    "checkout_impossible": {
+      "message": "Aucune volée ne finit {remaining} avec ces règles et ces fléchettes."
+    },
+    "visit_at_double": {
+      "message": "Les fléchettes sur un double sont au plus les {darts} fléchettes de la volée, et au moins une pour un checkout."
+    },
+    "visit_on_board": {
+      "message": "La cible a des fléchettes de cette volée. Corrigez-les, ou retirez-les avant de saisir les points de la volée."
+    },
+    "empty_visit": {
+      "message": "La volée ne contient aucune fléchette à terminer. Au X01, aux jeux de Cricket et aux jeux de soirée, on peut passer son tour sans fléchette, mais pas aux jeux d'entraînement, pendant le bull-off ni pendant le choix des numéros au Killer."
+    },
+    "undo_unavailable": {
+      "message": "Aucune volée à annuler. L'annulation reprend la dernière volée terminée tant qu'aucune fléchette n'est dans la cible et que ni la partie ni la session d'entraînement n'ont changé depuis."
+    },
+    "invalid_bot_level": {
+      "message": "Le niveau du bot vaut 0 (sans bot) ou une moyenne 3 fléchettes de 20 à 120."
+    },
+    "bot_seat": {
+      "message": "Avec le bot, il reste une place de moins pour les joueurs\u00a0: le bot prend la dernière place."
+    },
+    "too_many_players": {
+      "message": "Ce jeu accepte {count} joueurs au maximum\u00a0; les jeux de soirée jusqu'à huit."
+    },
+    "invalid_segment": {
+      "message": "{segment} n'est pas une zone de la cible. Saisissez S1 à S20, D1 à D20, T1 à T20, 25 (ou S25, SB, OB) pour le bull extérieur, BULL (ou D25, DB, 50) pour le bullseye, ou MISS."
+    },
+    "no_bed": {
+      "message": "Indiquez la zone avec segment, ou l'endroit de la fléchette avec x et y."
+    },
+    "invalid_position": {
+      "message": "Indiquez la position avec x et y, chacun de -{limit} à {limit}\u00a0: 1 est le bord extérieur de l'anneau des doubles, et y pointe vers le 20."
+    },
+    "bed_position": {
+      "message": "La position indiquée est dans {found}, pas dans {segment}."
+    },
+    "too_many_start_scores": {
+      "message": "Les scores de départ comptent {scores} valeurs, mais seuls {players} joueurs jouent. Indiquez au plus un score de départ par joueur, dans l'ordre de lancer."
+    },
+    "team_start_scores": {
+      "message": "Les équipes partent des scores de départ des joueurs 1 et 2, un par équipe. Indiquez au plus deux scores de départ."
+    },
+    "unwinnable_start": {
+      "message": "Un score de départ de 3 ne peut pas être fini avec une entrée et une sortie double ou master, sauf si les deux sont master\u00a0: les seules fléchettes qui l'ouvrent, D1 et T1, laissent 1 ou finissent sur un triple. Choisissez un autre score de départ, ou d'autres modes d'entrée et de sortie."
+    },
+    "export_limit": {
+      "message": "{count} exports ont été écrits au cours de la dernière heure, le maximum pour l'intégration. Réessayez plus tard."
+    },
+    "backup_failed": {
+      "message": "Impossible d'écrire la sauvegarde\u00a0: {error}"
+    },
+    "backup_file": {
+      "message": "La sauvegarde {file} doit être un fichier JSON hors des dossiers cachés, dans un dossier où Home Assistant autorise la lecture\u00a0: www, les dossiers multimédia et les dossiers de allowlist_external_dirs."
+    },
+    "backup_invalid": {
+      "message": "{file} n'est pas une sauvegarde de HomeDarts, ou elle est endommagée."
+    },
+    "backup_newer": {
+      "message": "La sauvegarde {file} provient d'une version plus récente de l'intégration. Installez cette version ou une version ultérieure pour la restaurer."
+    },
+    "backup_merged_board": {
+      "message": "La sauvegarde {file} contient des fléchettes que cette cible a déjà\u00a0: c'est une sauvegarde de cette cible, une deuxième sauvegarde d'une cible déjà fusionnée, ou une sauvegarde qui apporte une cible ou une sauvegarde déjà fusionnée ici. Fusionnées, elles compteraient deux fois. Fusionnez chaque autre cible une seule fois, ou restaurez avec remplacer."
+    },
+    "restore_failed": {
+      "message": "Impossible de restaurer la sauvegarde\u00a0: {error}"
+    },
+    "unknown_game": {
+      "message": "Aucun jeu ne s'appelle «\u00a0{game}\u00a0». Nommez un des jeux d'entraînement, par exemple 501, Cricket ou Around the Clock."
+    },
+    "voice_game_on": {
+      "message": "Game on\u00a0: {game} avec {players}."
+    },
+    "voice_game_on_alone": {
+      "message": "Game on\u00a0: {game}."
+    },
+    "voice_and": {
+      "message": "et"
+    },
+    "voice_bot": {
+      "message": "le bot"
+    },
+    "not_their_turn": {
+      "message": "C'est à {name} de lancer, pas à {player}."
+    },
+    "visit_no_score": {
+      "message": "Indiquez les points de la volée, ou checkout pour une volée qui finit ce qui reste."
+    },
+    "checkout_score": {
+      "message": "Un checkout marque ce qui reste, {remaining}, pas {score}."
+    },
+    "voice_visit": {
+      "message": "{score} pour {name}, reste {left}."
+    },
+    "voice_bust": {
+      "message": "Aucun point\u00a0: {name} reste à {left}."
+    },
+    "voice_leg": {
+      "message": "Game shot, et la manche, {name}\u00a0!"
+    },
+    "voice_match": {
+      "message": "Game shot, et le match, {name}\u00a0!"
+    },
+    "voice_game_shot": {
+      "message": "Game shot\u00a0!"
+    },
+    "voice_next": {
+      "message": "À {name} de lancer."
+    },
+    "voice_next_left": {
+      "message": "{name}, il vous reste {left}."
+    },
+    "voice_dart": {
+      "message": "{bed}."
+    },
+    "voice_dart_left": {
+      "message": "{bed}, reste {left}."
+    },
+    "voice_dart_bust": {
+      "message": "{bed}\u00a0: aucun point\u00a0!"
+    },
+    "voice_undone": {
+      "message": "Annulé\u00a0: {score} de {name}."
+    },
+    "voice_player": {
+      "message": "Joueur {number}"
+    },
+    "voice_bed_single": {
+      "message": "Simple {number}"
+    },
+    "voice_bed_double": {
+      "message": "Double {number}"
+    },
+    "voice_bed_triple": {
+      "message": "Triple {number}"
+    },
+    "voice_bed_bull": {
+      "message": "Bull"
+    },
+    "voice_bed_outer": {
+      "message": "25"
+    },
+    "voice_bed_miss": {
+      "message": "Raté"
+    },
+    "caller_require": {
+      "message": "{name}, il vous reste {remaining}"
+    },
+    "caller_setup": {
+      "message": "{name}, laissez {leave}"
+    },
+    "caller_setup_alone": {
+      "message": "Laissez {leave}"
+    },
+    "caller_limit_leg": {
+      "message": "Limite de tours, et la manche, {name}\u00a0!"
+    },
+    "caller_limit_leg_alone": {
+      "message": "Limite de tours, et la manche\u00a0!"
+    },
+    "caller_limit_match": {
+      "message": "Limite de tours, et le match, {name}\u00a0!"
+    },
+    "caller_limit_match_alone": {
+      "message": "Limite de tours, et le match\u00a0!"
+    },
+    "caller_bull_off_turn": {
+      "message": "{name}, lancez pour le bull"
+    },
+    "caller_bull_off": {
+      "message": "{name} commence. Game on\u00a0!"
+    },
+    "caller_bot": {
+      "message": "Bot"
+    },
+    "caller_maximum": {
+      "message": "Cent quatre-vingts\u00a0!"
+    },
+    "caller_treble": {
+      "message": "Triple {number}"
+    },
+    "report_title": {
+      "message": "Votre semaine de fléchettes"
+    },
+    "report_darts": {
+      "message": "{darts} fléchettes."
+    },
+    "report_darts_time": {
+      "message": "{darts} fléchettes en {time} devant la cible."
+    },
+    "report_darts_sessions": {
+      "message": "{darts} fléchettes, {sessions}."
+    },
+    "report_darts_time_sessions": {
+      "message": "{darts} fléchettes en {time} devant la cible, {sessions}."
+    },
+    "report_minute": {
+      "message": "1 minute"
+    },
+    "report_minutes": {
+      "message": "{count} minutes"
+    },
+    "report_session": {
+      "message": "1 session"
+    },
+    "report_sessions": {
+      "message": "{count} sessions"
+    },
+    "report_average": {
+      "message": "Moyenne 3 fléchettes {average}."
+    },
+    "report_average_change": {
+      "message": "Moyenne 3 fléchettes {average} ({change} par rapport à la semaine précédente)."
+    },
+    "report_best_visit": {
+      "message": "Meilleure volée {score}."
+    },
+    "report_best_visit_180": {
+      "message": "Meilleure volée {score}, {count} × 180."
+    },
+    "report_checkout_rate": {
+      "message": "Taux de finish {rate}\u00a0%."
+    },
+    "report_streak_day": {
+      "message": "1 jour d'affilée."
+    },
+    "report_streak_days": {
+      "message": "{count} jours d'affilée."
+    },
+    "report_new_best": {
+      "message": "1 nouveau record personnel."
+    },
+    "report_new_bests": {
+      "message": "{count} nouveaux records personnels."
+    },
+    "report_plan": {
+      "message": "1 plan d'entraînement terminé."
+    },
+    "report_plans": {
+      "message": "{count} plans d'entraînement terminés."
+    },
+    "training_summary": {
+      "message": "{darts} fléchettes, moyenne 3 fléchettes {average}, meilleure volée {highest}."
+    },
+    "training_summary_180": {
+      "message": "{darts} fléchettes, moyenne 3 fléchettes {average}, meilleure volée {highest}, {count} × 180."
+    },
+    "reminder_goal_dart": {
+      "message": "Encore 1 fléchette pour atteindre votre objectif quotidien de {goal}."
+    },
+    "reminder_goal_darts": {
+      "message": "Encore {count} fléchettes pour atteindre votre objectif quotidien de {goal}."
+    },
+    "reminder_streak_day": {
+      "message": "Lancez une fléchette aujourd'hui pour garder votre série de 1 jour."
+    },
+    "reminder_streak_days": {
+      "message": "Lancez une fléchette aujourd'hui pour garder votre série de {count} jours."
+    }
+  },
+  "issues": {
+    "wrong_board": {
+      "title": "L'adresse de la cible Autodarts pointe vers une autre cible",
+      "description": "La cible à l'adresse {address} a un autre ID de cible que celle de cette entrée, elle reste donc hors ligne. Ouvrez HomeDarts for Autodarts, choisissez **Reconfigurer** et sélectionnez la bonne cible."
+    },
+    "board_manager_1": {
+      "title": "Passer la cible au nouveau Board Manager d'Autodarts",
+      "description": "Cette cible utilise l'application Board Manager classique. Autodarts la remplace par Board Manager 2, sans interface graphique, et désactivera l'ancienne dès que la plupart des joueurs auront migré. Installez Board Manager 2 sur le PC de la cible\u00a0; l'intégration bascule automatiquement et continue de fonctionner en local."
+    },
+    "calibration_recommended": {
+      "title": "Calibrer la cible Autodarts",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Calibrer maintenant",
+            "description": "La cible a corrigé {rate} % des dernières fléchettes. Un nouveau calibrage réduit généralement ce taux.\n\nRetirez d'abord toutes les fléchettes de la cible. Le calibrage prend quelques secondes."
+          }
+        },
+        "abort": {
+          "calibration_failed": "La cible n'a pas accepté le calibrage. Réessayez, ou lancez le calibrage depuis la carte État de la cible Autodarts.",
+          "board_unavailable": "La cible n'est pas chargée. Vérifiez la connexion et réessayez."
+        }
+      }
+    },
+    "calibration_missing": {
+      "title": "Calibrer la cible Autodarts",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Calibrer maintenant",
+            "description": "La cible indique qu'elle n'est pas calibrée, ou que le calibrage d'une caméra a échoué. Tant qu'elle n'est pas calibrée, des fléchettes peuvent être mal comptées.\n\nRetirez d'abord toutes les fléchettes de la cible. Le calibrage prend quelques secondes."
+          }
+        },
+        "abort": {
+          "calibration_failed": "La cible n'a pas accepté le calibrage. Réessayez, ou lancez le calibrage depuis la carte État de la cible Autodarts.",
+          "board_unavailable": "La cible n'est pas chargée. Vérifiez la connexion et réessayez."
+        }
+      }
+    },
+    "stuck_hand": {
+      "title": "La cible Autodarts voit une main en permanence",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Redémarrer la détection",
+            "description": "Depuis plus d'une minute, la cible signale devant elle une main qui ne bouge pas, et elle ne détecte aucune fléchette pendant ce temps. La cause probable est un changement de lumière pendant la détection, par exemple un anneau lumineux allumé. Un calibrage n'y change rien\u00a0; arrêter et démarrer la détection, si.\n\nRedémarrer la détection maintenant\u00a0? Retirez d'abord votre main de la cible.\n\nPour que cela ne se reproduise pas, changez la lumière avant de démarrer la détection, ou redémarrez la détection après l'avoir changée."
+          }
+        },
+        "abort": {
+          "restart_failed": "La cible n'a pas accepté le redémarrage. Réessayez, ou arrêtez et démarrez la détection avec son interrupteur.",
+          "board_unavailable": "La cible n'est pas chargée. Vérifiez la connexion et réessayez."
+        }
+      }
+    },
+    "board_access_denied": {
+      "title": "La cible Autodarts refuse l'accès",
+      "description": "La cible à l'adresse {address} répond avec HTTP 401 ou 403. Board Manager lui-même ne nécessite aucune connexion, c'est donc qu'un élément entre Home Assistant et la cible bloque les requêtes, par exemple un proxy inverse, un pare-feu ou une page de connexion devant le port 3180. Autorisez Home Assistant à accéder à la cible\u00a0; ce message disparaîtra de lui-même."
+    },
+    "unsupported_response": {
+      "title": "La cible Autodarts répond dans un format inconnu",
+      "description": "La cible répond aux requêtes {reads} dans un format que cette version de l'intégration ne comprend pas, par exemple après une mise à jour de Board Manager. Les valeurs issues de ces requêtes ne sont pas mises à jour. Mettez à jour HomeDarts for Autodarts\u00a0; si le message persiste, signalez-le en joignant les diagnostics."
+    },
+    "board_moved": {
+      "title": "Cible Autodarts trouvée à une nouvelle adresse",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Utiliser la nouvelle adresse",
+            "description": "Une cible avec l'ID de cible de cette entrée répond à l'adresse {new}, alors qu'elle ne répond plus à l'adresse configurée.\n\nConnecter la cible à cette adresse\u00a0? Ne confirmez que s'il s'agit de votre cible\u00a0: n'importe quel appareil de votre réseau peut se présenter avec un ID de cible. L'intégration sera rechargée\u00a0; les entités, l'entraînement et les paramètres seront conservés."
+          }
+        },
+        "abort": {
+          "board_unavailable": "La cible ne répond plus à la nouvelle adresse. Attendez le prochain message, ou ouvrez l'intégration et choisissez **Reconfigurer**."
+        }
+      }
+    },
+    "blueprint_edited": {
+      "title": "Blueprint non mis à jour\u00a0: {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Blueprint non mis à jour\u00a0: {name}",
+            "description": "Le fichier `{path}` ne correspond à aucune version de ce blueprint connue de HomeDarts\u00a0: vous l'avez modifié, ou importé depuis un état plus récent du dépôt. La mise à jour de l'intégration l'a donc laissé tel quel, tandis que l'intégration apporte la version de {name} qui lui correspond.\n\nRemplacer votre fichier par cette version ou garder votre fichier\u00a0? Avant de le remplacer, HomeDarts demande encore une fois.",
+            "menu_options": {
+              "confirm": "Remplacer mon fichier",
+              "keep": "Garder mon fichier"
+            }
+          },
+          "confirm": {
+            "title": "Remplacer le blueprint",
+            "description": "Le fichier `{path}` ne correspond à aucune version de ce blueprint connue de HomeDarts\u00a0: vous l'avez modifié, ou importé depuis un état plus récent du dépôt. La mise à jour de l'intégration l'a donc laissé tel quel, tandis que l'intégration apporte la version de {name} qui lui correspond.\n\nRemplacer votre fichier par cette version\u00a0? Vos modifications du fichier seront perdues\u00a0; les automatisations créées à partir du blueprint conservent leurs paramètres et sont rechargées."
+          }
+        },
+        "abort": {
+          "not_shipped": "Cette version de l'intégration n'apporte plus ce blueprint, votre fichier reste donc tel quel.",
+          "write_failed": "Home Assistant n'a pas pu écrire le fichier. Vérifiez que le dossier des blueprints de votre configuration est accessible en écriture, puis réessayez.",
+          "kept": "Votre fichier `{path}` reste tel quel, et le message passe dans les réparations ignorées, d'où vous pouvez l'ouvrir pour remplacer le fichier plus tard. Une version ultérieure qui modifie ce blueprint redemande."
+        }
+      }
+    },
+    "backup_available": {
+      "title": "Une sauvegarde de {board} est disponible",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Une sauvegarde de {board} est disponible",
+            "description": "{board} a été ajoutée sans données enregistrées, et il existe une sauvegarde d'une cible avec le même identifiant de cible du {date}, comme celle écrite lors de la suppression de la cible.\n\nRestaurer la sauvegarde ou garder le nouveau départ\u00a0? Avant de la restaurer, HomeDarts demande encore une fois.",
+            "menu_options": {
+              "confirm": "Restaurer la sauvegarde",
+              "keep": "Garder le nouveau départ"
+            }
+          },
+          "confirm": {
+            "title": "Restaurer la sauvegarde",
+            "description": "{board} a été ajoutée sans données enregistrées, et il existe une sauvegarde d'une cible avec le même identifiant de cible du {date}, comme celle écrite lors de la suppression de la cible.\n\nLa restaurer\u00a0? La cible se recharge avec l'entraînement, les jeux, les profils de joueurs avec leur progression et leurs badges, les records personnels et le calendrier de la sauvegarde\u00a0; ce qu'elle a enregistré depuis son ajout est remplacé. Si elle a enregistré des données de joueurs depuis, elles sont d'abord sauvegardées."
+          }
+        },
+        "abort": {
+          "board_unavailable": "La cible n'est plus configurée.",
+          "restore_failed": "Impossible de restaurer la sauvegarde. L'action homedarts.restore la restaure et indique pourquoi elle échoue.",
+          "kept": "{board} garde ce qu'elle a enregistré depuis son ajout, et le message passe dans les réparations ignorées. La sauvegarde reste dans le dossier homedarts/backups du dossier multimédia\u00a0: l'action homedarts.restore la restaure, tout comme ce message si vous l'ouvrez depuis les réparations ignorées."
+        }
+      }
+    },
+    "backup_available_other": {
+      "title": "Une sauvegarde de {backup} est disponible pour {board}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Une sauvegarde de {backup} est disponible pour {board}",
+            "description": "{board} a été ajoutée sans données enregistrées, et il existe une sauvegarde de {backup} du {date}, une cible sans Autodarts qui n'est plus configurée. Une cible sans Autodarts reçoit un nouvel identifiant de cible à chaque configuration\u00a0: c'est donc la sauvegarde la plus récente avec des données de joueurs d'une telle cible qui n'appartient à aucune cible, comme celle écrite lors de sa suppression.\n\nRestaurer la sauvegarde ou garder le nouveau départ\u00a0? Avant de la restaurer, HomeDarts demande encore une fois.",
+            "menu_options": {
+              "confirm": "Restaurer la sauvegarde",
+              "keep": "Garder le nouveau départ"
+            }
+          },
+          "confirm": {
+            "title": "Restaurer la sauvegarde",
+            "description": "{board} a été ajoutée sans données enregistrées, et il existe une sauvegarde de {backup} du {date}, une cible sans Autodarts qui n'est plus configurée. Une cible sans Autodarts reçoit un nouvel identifiant de cible à chaque configuration\u00a0: c'est donc la sauvegarde la plus récente avec des données de joueurs d'une telle cible qui n'appartient à aucune cible, comme celle écrite lors de sa suppression.\n\nLa restaurer dans {board}\u00a0? La cible se recharge avec l'entraînement, les jeux, les profils de joueurs avec leur progression et leurs badges, les records personnels et le calendrier de la sauvegarde\u00a0; ce qu'elle a enregistré depuis son ajout est remplacé, et les sauvegardes de {backup} deviennent celles de {board}. Si elle a enregistré des données de joueurs depuis, elles sont d'abord sauvegardées."
+          }
+        },
+        "abort": {
+          "board_unavailable": "La cible n'est plus configurée.",
+          "restore_failed": "Impossible de restaurer la sauvegarde. L'action homedarts.restore la restaure et indique pourquoi elle échoue.",
+          "kept": "{board} garde ce qu'elle a enregistré depuis son ajout, et le message passe dans les réparations ignorées. La sauvegarde de {backup} reste dans le dossier homedarts/backups du dossier multimédia\u00a0: l'action homedarts.restore la restaure, tout comme ce message si vous l'ouvrez depuis les réparations ignorées."
+        }
+      }
+    },
+    "takeover_duplicate": {
+      "title": "La cible HomeDarts {entry} bloque la reprise de la cible Autodarts {board}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "La cible HomeDarts {entry} bloque la reprise de la cible Autodarts {board}",
+            "description": "La cible HomeDarts {entry} a été configurée à nouveau, par la recherche ou par son adresse, pour une cible que la cible Autodarts {board}, de l'intégration sous son ancien nom, occupe encore. Le passage à HomeDarts ne peut donc pas reprendre {board}, et ses entités, statistiques, entraînement et options restent dans l'ancienne intégration.\n\nReprendre la cible Autodarts {board} ou laisser les deux cibles telles quelles\u00a0? Avant la reprise, HomeDarts demande encore une fois.",
+            "menu_options": {
+              "confirm": "Reprendre la cible",
+              "keep": "Laisser les deux"
+            }
+          },
+          "confirm": {
+            "title": "Reprendre la cible Autodarts {board}",
+            "description": "La cible HomeDarts {entry} a été configurée à nouveau, par la recherche ou par son adresse, pour une cible que la cible Autodarts {board}, de l'intégration sous son ancien nom, occupe encore. Le passage à HomeDarts ne peut donc pas reprendre {board}, et ses entités, statistiques, entraînement et options restent dans l'ancienne intégration.\n\nSupprimer la cible HomeDarts {entry} et reprendre la cible Autodarts {board}\u00a0? Celle-ci devient une cible de HomeDarts avec ses identifiants d'entité, son historique et son entraînement, et le passage à HomeDarts se termine. Ce que la cible HomeDarts {entry} a enregistré depuis sa configuration est conservé dans une sauvegarde, comme lors de la suppression d'une cible."
+          }
+        },
+        "abort": {
+          "nothing_to_take_over": "La cible de l'intégration Autodarts n'est plus configurée\u00a0: il ne reste rien à reprendre.",
+          "kept": "Les deux cibles restent telles quelles\u00a0: la cible Autodarts {board} garde ses entités, ses statistiques et son entraînement dans l'intégration sous son ancien nom, et l'avis passe dans les réparations ignorées, d'où vous pouvez l'ouvrir pour reprendre la cible plus tard."
+        }
+      }
+    },
+    "takeover_references": {
+      "title": "Des automatisations, scripts ou tableaux de bord utilisent encore l'ancien nom",
+      "description": "HomeDarts for Autodarts a repris vos cibles. Ces éléments utilisent encore des actions ou des cartes de l'intégration sous son ancien nom, Autodarts, qui n'existent plus\u00a0:\n\n{items}\n\nDans leurs actions, remplacez `autodarts.` par `homedarts.`, par exemple `homedarts.start_game`, et dans les types des cartes `custom:autodarts` par `custom:homedarts`. Cette réparation vérifie à nouveau à chaque démarrage de Home Assistant et disparaît dès qu'il ne reste plus rien."
+    },
+    "takeover_restart": {
+      "title": "Redémarrez Home Assistant pour terminer le passage à HomeDarts",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Redémarrer Home Assistant",
+            "description": "HomeDarts for Autodarts a repris vos cibles et supprimé les fichiers de l'intégration sous son ancien nom. Un redémarrage la décharge. Redémarrer Home Assistant maintenant\u00a0?"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "start_game": {
+      "name": "Démarrer une partie",
+      "description": "Démarre une partie sur la cible\u00a0: X01, Cricket, un jeu de soirée ou un jeu d'entraînement, avec éventuellement les joueurs et le format du match.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "game": {
+          "name": "Jeu",
+          "description": "X01 de 101 à 1001 points, un jeu de Cricket, un jeu de soirée ou un jeu d'entraînement. Un nom tel que la liste des jeux l'affiche, dans une langue de l'intégration, convient aussi, par exemple «\u00a0Around the Clock\u00a0»."
+        },
+        "players": {
+          "name": "Joueurs",
+          "description": "Noms d'un à quatre joueurs, dans l'ordre de lancer. Si aucun nom n'est indiqué, le nombre de joueurs reste inchangé."
+        },
+        "legs": {
+          "name": "Manches pour gagner un set",
+          "description": "Manches à gagner pour remporter un set dans un match."
+        },
+        "sets": {
+          "name": "Sets pour gagner",
+          "description": "Sets à gagner pour remporter le match."
+        },
+        "in_mode": {
+          "name": "Mode d'entrée",
+          "description": "Comment commencent les manches de X01\u00a0: avec n'importe quelle fléchette (straight), avec un double ou le bullseye (double), ou avec un double, un triple ou le bullseye (master)."
+        },
+        "out_mode": {
+          "name": "Mode de sortie",
+          "description": "Comment se terminent les manches de X01\u00a0: sur n'importe quelle fléchette (straight), sur un double ou le bullseye (double), ou sur un double, un triple ou le bullseye (master)."
+        },
+        "bull_mode": {
+          "name": "Mode du bull",
+          "description": "Ce que vaut le bull en X01\u00a0: 25 pour le bull extérieur et 50 pour le bullseye (25/50), ou 50 pour les deux (50/50). Seul le bullseye compte comme double."
+        },
+        "max_rounds": {
+          "name": "Tours maximum",
+          "description": "Tours après lesquels le score le plus bas gagne une manche de X01, de 1 à 50\u00a0; en cas d'égalité, la manche continue tour par tour. 0 joue sans limite."
+        },
+        "double_out": {
+          "name": "Double out",
+          "description": "Remplacé par le mode de sortie\u00a0: activé correspond à double, désactivé à straight. Les manches de X01 se terminent sur un double ou le bullseye."
+        },
+        "double_in": {
+          "name": "Double in",
+          "description": "Remplacé par le mode d'entrée\u00a0: activé correspond à double, désactivé à straight. Les manches de X01 commencent par un double ou le bullseye."
+        },
+        "bull_off": {
+          "name": "Bull-off",
+          "description": "Les joueurs lancent d'abord sur le bull\u00a0; le plus proche commence le match."
+        },
+        "bull_off_distance": {
+          "name": "Bull-off départagé à la distance",
+          "description": "Deux fléchettes dans la même zone du bull sont départagées par la distance mesurée par la cible, sans nouveau lancer."
+        },
+        "teams": {
+          "name": "Équipes",
+          "description": "Quatre joueurs de X01 ou d'un jeu de Cricket jouent en deux équipes\u00a0: les joueurs 1 et 3 contre les joueurs 2 et 4."
+        },
+        "three_in_a_bed": {
+          "name": "Three in a bed",
+          "description": "Wild Mouse\u00a0: trois fléchettes d'une volée dans la même zone ferment une cible à part, comme le veulent les règles. Désactivé, elle est omise."
+        },
+        "start_scores": {
+          "name": "Scores de départ",
+          "description": "Scores de départ X01 des joueurs dans l'ordre de lancer, pour un handicap, par exemple 501 et 301\u00a0; la place du bot après les joueurs en a un aussi. Avec 0 ou sans score, le joueur part du score de départ du jeu. Les équipes partent des scores de départ des joueurs 1 et 2."
+        },
+        "fair_start": {
+          "name": "Départ équitable",
+          "description": "X01\u00a0: chaque joueur part du score que vaut sa moyenne des 30 dernières manches face au joueur le plus fort, qui garde le score de départ du jeu, tout comme un joueur sans manche. Le bot compte pour son niveau, une équipe pour la moyenne de ses deux joueurs. Pas en même temps que les scores de départ."
+        },
+        "holes": {
+          "name": "Trous de Golf",
+          "description": "Nombre de trous d'une partie de Golf\u00a0: 9 ou 18."
+        },
+        "rounds": {
+          "name": "Tours de Count-Up",
+          "description": "Nombre de tours de Count-Up, de 1 à 20."
+        },
+        "halve_on_miss": {
+          "name": "Division Bermuda",
+          "description": "Bermuda\u00a0: une volée sans touche divise les points par deux, comme sur play.autodarts.io. Désactivé, les points restent."
+        },
+        "order": {
+          "name": "Ordre de Round the World",
+          "description": "L'ordre des numéros de Round the World avant le bull\u00a0: 1 à 20, 20 à 1 ou au hasard."
+        },
+        "target_score": {
+          "name": "Score cible de Gotcha",
+          "description": "Le score jusqu'auquel Gotcha compte, de 101 à 1001\u00a0; le mode de sortie décide de la fin."
+        },
+        "bot_level": {
+          "name": "Niveau du bot",
+          "description": "Jouez contre le bot en X01 et dans les jeux de Cricket\u00a0: la moyenne 3 fléchettes qu'il joue, de 20 à 120\u00a0; 0 joue sans le bot. Le bot prend la place après les joueurs."
+        }
+      }
+    },
+    "start_plan": {
+      "name": "Lancer un plan d'entraînement",
+      "description": "Lance un plan d'entraînement sur la cible\u00a0: plusieurs jeux d'entraînement à la suite. Nommez un plan, donnez ses étapes, ou rien de tout cela pour le plan du jour.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "plan": {
+          "name": "Plan",
+          "description": "Un plan fourni avec l'intégration, ou le nom d'un plan personnel issu des options de la cible."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom d'un plan donné par ses étapes, ou du plan à lancer."
+        },
+        "steps": {
+          "name": "Étapes",
+          "description": "Les étapes dans l'ordre, à la place d'un plan. Chacune nomme un jeu d'entraînement avec `drill` et, si vous le souhaitez, les `darts` ou `rounds` qu'elle peut durer, ou `until: finished`, la valeur par défaut. Avec `options`, comme `low: 40` et `high: 100`, l'entraînement au checkout reste parmi ces finitions."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Qui s'entraîne. Sans nom, le joueur 1 reste."
+        }
+      }
+    },
+    "next_plan_step": {
+      "name": "Passer l'étape du plan d'entraînement",
+      "description": "Quitte l'étape actuelle du plan d'entraînement pour la suivante. Après la dernière étape, le plan est terminé.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    },
+    "stop_plan": {
+      "name": "Arrêter le plan d'entraînement",
+      "description": "Arrête le plan d'entraînement et son jeu sur la cible.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    },
+    "delete_player": {
+      "name": "Supprimer un profil de joueur",
+      "description": "Efface les statistiques, les records personnels et les face-à-face d'un joueur. Le nom disparaît aussi des records personnels de la cible et des noms de joueurs de la partie\u00a0; l'historique des matchs le conserve. Un joueur du tournoi en cours ne peut être supprimé qu'une fois le tournoi terminé. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "Nécessaire uniquement avec plusieurs cibles."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom du joueur, sans distinction entre majuscules et minuscules."
+        }
+      }
+    },
+    "export": {
+      "name": "Exporter les données d'entraînement",
+      "description": "Enregistre les sessions d'entraînement, les parties ou les profils de joueurs au format CSV ou JSON, par défaut dans homedarts/exports du dossier multimédia, et renvoie le chemin du fichier et un lien de téléchargement. Les exports contiennent des noms de joueurs. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "Nécessaire uniquement avec plusieurs cibles."
+        },
+        "format": {
+          "name": "Format",
+          "description": "CSV pour les tableurs, ou JSON. En CSV, l'option Tout produit un fichier ZIP contenant un fichier CSV par tableau."
+        },
+        "what": {
+          "name": "Contenu",
+          "description": "Les sessions d'entraînement et les parties des 365 derniers jours, les profils de joueurs, ou tout."
+        },
+        "folder": {
+          "name": "Dossier",
+          "description": "Facultatif. Un dossier relatif au dossier de configuration, ou un chemin absolu, dans lequel Home Assistant autorise l'écriture\u00a0: www, un dossier multimédia ou un dossier de allowlist_external_dirs. Les fichiers placés dans www sont accessibles sous /local/ sans connexion. Sans dossier\u00a0: homedarts/exports dans le dossier multimédia."
+        }
+      }
+    },
+    "backup": {
+      "name": "Sauvegarder une cible",
+      "description": "Enregistre tout ce que la cible conserve, avec l'entraînement, les jeux, les profils de joueurs avec leur progression et leurs badges, les records personnels, le rapport hebdomadaire et le calendrier, dans un fichier de sauvegarde dans homedarts/backups du dossier multimédia, et renvoie son chemin et un lien de téléchargement. Les cinq sauvegardes les plus récentes de chaque cible sont conservées. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    },
+    "restore": {
+      "name": "Restaurer une sauvegarde",
+      "description": "Restaure une sauvegarde de homedarts.backup, ou celle écrite lors de la suppression d'une cible. La cible se recharge pour cela. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible qui reçoit la sauvegarde. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "file": {
+          "name": "Fichier de sauvegarde",
+          "description": "La sauvegarde, relative au dossier de configuration ou sous forme de chemin absolu, par exemple /media/homedarts/backups/…, dans un dossier où Home Assistant autorise la lecture\u00a0: www, un dossier multimédia ou un dossier de allowlist_external_dirs."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Remplacer\u00a0: la cible conserve ce que contient la sauvegarde, et ce qu'elle conservait avant disparaît. Fusionner\u00a0: les profils, la progression, les badges et les parties des joueurs d'une sauvegarde d'une autre cible, les sessions et parties de son calendrier et ses meilleurs records personnels s'ajoutent à cette cible\u00a0; une sauvegarde déjà fusionnée ne change rien la deuxième fois. Les joueurs d'une cible se fusionnent une fois par cible d'origine\u00a0: une sauvegarde de cette cible, ou une deuxième sauvegarde d'une cible déjà fusionnée, est refusée. Avant l'un comme l'autre, ce que contient la cible est sauvegardé, pour qu'une restauration puisse être annulée."
+        }
+      }
+    },
+    "save_highlight": {
+      "name": "Enregistrer une photo de temps fort",
+      "description": "Enregistre l'image d'une caméra comme photo nommée d'après le moment, le joueur et ce qu'elle montre, par défaut dans la galerie des temps forts, homedarts/highlights du dossier multimédia, et renvoie le fichier et son adresse. L'action échoue, et ne renvoie rien, si la caméra est désactivée ou indisponible, si elle ne donne aucune image ou si le dossier n'est pas autorisé. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "camera": {
+          "name": "Caméra",
+          "description": "La caméra qui prend la photo, par exemple une caméra de la cible. Les caméras d'une cible sont désactivées tant que vous ne les activez pas."
+        },
+        "folder": {
+          "name": "Dossier",
+          "description": "Facultatif. Un dossier relatif au dossier de configuration, ou un chemin absolu, dans lequel Home Assistant autorise l'écriture\u00a0: www, un dossier multimédia ou un dossier de allowlist_external_dirs. Les fichiers placés dans www sont accessibles sous /local/ sans connexion. Sans dossier\u00a0: la galerie des temps forts, homedarts/highlights dans le dossier multimédia."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Facultatif. Le joueur sur la photo, pour son nom et son titre dans la galerie."
+        },
+        "label": {
+          "name": "Libellé",
+          "description": "Facultatif. Ce que montre la photo, à la fin de son nom, par exemple 180 ou checkout-121. La galerie affiche un nombre comme le score."
+        },
+        "clip_camera": {
+          "name": "Caméra du clip",
+          "description": "Facultatif. Une caméra avec un flux vidéo qui enregistre aussi le moment en clip à côté de la photo, sous son nom avec .mp4, où la galerie le lit. L'enregistrement se fait en arrière-plan\u00a0: la réponse donne tout de suite le clip et son adresse, et le fichier est écrit à la fin de l'enregistrement. Une caméra sans flux, ou qui enregistre déjà, laisse la photo sans clip."
+        },
+        "clip_lookback": {
+          "name": "Secondes avant",
+          "description": "Facultatif. La part du clip avant la photo, tirée de ce que garde le flux en cours de la caméra. 5 par défaut."
+        },
+        "clip_duration": {
+          "name": "Secondes après",
+          "description": "Facultatif. La part du clip après la photo. 8 par défaut."
+        },
+        "keep": {
+          "name": "Temps forts conservés",
+          "description": "Facultatif. Les temps forts les plus récents qui restent dans la galerie après l'enregistrement d'une photo\u00a0; les photos plus anciennes sont supprimées avec leurs clips. 0 les conserve tous. Un dossier choisi par vous n'est jamais nettoyé. 1000 par défaut."
+        }
+      }
+    },
+    "voice_sound": {
+      "name": "Son d'un pack de voix",
+      "description": "Cherche le son d'une annonce dans un pack de voix de homedarts/voices du dossier multimédia, pour un lecteur multimédia\u00a0: la première des clés que le pack possède, comme 180, busted ou yr_40, et l'un de ses fichiers au hasard. La réponse est vide si le pack n'en a aucune, pour que l'annonce soit dite par la voix à la place. Les blueprints de l'annonceur l'utilisent.",
+      "fields": {
+        "pack": {
+          "name": "Pack de voix",
+          "description": "Le dossier du pack dans homedarts/voices du dossier multimédia, par exemple russ-bray."
+        },
+        "keys": {
+          "name": "Clés",
+          "description": "Les clés du son\u00a0; la première que le pack possède compte, par exemple yr_40 et you_require. Ce sont les noms de fichier des packs de voix de darts-caller\u00a0: 0 à 180, busted, gameshot, matchshot, yr_2 à yr_170, s1 à t20, bull, bullseye, outside ou le nom d'un joueur."
+        }
+      }
+    },
+    "generate_voice_pack": {
+      "name": "Générer un pack de voix",
+      "description": "Enregistre un pack de voix pour l'annonceur avec un moteur de synthèse vocale, comme Piper pour une voix qui reste à la maison\u00a0: chaque score de 0 à 180, aucun point, le game shot et le match, ce qu'il reste à un joueur et chaque fléchette, sous les noms de fichier des packs de voix de darts-caller dans homedarts/voices du dossier multimédia. Cela prend quelques minutes, un pack à la fois, et remplace un pack généré auparavant, jamais un pack que vous y avez copié. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "tts_entity": {
+          "name": "Moteur de synthèse vocale",
+          "description": "Le moteur qui parle, par exemple Piper ou Home Assistant Cloud."
+        },
+        "language": {
+          "name": "Langue",
+          "description": "La langue de la voix, par exemple fr-FR ou en-GB. Les annonces sont dans sa langue, en anglais pour une langue que l'intégration ne parle pas."
+        },
+        "pack": {
+          "name": "Pack de voix",
+          "description": "Le nom du pack, un dossier de homedarts/voices du dossier multimédia, par exemple piper-fr."
+        },
+        "voice": {
+          "name": "Voix",
+          "description": "Facultatif. Une voix du moteur, par exemple fr_FR-siwis-medium pour Piper. Sans elle, le moteur parle avec la sienne."
+        }
+      }
+    },
+    "link_player": {
+      "name": "Associer un joueur à une personne",
+      "description": "Associe un joueur à une personne de Home Assistant\u00a0: la photo de la personne apparaît sur le tableau des scores, sur la carte des joueurs et dans l'écran Nouvelle partie, qui affiche aussi en premier les joueurs présents à la maison. Une personne correspond à un seul joueur\u00a0; une nouvelle association remplace l'ancienne. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "Nécessaire uniquement avec plusieurs cibles."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Le nom du joueur, sans distinction entre majuscules et minuscules. Un joueur sans profil en reçoit un."
+        },
+        "person": {
+          "name": "Personne",
+          "description": "La personne de Home Assistant qui correspond à ce joueur."
+        }
+      }
+    },
+    "unlink_player": {
+      "name": "Dissocier un joueur",
+      "description": "Oublie à quelle personne correspond un joueur. Les statistiques du joueur sont conservées. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "Nécessaire uniquement avec plusieurs cibles."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Le nom du joueur, sans distinction entre majuscules et minuscules."
+        }
+      }
+    },
+    "rename_player": {
+      "name": "Renommer un joueur",
+      "description": "Donne un nouveau nom à un profil de joueur et conserve tout ce qui va avec\u00a0: statistiques, badges, records, historique des matchs, face-à-face, calendrier et lien avec une personne. Un nom qu'un autre profil porte déjà fusionne les deux profils en un seul, comme si un seul joueur avait lancé toutes les fléchettes. Un joueur du tournoi en cours garde son nom. Réservée aux administrateurs\u00a0; les automatisations peuvent aussi l'utiliser.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "Nécessaire uniquement avec plusieurs cibles."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Le nom du joueur, sans distinction entre majuscules et minuscules."
+        },
+        "new_name": {
+          "name": "Nouveau nom",
+          "description": "Le nouveau nom, 20\u00a0caractères au plus. Une autre écriture du même nom, comme Sam pour sam, convient aussi\u00a0; le nom d'un autre profil fusionne les deux."
+        }
+      }
+    },
+    "start_tournament": {
+      "name": "Démarrer un tournoi",
+      "description": "Tire au sort un tournoi de trois à 32 joueurs et lance son premier match\u00a0: en poule unique, en élimination directe, en double élimination ou en poules suivies d'une élimination directe, avec des matchs de X01 ou de Cricket. Un tournoi en cours doit d'abord être terminé.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "boards": {
+          "name": "Cibles",
+          "description": "D'autres cibles qui jouent en même temps des matchs du tournoi, par leur appareil ou leur entrée. Chaque cible joue un match à elle, et la cible de l'action tient le tournoi. Jusqu'à huit cibles."
+        },
+        "players": {
+          "name": "Joueurs",
+          "description": "Noms des joueurs, dans l'ordre du tirage\u00a0: de trois à huit en poule unique, au moins six en poules, jusqu'à 32 dans tous les autres formats. Si aucun nom n'est indiqué, ce sont les joueurs de l'entité Joueurs du tournoi qui jouent."
+        },
+        "start_scores": {
+          "name": "Scores de départ",
+          "description": "Scores de départ X01 des joueurs dans l'ordre des noms, pour un handicap, par exemple 501, 501 et 301. Avec 0 ou sans score, le joueur part du score de départ du jeu."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Poule unique\u00a0: chaque joueur affronte une fois tous les autres. Élimination directe\u00a0: les vainqueurs avancent jusqu'à la finale. Double élimination\u00a0: un joueur est éliminé après sa deuxième défaite. Poules et élimination directe\u00a0: chaque joueur affronte tous les autres de sa poule, et les meilleurs de chaque poule passent en élimination directe."
+        },
+        "game": {
+          "name": "Jeu",
+          "description": "X01 de 101 à 1001 points, Cricket, Cut-Throat Cricket ou Tactics."
+        },
+        "legs": {
+          "name": "Manches pour gagner un set",
+          "description": "Manches à gagner pour remporter un set dans chaque match. Sans valeur, les manches pour gagner un set de la partie s'appliquent."
+        },
+        "sets": {
+          "name": "Sets pour gagner",
+          "description": "Sets à gagner pour remporter un match. Sans valeur, les sets de la partie s'appliquent."
+        },
+        "double_out": {
+          "name": "Double out",
+          "description": "Les manches de X01 se terminent sur un double ou le bullseye."
+        },
+        "double_in": {
+          "name": "Double in",
+          "description": "Les manches de X01 commencent par un double ou le bullseye."
+        },
+        "bull_off": {
+          "name": "Bull-off",
+          "description": "Un bull-off détermine qui commence chaque match."
+        },
+        "bull_off_distance": {
+          "name": "Bull-off départagé à la distance",
+          "description": "Deux fléchettes dans la même zone du bull sont départagées par la distance mesurée par la cible, sans nouveau lancer."
+        },
+        "third_place": {
+          "name": "Petite finale",
+          "description": "En élimination directe à partir de quatre joueurs, aussi après les poules, les perdants des demi-finales disputent la troisième place."
+        },
+        "groups": {
+          "name": "Poules",
+          "description": "Poules et élimination directe\u00a0: le nombre de poules, de 2 à 8, de trois à huit joueurs chacune\u00a0; 0 forme des poules d'environ quatre joueurs. Sans indication, Poules du tournoi s'applique."
+        },
+        "advance": {
+          "name": "Qualifiés par poule",
+          "description": "Poules et élimination directe\u00a0: combien de joueurs de chaque poule passent en élimination directe, de 1 à 4 et moins que la poule n'en compte. Sans indication, Qualifiés par poule du tournoi s'applique."
+        },
+        "random_draw": {
+          "name": "Tirage au sort",
+          "description": "Tire au sort l'ordre des joueurs au lieu de reprendre l'ordre des noms."
+        },
+        "seed": {
+          "name": "Graine aléatoire",
+          "description": "Un nombre pour le tirage au sort\u00a0: le même nombre donne le même ordre."
+        },
+        "pause": {
+          "name": "Pause",
+          "description": "Secondes entre deux matchs, après le résumé\u00a0; avec 0, le match suivant ne commence qu'avec Match suivant du tournoi."
+        },
+        "summary": {
+          "name": "Résumé",
+          "description": "Secondes d'affichage du résumé d'un match avant le début de la pause."
+        }
+      }
+    },
+    "stop_tournament": {
+      "name": "Terminer le tournoi",
+      "description": "Termine le tournoi. Le match en cours continue comme une partie hors tournoi.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    },
+    "next_tournament_match": {
+      "name": "Match suivant du tournoi",
+      "description": "Démarre le match suivant du tournoi sans attendre la fin de la pause.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    },
+    "correct_dart": {
+      "name": "Corriger une fléchette",
+      "description": "Place une fléchette de la volée en cours dans une autre zone pour la partie et la session d'entraînement, comme si la cible l'y avait détectée. La cible conserve sa propre détection. La position vue par la cible est abandonnée\u00a0: avec x et y, la fléchette est à cet endroit, sinon elle n'a pas de position et reste hors des positions des fléchettes.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "dart": {
+          "name": "Fléchette",
+          "description": "La fléchette de la volée en cours\u00a0: 1, 2 ou 3."
+        },
+        "segment": {
+          "name": "Zone",
+          "description": "L'endroit où se trouve la fléchette\u00a0: S1 à S20, D1 à D20, T1 à T20, 25 (ou S25, SB, OB) pour le bull extérieur, BULL (ou D25, DB, 50) pour le bullseye, ou MISS. Nécessaire sans x et y\u00a0; avec eux, ce doit être la zone à cet endroit."
+        },
+        "x": {
+          "name": "Position x",
+          "description": "L'endroit où se trouve la fléchette, de gauche à droite\u00a0: 0 est le centre, 1 le bord extérieur de l'anneau des doubles. Avec y, elle donne la zone."
+        },
+        "y": {
+          "name": "Position y",
+          "description": "L'endroit où se trouve la fléchette, de bas en haut vers le 20\u00a0: 0 est le centre, 1 le bord extérieur de l'anneau des doubles."
+        }
+      }
+    },
+    "throw_dart": {
+      "name": "Saisir une fléchette",
+      "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Nécessite Saisie manuelle de la partie. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "segment": {
+          "name": "Zone",
+          "description": "L'endroit où se trouve la fléchette\u00a0: S1 à S20, D1 à D20, T1 à T20, 25 (ou S25, SB, OB) pour le bull extérieur, BULL (ou D25, DB, 50) pour le bullseye, ou MISS. Nécessaire sans x et y\u00a0; avec eux, ce doit être la zone à cet endroit."
+        },
+        "x": {
+          "name": "Position x",
+          "description": "L'endroit où se trouve la fléchette, de gauche à droite\u00a0: 0 est le centre, 1 le bord extérieur de l'anneau des doubles. Avec y, elle donne la zone."
+        },
+        "y": {
+          "name": "Position y",
+          "description": "L'endroit où se trouve la fléchette, de bas en haut vers le 20\u00a0: 0 est le centre, 1 le bord extérieur de l'anneau des doubles."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Le nom du joueur à qui revient la fléchette, tel qu'un assistant vocal l'entend. L'action refuse la fléchette tant qu'un autre joueur est à la cible."
+        }
+      }
+    },
+    "enter_visit": {
+      "name": "Saisir les points de la volée",
+      "description": "Saisit une volée de X01 par ses points, comme 140, au lieu de trois fléchettes, et passe la main. Les fléchettes déjà saisies à la main dans la volée lui cèdent la place. Nécessite Saisie manuelle de la partie\u00a0; les cases restent inconnues, seuls les points comptent donc pour les statistiques. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "score": {
+          "name": "Points",
+          "description": "Les points de la volée, de 0 à 180. Ce qu'il reste au joueur termine, ou est un bust là où aucune volée ne peut le finir\u00a0; davantage est un bust, tout comme laisser 1 en double out. Nécessaire sans checkout."
+        },
+        "checkout": {
+          "name": "Checkout",
+          "description": "La volée finit ce qui reste au joueur, au lieu de points."
+        },
+        "darts": {
+          "name": "Fléchettes",
+          "description": "Les fléchettes de la volée, de 1 à 3\u00a0; moins de 3 seulement pour un checkout. Par défaut\u00a0: 3."
+        },
+        "darts_at_double": {
+          "name": "Fléchettes sur un double",
+          "description": "Combien ont été lancées sur un double, pour le taux de checkout. Par défaut\u00a0: 1 pour un checkout, sinon 0."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Le nom du joueur à qui revient la volée, tel qu'un assistant vocal l'entend. L'action refuse la volée tant qu'un autre joueur est à la cible."
+        }
+      }
+    },
+    "next_player": {
+      "name": "Joueur suivant",
+      "description": "Termine la volée en cours sans retirer les fléchettes, pour que le joueur suivant lance. Sans fléchette, le joueur à la cible passe son tour en X01, dans les jeux de Cricket et dans les jeux de soirée, où cela compte comme trois fléchettes manquées. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    },
+    "undo_visit": {
+      "name": "Annuler la volée",
+      "description": "Reprend la dernière volée terminée\u00a0: la partie revient à son état précédent, et les fléchettes de cette volée redeviennent la volée en cours, pour les corriger et terminer la volée avec Joueur suivant. Les volées du bot qui ont suivi sont également annulées. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    }
+  },
+  "selector": {
+    "game": {
+      "options": {
+        "301": "301",
+        "501": "501",
+        "701": "701",
+        "around_the_clock": "Around the Clock",
+        "doubles": "Entraînement aux doubles",
+        "checkout": "Entraînement au finish",
+        "bobs_27": "Bob's 27",
+        "cricket": "Cricket",
+        "101": "101",
+        "901": "901",
+        "1001": "1001",
+        "shanghai": "Shanghai",
+        "halve_it": "Halve-It",
+        "killer": "Killer",
+        "cut_throat": "Cut-Throat Cricket",
+        "tactics": "Tactics",
+        "wild_mouse": "Wild Mouse",
+        "random_cricket": "Random Cricket",
+        "hidden_cricket": "Hidden Cricket",
+        "golf": "Golf",
+        "baseball": "Baseball",
+        "count_up": "Count-Up",
+        "bermuda": "Bermuda",
+        "round_the_world": "Round the World",
+        "gotcha": "Gotcha",
+        "checkout_121": "121 checkout",
+        "catch_40": "Catch 40",
+        "jdc_challenge": "JDC Challenge",
+        "singles": "Entraînement aux simples"
+      }
+    },
+    "world_order": {
+      "options": {
+        "ascending": "1 à 20, bull",
+        "descending": "20 à 1, bull",
+        "random": "Au hasard, bull"
+      }
+    },
+    "x01_mode": {
+      "options": {
+        "straight": "Straight",
+        "double": "Double",
+        "master": "Master"
+      }
+    },
+    "bull_mode": {
+      "options": {
+        "25_50": "25/50",
+        "50_50": "50/50"
+      }
+    },
+    "export_format": {
+      "options": {
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
+    "export_what": {
+      "options": {
+        "sessions": "Sessions d'entraînement",
+        "matches": "Parties",
+        "profiles": "Profils de joueurs",
+        "all": "Tout"
+      }
+    },
+    "restore_mode": {
+      "options": {
+        "replace": "Remplacer",
+        "merge": "Fusionner"
+      }
+    },
+    "tournament_format": {
+      "options": {
+        "round_robin": "Poule unique",
+        "knockout": "Élimination directe",
+        "double_knockout": "Double élimination",
+        "groups_knockout": "Poules et élimination directe"
+      }
+    },
+    "plan": {
+      "options": {
+        "warm_up": "Échauffement 15 minutes",
+        "doubles_day": "Journée des doubles",
+        "checkout_day": "Journée des checkouts",
+        "jdc_week": "Semaine JDC"
+      }
+    }
+  }
+}

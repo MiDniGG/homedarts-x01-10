@@ -1,0 +1,2091 @@
+{
+  "title": "HomeDarts for Autodarts",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar HomeDarts",
+        "description": "Busca dianas Autodarts en tu red, introduce la dirección de una diana o configura una diana sin Autodarts.",
+        "menu_options": {
+          "takeover": "Transferir las dianas de la integración Autodarts",
+          "discover": "Buscar dianas en esta red",
+          "local": "Introducir la dirección de la diana",
+          "manual": "Diana sin Autodarts: introduce tú cada dardo",
+          "granboard": "Granboard por Bluetooth (experimental)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurar HomeDarts",
+        "description": "Vuelve a buscar la diana o cambia su dirección local. Tu diana y tus entidades actuales se conservan.",
+        "menu_options": {
+          "discover": "Buscar dianas en esta red",
+          "local": "Introducir la dirección de la diana"
+        }
+      },
+      "reconfigure_manual": {
+        "title": "Conectar una diana Autodarts",
+        "description": "¿Tu diana tiene ya Autodarts? Conéctala: la diana conserva sus juegos, estadísticas, entidades y paneles, y recibe la detección, las cámaras y los controles de la diana.",
+        "menu_options": {
+          "discover": "Buscar dianas en esta red",
+          "local": "Introducir la dirección de la diana"
+        }
+      },
+      "local": {
+        "title": "Conectar diana local",
+        "description": "Introduce la dirección IP o el nombre de host de Board Manager, sin http:// ni puerto. La diana ya debe estar configurada en Board Manager.",
+        "data": {
+          "host": "IP o nombre de host de la diana",
+          "port": "Puerto"
+        },
+        "data_description": {
+          "host": "Dirección IP o nombre de host del PC en el que se ejecuta Autodarts Board Manager, por ejemplo 192.168.1.50. Sin http:// ni puerto.",
+          "port": "Puerto de la API de Board Manager, normalmente 3180."
+        }
+      },
+      "manual": {
+        "title": "Diana sin Autodarts",
+        "description": "Para una diana sin puntuación automática: introduces cada dardo en el teclado de las tarjetas, y los juegos, las sesiones de entrenamiento y todas las estadísticas funcionan igual que con Autodarts.",
+        "data": {
+          "name": "Nombre"
+        },
+        "data_description": {
+          "name": "Da nombre a la diana, a su dispositivo y a sus entidades, por ejemplo Diana o Garaje."
+        }
+      },
+      "granboard": {
+        "title": "Granboard por Bluetooth",
+        "description": "Elige el Granboard que ve el Bluetooth de Home Assistant. Sus dardos cuentan como en una diana sin Autodarts.",
+        "data": {
+          "address": "Granboard"
+        },
+        "data_description": {
+          "address": "Enciende la diana: Home Assistant la encuentra a través de un adaptador Bluetooth o de un proxy Bluetooth de ESPHome a su alcance."
+        }
+      },
+      "granboard_confirm": {
+        "title": "Granboard por Bluetooth (experimental)",
+        "description": "Home Assistant recibe los dardos del Granboard con la dirección {address} y juega con ellos los juegos, el entrenamiento y las estadísticas, como en una diana sin Autodarts. El botón de la diana pasa al siguiente jugador, y el teclado de las tarjetas sigue corrigiendo un dardo. La compatibilidad con el Granboard es experimental: avísanos si un sector cuenta mal.",
+        "data": {
+          "name": "Nombre"
+        },
+        "data_description": {
+          "name": "Da nombre a la diana, a su dispositivo y a sus entidades, por ejemplo Granboard o Garaje."
+        }
+      },
+      "discover": {
+        "title": "Elige tu diana",
+        "description": "Autodarts ha encontrado estas dianas en tu red. La búsqueda usa el mismo servicio que la aplicación Board Manager y ve tu dirección IP pública. Después, la diana se conecta en local, sin iniciar sesión en Autodarts.",
+        "data": {
+          "board_id": "Diana"
+        },
+        "data_description": {
+          "board_id": "No aparecen las dianas que ya están configuradas."
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Diana Autodarts encontrada",
+        "description": "¿Añadir la diana Autodarts en {host}? Board Manager {version}, {cameras} cámaras. Funciona en local, sin iniciar sesión en Autodarts."
+      },
+      "takeover": {
+        "title": "Transferir desde Autodarts",
+        "description": "HomeDarts for Autodarts es el nuevo nombre de la integración Autodarts. Estas dianas siguen configuradas con el nombre antiguo:\n\n{boards}\n\nAl transferirlas se conserva todo: la configuración, las entidades con sus ID, su historial y sus estadísticas, el entrenamiento, las partidas y los informes, los momentos destacados, las exportaciones y los paquetes de voz, y las tarjetas de tus paneles. Después se eliminan la integración antigua y sus archivos. Las automatizaciones y los scripts que llaman a sus acciones, como `autodarts.start_game`, necesitan el nombre nuevo, `homedarts.start_game`: una reparación los enumera. Reinicia Home Assistant después."
+      }
+    },
+    "error": {
+      "invalid_host": "Introduce solo una dirección IP o un nombre de host.",
+      "cannot_connect_local": "No se puede acceder al Board Manager local o su respuesta no es válida.",
+      "board_not_configured": "No hay ningún ID de diana configurado en Board Manager. Termina primero allí la configuración de la diana.",
+      "no_boards_found": "No se ha encontrado automáticamente ninguna diana nueva. Introduce la dirección de la diana.",
+      "discovery_failed": "La búsqueda de dianas no está disponible ahora mismo. Introduce la dirección de la diana.",
+      "board_access_denied": "La diana ha denegado el acceso (HTTP 401 o 403). Board Manager no necesita inicio de sesión; comprueba los proxies y cortafuegos entre Home Assistant y la diana."
+    },
+    "abort": {
+      "already_configured": "Esta diana Autodarts ya está configurada.",
+      "wrong_board": "Esta dirección pertenece a otra diana.",
+      "reconfigure_successful": "Se ha actualizado la configuración.",
+      "cannot_connect_local": "La diana anunciada en tu red no responde. Comprueba que Board Manager esté en ejecución.",
+      "board_not_configured": "No hay ningún ID de diana configurado en Board Manager. Termina primero allí la configuración de la diana.",
+      "already_in_progress": "La configuración de esta diana ya está en curso.",
+      "address_updated": "Esta diana Autodarts ya está configurada. Se ha actualizado su dirección y la integración se vuelve a cargar.",
+      "board_connected": "La diana Autodarts está conectada. La diana conserva sus juegos, estadísticas y paneles, y la integración se recarga.",
+      "no_granboards": "El Bluetooth de Home Assistant no ve ningún Granboard sin configurar. Enciende la diana, mantenla al alcance de un adaptador Bluetooth o de un proxy Bluetooth de ESPHome y vuelve a intentarlo.",
+      "nothing_to_take_over": "No queda ninguna diana de la integración Autodarts por transferir."
+    },
+    "flow_title": "{name}",
+    "create_entry": {
+      "default": "La diana está configurada. Para un panel listo con el marcador, el entrenamiento y las estadísticas, abre **Configuración → Paneles de control → Añadir panel de control** y elige **HomeDarts**."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de HomeDarts",
+        "description": "**Los planes de entrenamiento propios** se suman a los planes ya preparados del marcador; uno con `weekdays` pasa a ser el plan del día en esos días.\n\n**Partidos en línea (experimental, solo dianas Autodarts):** la integración ve los dardos en tu diana, pero no el desarrollo de un partido en línea en play.autodarts.io. La extensión de navegador Tools for Autodarts puede enviar a Home Assistant los momentos del partido, como un bust, un game shot o un 180. Llegan como eventos de la diana cuyo tipo empieza por `online_`.",
+        "data": {
+          "online_bridge": "Recibir partidos en línea de Tools for Autodarts",
+          "online_bridge_remote": "Aceptar llamadas desde fuera de tu red doméstica",
+          "online_bridge_new_address": "Crear una nueva dirección secreta",
+          "plans": "Planes de entrenamiento propios"
+        },
+        "data_description": {
+          "online_bridge": "Abre una dirección de webhook secreta para la extensión del navegador. El siguiente paso te la muestra.",
+          "online_bridge_remote": "Solo para una dirección https a través de Home Assistant Cloud o de tu propio dominio. Desactivado: solo los dispositivos de tu red doméstica pueden llamar a la dirección.",
+          "online_bridge_new_address": "La dirección actual deja de funcionar. Introduce la nueva en Tools for Autodarts.",
+          "plans": "Una lista en YAML: cada plan con un `name`, sus `steps` y, si quieres, los `weekdays` en los que es el plan del día. La página Planes de entrenamiento de la documentación tiene un ejemplo. Una lista vacía significa ningún plan. La tarjeta de entrenamiento también tiene un editor para ellos."
+        }
+      },
+      "online_bridge": {
+        "title": "Dirección para Tools for Autodarts",
+        "description": "Cuando pulses Enviar, Home Assistant aceptará momentos de partidos en línea en esta dirección secreta:\n\n`{url}`\n\nEn Tools for Autodarts, activa **WLED**, elige **Import CSV** y pega las líneas de abajo. Cada línea crea un efecto de tipo URL que llama a la dirección con `?event=` y su desencadenante. Importa solo las líneas que necesites: Tools for Autodarts reproduce un efecto por desencadenante y, si varios comparten el mismo desencadenante, elige uno al azar.\n\n```\n{effects}\n```\n\nEl sensor *Último evento del puente en línea* muestra el último momento recibido. No compartas la dirección: quien la conozca puede enviar momentos de partido a tu Home Assistant."
+      }
+    },
+    "error": {
+      "plans_list": "Los planes son una lista de como máximo {plans} planes. Empieza cada plan con `- name:`.",
+      "plan_fields": "El plan {plan} no es válido: un plan tiene un `name`, sus `steps` y, si quieres, `weekdays`, y nada más.",
+      "plan_name": "El plan {plan} necesita un `name` de 1 a 40 caracteres.",
+      "plan_name_taken": "Plan {plan}: el nombre {value} ya lo tiene otro plan o uno que viene con HomeDarts. Cada plan necesita un nombre propio.",
+      "plan_steps": "El plan {plan} necesita una lista de 1 a 12 `steps`.",
+      "plan_weekdays": "Plan {plan}: {value} no es un día de la semana. Escribe los `weekdays` como una lista de monday a sunday.",
+      "step_fields": "Plan {plan}, paso {step}: no es válido. Un paso tiene un `drill`, como máximo uno de `darts`, `rounds` y `until`, y `options` solo en el entrenamiento de checkout.",
+      "step_drill": "Plan {plan}, paso {step}: {value} no es un juego de entrenamiento. Escribe uno de {drills}.",
+      "step_limits": "Plan {plan}, paso {step}: tiene más de un límite. Deja uno de `darts`, `rounds` y `until`.",
+      "step_limit": "Plan {plan}, paso {step}: `darts` es un número entero de 1 a 1000, `rounds` uno de 1 a 300, y `until` solo puede ser `finished`.",
+      "step_endless": "Plan {plan}, paso {step}: {value} nunca termina solo y necesita `darts` o `rounds`.",
+      "step_options": "Plan {plan}, paso {step}: solo `checkout` tiene `options`, un `low` y un `high` de 2 a 170 con un cierre de tres dardos entre ellos."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "board_event": {
+        "name": "Último evento"
+      },
+      "last_throw": {
+        "name": "Último dardo"
+      },
+      "num_throws": {
+        "name": "Dardos en la tirada"
+      },
+      "local_status": {
+        "name": "Estado de la detección",
+        "state": {
+          "offline": "Sin conexión",
+          "starting": "Iniciando",
+          "stopping": "Deteniendo",
+          "stopped": "Detenida",
+          "throw": "Lista para lanzar",
+          "takeout": "Retirada de dardos",
+          "takeout_in_progress": "Retirando dardos",
+          "calibrating": "Calibrando",
+          "error": "Error",
+          "manual": "Entrada a mano"
+        }
+      },
+      "last_throw_score": {
+        "name": "Puntuación del último dardo"
+      },
+      "local_visit_score": {
+        "name": "Puntuación detectada de la tirada"
+      },
+      "detection_fps": {
+        "name": "Velocidad de fotogramas de la detección"
+      },
+      "camera_fps": {
+        "name": "Velocidad de fotogramas de la cámara {number}"
+      },
+      "training_darts": {
+        "name": "Dardos del entrenamiento"
+      },
+      "training_triples": {
+        "name": "Triples del entrenamiento"
+      },
+      "training_bulls": {
+        "name": "Bulls del entrenamiento"
+      },
+      "training_scores_180": {
+        "name": "180 del entrenamiento"
+      },
+      "training_points": {
+        "name": "Puntos del entrenamiento"
+      },
+      "training_doubles": {
+        "name": "Dobles del entrenamiento"
+      },
+      "training_misses": {
+        "name": "Fallos del entrenamiento"
+      },
+      "training_visits": {
+        "name": "Tiradas del entrenamiento"
+      },
+      "training_scores_100": {
+        "name": "Tiradas de 100+ del entrenamiento"
+      },
+      "training_scores_140": {
+        "name": "Tiradas de 140+ del entrenamiento"
+      },
+      "training_average": {
+        "name": "Media de 3 dardos del entrenamiento"
+      },
+      "training_highest_visit": {
+        "name": "Tirada más alta del entrenamiento"
+      },
+      "training_started": {
+        "name": "Inicio de la sesión de entrenamiento"
+      },
+      "cpu_usage": {
+        "name": "Uso de CPU"
+      },
+      "memory_usage": {
+        "name": "Uso de memoria"
+      },
+      "training_last_session": {
+        "name": "Media de la última sesión"
+      },
+      "host_os": {
+        "name": "Sistema operativo"
+      },
+      "host_processor": {
+        "name": "Procesador"
+      },
+      "vision_version": {
+        "name": "Versión del software de detección"
+      },
+      "calibration_error": {
+        "name": "Desviación de la calibración"
+      },
+      "practice_remaining": {
+        "name": "Puntos restantes de la partida"
+      },
+      "practice_checkout": {
+        "name": "Ruta de cierre de la partida"
+      },
+      "practice_target": {
+        "name": "Objetivo de la partida"
+      },
+      "practice_first_9_average": {
+        "name": "Media First 9 de la partida"
+      },
+      "practice_checkout_rate": {
+        "name": "Porcentaje de cierre de la partida"
+      },
+      "practice_doubles_rate": {
+        "name": "Porcentaje de dobles de la partida"
+      },
+      "practice_legs_played": {
+        "name": "Legs jugados en la partida"
+      },
+      "correction_rate": {
+        "name": "Porcentaje de corrección de la detección"
+      },
+      "personal_best": {
+        "name": "Último récord personal"
+      },
+      "darts_today": {
+        "name": "Dardos hoy"
+      },
+      "training_streak": {
+        "name": "Racha de entrenamiento"
+      },
+      "player_profiles": {
+        "name": "Perfiles de jugador"
+      },
+      "last_match": {
+        "name": "Último partido"
+      },
+      "favourite_double": {
+        "name": "Doble favorito"
+      },
+      "online_bridge_last_event": {
+        "name": "Último evento del puente en línea"
+      },
+      "weekly_report": {
+        "name": "Informe semanal"
+      },
+      "achievements": {
+        "name": "Logros"
+      },
+      "tournament": {
+        "name": "Torneo",
+        "state": {
+          "no_tournament": "Sin torneo",
+          "round_1": "Ronda 1",
+          "round_2": "Ronda 2",
+          "round_3": "Ronda 3",
+          "round_4": "Ronda 4",
+          "round_5": "Ronda 5",
+          "round_6": "Ronda 6",
+          "round_7": "Ronda 7",
+          "round_of_32": "Dieciseisavos de final",
+          "round_of_16": "Octavos de final",
+          "quarter_final": "Cuartos de final",
+          "semi_final": "Semifinal",
+          "third_place": "Partido por el tercer puesto",
+          "final": "Final",
+          "winners_round_1": "Ronda 1 de ganadores",
+          "winners_round_2": "Ronda 2 de ganadores",
+          "winners_round_3": "Ronda 3 de ganadores",
+          "winners_round_4": "Ronda 4 de ganadores",
+          "winners_final": "Final de ganadores",
+          "losers_round_1": "Ronda 1 de perdedores",
+          "losers_round_2": "Ronda 2 de perdedores",
+          "losers_round_3": "Ronda 3 de perdedores",
+          "losers_round_4": "Ronda 4 de perdedores",
+          "losers_round_5": "Ronda 5 de perdedores",
+          "losers_round_6": "Ronda 6 de perdedores",
+          "losers_round_7": "Ronda 7 de perdedores",
+          "losers_final": "Final de perdedores",
+          "grand_final": "Gran final",
+          "grand_final_reset": "Final decisiva",
+          "finished": "Terminado"
+        },
+        "state_attributes": {
+          "status": {
+            "name": "Estado",
+            "state": {
+              "playing": "Partido en juego",
+              "waiting": "Esperando al siguiente partido",
+              "finished": "Terminado"
+            }
+          },
+          "format": {
+            "name": "Formato",
+            "state": {
+              "round_robin": "Todos contra todos",
+              "knockout": "Eliminación directa",
+              "double_knockout": "Doble eliminación",
+              "groups_knockout": "Grupos y eliminación directa"
+            }
+          }
+        }
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Iniciar detección"
+      },
+      "stop": {
+        "name": "Detener detección"
+      },
+      "reset": {
+        "name": "Restablecer detección"
+      },
+      "restart": {
+        "name": "Reiniciar Board Manager"
+      },
+      "calibrate": {
+        "name": "Iniciar calibración automática"
+      },
+      "connect": {
+        "name": "Conectar a la nube"
+      },
+      "disconnect": {
+        "name": "Desconectar de la nube"
+      },
+      "start_streams": {
+        "name": "Iniciar transmisiones de las cámaras"
+      },
+      "stop_streams": {
+        "name": "Detener transmisiones de las cámaras"
+      },
+      "calibrate_camera": {
+        "name": "Calibrar cámara {number}"
+      },
+      "reset_training": {
+        "name": "Nueva sesión de entrenamiento"
+      },
+      "practice_new_leg": {
+        "name": "Nuevo leg"
+      },
+      "practice_new_match": {
+        "name": "Nuevo partido"
+      },
+      "tournament_start": {
+        "name": "Iniciar torneo"
+      },
+      "tournament_next_match": {
+        "name": "Siguiente partido del torneo"
+      },
+      "tournament_stop": {
+        "name": "Terminar torneo"
+      }
+    },
+    "switch": {
+      "detection": {
+        "name": "Detección"
+      },
+      "upstream": {
+        "name": "Conexión a la nube"
+      },
+      "auto_calibrate_on_start": {
+        "name": "Calibrar al iniciar"
+      },
+      "auto_calibrate": {
+        "name": "Recalibración automática"
+      },
+      "auto_distortion": {
+        "name": "Corrección de la distorsión"
+      },
+      "free_stuck_takeout": {
+        "name": "Desbloquear una retirada atascada"
+      },
+      "training_session": {
+        "name": "Sesión de entrenamiento"
+      },
+      "training_auto_start": {
+        "name": "Inicio automático de sesiones"
+      },
+      "practice_double_out": {
+        "name": "Double out de la partida"
+      },
+      "practice_double_in": {
+        "name": "Double in de la partida"
+      },
+      "practice_bull_off": {
+        "name": "Bull-off de la partida"
+      },
+      "practice_bull_off_distance": {
+        "name": "Bull-off de la partida por distancia"
+      },
+      "practice_personal_routes": {
+        "name": "Rutas de cierre personales de la partida"
+      },
+      "practice_teams": {
+        "name": "Equipos de la partida"
+      },
+      "achievements_enabled": {
+        "name": "Desbloquear logros"
+      },
+      "tournament_third_place": {
+        "name": "Partido por el tercer puesto del torneo"
+      },
+      "tournament_random_draw": {
+        "name": "Sorteo aleatorio del torneo"
+      },
+      "practice_manual_entry": {
+        "name": "Entrada manual de la partida"
+      },
+      "practice_three_in_a_bed": {
+        "name": "Three in a bed de la partida Wild Mouse"
+      },
+      "practice_bermuda_halve_on_miss": {
+        "name": "Mitad sin acierto de la partida Bermuda"
+      }
+    },
+    "select": {
+      "standby_minutes": {
+        "name": "Reposo de las cámaras",
+        "state": {
+          "5": "5 minutos",
+          "10": "10 minutos",
+          "15": "15 minutos",
+          "30": "30 minutos",
+          "60": "60 minutos"
+        }
+      },
+      "practice_game": {
+        "name": "Partida",
+        "state": {
+          "off": "Desactivada",
+          "301": "301",
+          "501": "501",
+          "701": "701",
+          "around_the_clock": "Around the Clock",
+          "doubles": "Entrenamiento de dobles",
+          "checkout": "Entrenamiento de cierres",
+          "bobs_27": "Bob's 27",
+          "cricket": "Cricket",
+          "101": "101",
+          "901": "901",
+          "1001": "1001",
+          "shanghai": "Shanghai",
+          "halve_it": "Halve-It",
+          "killer": "Killer",
+          "cut_throat": "Cut-Throat Cricket",
+          "tactics": "Tactics",
+          "wild_mouse": "Wild Mouse",
+          "random_cricket": "Random Cricket",
+          "hidden_cricket": "Hidden Cricket",
+          "golf": "Golf",
+          "baseball": "Baseball",
+          "count_up": "Count-Up",
+          "bermuda": "Bermuda",
+          "round_the_world": "Round the World",
+          "gotcha": "Gotcha",
+          "checkout_121": "121 checkout",
+          "catch_40": "Catch 40",
+          "jdc_challenge": "JDC Challenge",
+          "singles": "Entrenamiento de simples"
+        }
+      },
+      "practice_in_mode": {
+        "name": "Modo de entrada de la partida",
+        "state": {
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_out_mode": {
+        "name": "Modo de salida de la partida",
+        "state": {
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_bull_mode": {
+        "name": "Modo de bull de la partida",
+        "state": {
+          "25_50": "25/50",
+          "50_50": "50/50"
+        }
+      },
+      "weekly_report_day": {
+        "name": "Día del informe semanal",
+        "state": {
+          "monday": "Lunes",
+          "tuesday": "Martes",
+          "wednesday": "Miércoles",
+          "thursday": "Jueves",
+          "friday": "Viernes",
+          "saturday": "Sábado",
+          "sunday": "Domingo"
+        }
+      },
+      "practice_golf_holes": {
+        "name": "Hoyos de Golf de la partida"
+      },
+      "practice_round_the_world_order": {
+        "name": "Orden de Round the World de la partida",
+        "state": {
+          "ascending": "1 a 20, bull",
+          "descending": "20 a 1, bull",
+          "random": "Aleatorio, bull"
+        }
+      },
+      "tournament_format": {
+        "name": "Formato del torneo",
+        "state": {
+          "round_robin": "Todos contra todos",
+          "knockout": "Eliminación directa",
+          "double_knockout": "Doble eliminación",
+          "groups_knockout": "Grupos y eliminación directa"
+        }
+      },
+      "tournament_game": {
+        "name": "Juego del torneo",
+        "state": {
+          "101": "101",
+          "301": "301",
+          "501": "501",
+          "701": "701",
+          "901": "901",
+          "1001": "1001",
+          "cricket": "Cricket",
+          "cut_throat": "Cut-Throat Cricket",
+          "tactics": "Tactics",
+          "wild_mouse": "Wild Mouse",
+          "random_cricket": "Random Cricket",
+          "hidden_cricket": "Hidden Cricket"
+        }
+      }
+    },
+    "number": {
+      "training_idle_timeout": {
+        "name": "Tiempo de inactividad de la sesión"
+      },
+      "practice_players": {
+        "name": "Jugadores de la partida"
+      },
+      "practice_legs": {
+        "name": "Legs para ganar un set de la partida"
+      },
+      "practice_sets": {
+        "name": "Sets para ganar la partida"
+      },
+      "training_daily_goal": {
+        "name": "Objetivo diario"
+      },
+      "practice_start": {
+        "name": "Puntuación inicial del jugador {number} de la partida"
+      },
+      "practice_max_rounds": {
+        "name": "Rondas máximas de la partida"
+      },
+      "practice_max_players": {
+        "name": "Jugadores máximos de la partida"
+      },
+      "practice_count_up_rounds": {
+        "name": "Rondas de Count-Up de la partida"
+      },
+      "practice_gotcha_target": {
+        "name": "Puntuación objetivo de Gotcha de la partida"
+      },
+      "tournament_groups": {
+        "name": "Grupos del torneo"
+      },
+      "tournament_advance": {
+        "name": "Clasificados por grupo del torneo"
+      },
+      "tournament_pause": {
+        "name": "Pausa del torneo"
+      },
+      "tournament_summary": {
+        "name": "Duración del resumen del torneo"
+      },
+      "practice_bot_level": {
+        "name": "Nivel del bot de la partida"
+      },
+      "practice_bot_delay": {
+        "name": "Pausa del bot de la partida"
+      }
+    },
+    "binary_sensor": {
+      "local_connected": {
+        "name": "Conexión local"
+      },
+      "granboard_connected": {
+        "name": "Conexión del Granboard"
+      },
+      "hand_detected": {
+        "name": "Mano detectada"
+      },
+      "image_stable": {
+        "name": "Imagen estable"
+      },
+      "takeout_partial": {
+        "name": "Dardos retirados en parte"
+      },
+      "takeout_full": {
+        "name": "Dardos retirados por completo"
+      },
+      "cameras_active": {
+        "name": "Cámaras activas"
+      },
+      "calibrating": {
+        "name": "Calibración en curso"
+      },
+      "realtime_connected": {
+        "name": "Conexión en tiempo real"
+      },
+      "camera_problem": {
+        "name": "Problema de cámara"
+      },
+      "individual_camera_problem": {
+        "name": "Problema en la cámara {number}"
+      },
+      "cloud_link": {
+        "name": "Conexión a la nube"
+      },
+      "calibration_problem": {
+        "name": "Problema de calibración"
+      }
+    },
+    "camera": {
+      "board_camera": {
+        "name": "Cámara {number}"
+      }
+    },
+    "event": {
+      "board_events": {
+        "name": "Eventos",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "dart_detected": "Dardo detectado",
+              "dart_corrected": "Dardo corregido",
+              "takeout_started": "Retirada iniciada",
+              "takeout_finished": "Retirada terminada",
+              "stuck_hand": "Mano atascada",
+              "stuck_hand_cleared": "Mano atascada resuelta",
+              "status_changed": "Cambio de estado",
+              "visit_thrown": "Tirada lanzada",
+              "visit_completed": "Tirada completada",
+              "session_started": "Sesión iniciada",
+              "session_ended": "Sesión terminada",
+              "bust": "Bust",
+              "leg_won": "Leg ganado",
+              "match_won": "Partido ganado",
+              "turn_changed": "Cambio de turno",
+              "game_started": "Partida iniciada",
+              "game_ended": "Partida terminada",
+              "drill_finished": "Juego de entrenamiento terminado",
+              "plan_step_finished": "Paso del plan de entrenamiento terminado",
+              "plan_finished": "Plan de entrenamiento terminado",
+              "checkout_attempt": "Intento de cierre",
+              "personal_best": "Récord personal",
+              "daily_goal_reached": "Objetivo diario alcanzado",
+              "bull_off_won": "Bull-off ganado",
+              "tournament_started": "Torneo iniciado",
+              "tournament_match_finished": "Partido del torneo terminado",
+              "tournament_finished": "Torneo terminado",
+              "online_game_on": "En línea: game on",
+              "online_visit": "En línea: tirada",
+              "online_dart": "En línea: dardo",
+              "online_busted": "En línea: bust",
+              "online_game_shot": "En línea: game shot",
+              "online_match_shot": "En línea: match shot",
+              "online_bull_off": "En línea: empieza el bull-off",
+              "online_tournament_ready": "En línea: partido de torneo listo",
+              "online_match_left": "En línea: partido abandonado",
+              "weekly_report": "Informe semanal",
+              "achievement_unlocked": "Logro desbloqueado",
+              "visit_undone": "Tirada deshecha",
+              "player_renamed": "Jugador renombrado"
+            }
+          },
+          "achievement": {
+            "name": "Logro",
+            "state": {
+              "maximum": "180",
+              "ton_plus": "Tiradas de 100+",
+              "ton_forty": "Tiradas de 140+",
+              "high_finish": "Cierre alto",
+              "short_leg": "Leg corto",
+              "nine_darter": "Leg de nueve dardos",
+              "legs_won": "Legs ganados",
+              "matches_won": "Partidos ganados",
+              "hat_trick": "Hat-trick",
+              "all_doubles": "Todos los dobles",
+              "cricket_nine": "Nueve marcas",
+              "shanghai": "Shanghai",
+              "around_the_clock": "Around the Clock",
+              "bobs_27": "Bob's 27",
+              "streak": "Racha",
+              "darts_thrown": "Dardos lanzados",
+              "plans_finished": "Planes de entrenamiento"
+            }
+          },
+          "mode": {
+            "name": "Modo",
+            "state": {
+              "practice": "Práctica",
+              "match": "Partido",
+              "party": "Juego de fiesta",
+              "training": "Juego de entrenamiento",
+              "tournament": "Torneo"
+            }
+          },
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "manual": "A mano",
+              "new_session": "Nueva sesión",
+              "first_dart": "Primer dardo",
+              "idle": "Inactividad",
+              "won": "Ganada",
+              "stopped": "Detenida",
+              "replaced": "Reemplazada"
+            }
+          }
+        }
+      }
+    },
+    "update": {
+      "board_software": {
+        "name": "Software"
+      }
+    },
+    "text": {
+      "practice_player": {
+        "name": "Jugador {number} de la partida"
+      },
+      "tournament_players": {
+        "name": "Jugadores del torneo",
+        "state_attributes": {
+          "players": {
+            "name": "Jugadores"
+          }
+        }
+      }
+    },
+    "calendar": {
+      "training_calendar": {
+        "name": "Calendario de entrenamiento"
+      }
+    },
+    "time": {
+      "weekly_report_time": {
+        "name": "Hora del informe semanal"
+      }
+    }
+  },
+  "exceptions": {
+    "action_failed": {
+      "message": "La diana no ha aceptado la acción. Comprueba la conexión con Board Manager e inténtalo de nuevo."
+    },
+    "board_unavailable": {
+      "message": "Board Manager no responde."
+    },
+    "wrong_board": {
+      "message": "La dirección configurada pertenece a otra diana."
+    },
+    "no_local_address": {
+      "message": "Introduce la dirección local de Board Manager: abre el menú de esta entrada y selecciona Reconfigurar."
+    },
+    "no_board": {
+      "message": "No hay cargada ninguna diana Autodarts con conexión local."
+    },
+    "several_boards": {
+      "message": "Hay varias dianas Autodarts configuradas. Elige la diana."
+    },
+    "duplicate_player": {
+      "message": "{name} aparece más de una vez en la lista de jugadores. Cada jugador necesita un nombre propio."
+    },
+    "invalid_player_name": {
+      "message": "Un nombre de jugador no puede contener llaves, el signo de porcentaje, la almohadilla (#) ni caracteres de control."
+    },
+    "name_too_long": {
+      "message": "«{name}» es demasiado largo para un nombre de jugador, que tiene como máximo {limit} caracteres."
+    },
+    "killer_players": {
+      "message": "Killer necesita al menos dos jugadores."
+    },
+    "unknown_player": {
+      "message": "No hay ningún perfil de jugador llamado {name}."
+    },
+    "player_in_tournament": {
+      "message": "{name} juega en el torneo. Termina el torneo antes de renombrar, fusionar o eliminar al jugador."
+    },
+    "merge_in_play": {
+      "message": "{name} y {other} juegan los dos el partido en curso. Fusiónalos cuando termine."
+    },
+    "board_access_denied": {
+      "message": "Board Manager ha denegado el acceso. Normalmente no necesita inicio de sesión; comprueba los proxies y cortafuegos entre Home Assistant y la diana."
+    },
+    "unsupported_response": {
+      "message": "Board Manager responde en un formato que esta versión de la integración no entiende."
+    },
+    "storage_newer": {
+      "message": "El entrenamiento guardado de esta diana procede de una versión más reciente de la integración. Vuelve a instalar esa versión o restaura una copia de seguridad; los datos guardados no cambian."
+    },
+    "storage_unreadable": {
+      "message": "El entrenamiento guardado de esta diana no se puede leer ahora. Home Assistant lo vuelve a intentar; los datos guardados no cambian."
+    },
+    "storage_invalid": {
+      "message": "El entrenamiento guardado de esta diana no se puede restaurar. Notifícalo como error; los datos guardados no cambian."
+    },
+    "not_supported": {
+      "message": "Esta diana no admite la acción."
+    },
+    "export_folder": {
+      "message": "La carpeta de exportación {folder} no puede estar oculta, y Home Assistant debe permitir escribir en ella: www, las carpetas multimedia y las carpetas de allowlist_external_dirs están permitidas."
+    },
+    "export_failed": {
+      "message": "No se ha podido escribir la exportación: {error}"
+    },
+    "highlight_camera_missing": {
+      "message": "La cámara {camera} no existe o está desactivada. Las cámaras de una diana Autodarts están desactivadas hasta que las activas en la página de la diana."
+    },
+    "highlight_camera_unavailable": {
+      "message": "La cámara {camera} no está disponible."
+    },
+    "highlight_no_picture": {
+      "message": "La cámara {camera} no ha dado ninguna imagen."
+    },
+    "highlight_folder": {
+      "message": "La carpeta de fotos destacadas {folder} no puede estar oculta, y Home Assistant debe permitir escribir en ella: www, las carpetas multimedia y las carpetas de allowlist_external_dirs están permitidas."
+    },
+    "highlight_failed": {
+      "message": "No se ha podido guardar la foto destacada: {error}"
+    },
+    "highlight_limit": {
+      "message": "En la última hora se guardaron {count} fotos destacadas, el máximo de la integración. Inténtalo de nuevo más tarde."
+    },
+    "voice_pack_no_score": {
+      "message": "Sin puntos"
+    },
+    "voice_pack_bust": {
+      "message": "Sin puntos"
+    },
+    "voice_pack_leg": {
+      "message": "¡Game shot, y el leg!"
+    },
+    "voice_pack_match": {
+      "message": "¡Game shot, y el partido!"
+    },
+    "voice_pack_require": {
+      "message": "Te quedan"
+    },
+    "voice_pack_require_score": {
+      "message": "Te quedan {remaining}"
+    },
+    "voice_pack_target": {
+      "message": "Objetivo"
+    },
+    "voice_pack_any_double": {
+      "message": "Cualquier doble"
+    },
+    "voice_pack_name": {
+      "message": "El paquete de voz {pack} no tiene un nombre de carpeta válido: hasta 64 letras, cifras, espacios, puntos, guiones y guiones bajos que empiecen y terminen con una letra o una cifra."
+    },
+    "voice_pack_engine_missing": {
+      "message": "El motor de texto a voz {engine} no existe."
+    },
+    "voice_pack_busy": {
+      "message": "Ya se está generando un paquete de voz. Inténtalo de nuevo cuando termine."
+    },
+    "voice_pack_no_media": {
+      "message": "Home Assistant no tiene una carpeta multimedia para los paquetes de voz."
+    },
+    "voice_pack_engine": {
+      "message": "El motor {engine} no puede hablar {language} con estas opciones: {error}"
+    },
+    "voice_pack_folder": {
+      "message": "Home Assistant no permite escribir en la carpeta de los paquetes de voz, {folder}."
+    },
+    "voice_pack_recorded": {
+      "message": "El paquete de voz {pack} ya existe y no se generó, por ejemplo un paquete de darts-caller. Se queda como está; elige otro nombre."
+    },
+    "voice_pack_failed": {
+      "message": "No se ha podido generar el paquete de voz {pack}: {error}"
+    },
+    "unknown_person": {
+      "message": "No hay ninguna persona {person} en Home Assistant."
+    },
+    "team_players": {
+      "message": "Los equipos necesitan cuatro jugadores: los jugadores 1 y 3 contra los jugadores 2 y 4."
+    },
+    "team_game": {
+      "message": "Los equipos juegan a X01 y a los juegos de Cricket."
+    },
+    "invalid_start_score": {
+      "message": "La puntuación inicial debe ser 0, para usar la del juego, o de 2 a 1001."
+    },
+    "tournament_players": {
+      "message": "Este formato de torneo necesita de {min} a {max} jugadores, no {count}."
+    },
+    "tournament_groups": {
+      "message": "{count} jugadores no caben en {groups} grupos: cada grupo necesita de tres a ocho jugadores, más que los {advance} que pasan."
+    },
+    "no_tournament": {
+      "message": "No se está jugando ningún torneo."
+    },
+    "tournament_running": {
+      "message": "Ya se está jugando un torneo. Termínalo antes de iniciar uno nuevo."
+    },
+    "tournament_finished": {
+      "message": "El torneo ya acabó. Termínalo o inicia uno nuevo."
+    },
+    "tournament_match_running": {
+      "message": "El partido del torneo entre {first} y {second} sigue en juego. Juégalo hasta el final o termina el torneo."
+    },
+    "tournament_no_match": {
+      "message": "Todavía no hay ningún partido del torneo listo para esta diana. Empieza en cuanto otra diana tenga un resultado."
+    },
+    "board_in_tournament": {
+      "message": "{board} ya juega un torneo. Termina antes ese torneo."
+    },
+    "tournament_boards": {
+      "message": "Un torneo se juega en {max} dianas a la vez como mucho."
+    },
+    "unknown_board": {
+      "message": "{board} no es una diana de HomeDarts."
+    },
+    "no_dart": {
+      "message": "La tirada actual no tiene dardo {dart}."
+    },
+    "no_plan": {
+      "message": "No hay ningún plan de entrenamiento en curso en esta diana."
+    },
+    "unknown_plan": {
+      "message": "No existe ningún plan de entrenamiento llamado {plan}. Usa warm_up, doubles_day, checkout_day, jdc_week o el nombre de un plan propio."
+    },
+    "invalid_plan": {
+      "message": "Estos pasos no forman un plan de entrenamiento. Un plan tiene de uno a doce pasos. Cada paso nombra un juego de entrenamiento como drill y como máximo uno de darts, rounds y until. El entrenamiento de checkout y la escalera 121 necesitan darts o rounds."
+    },
+    "plan_in_tournament": {
+      "message": "Hay un torneo en curso en esta diana. Deténlo primero para iniciar un plan de entrenamiento."
+    },
+    "bot_dart": {
+      "message": "Los dardos del bot no se pueden corregir."
+    },
+    "manual_entry_off": {
+      "message": "La entrada manual está desactivada. Activa primero Entrada manual de la partida."
+    },
+    "bot_turn": {
+      "message": "El bot está en la diana. Espera a que termine su tirada o termínala con Siguiente jugador."
+    },
+    "visit_full": {
+      "message": "La tirada ya tiene tres dardos. Pasa el turno con Siguiente jugador."
+    },
+    "visit_not_x01": {
+      "message": "Los puntos de una tirada se pueden introducir mientras se juega un leg de X01; en otros juegos y en el bull-off, introduce sus dardos."
+    },
+    "visit_impossible": {
+      "message": "Ninguna tirada suma {score} desde {remaining} con estas reglas y dardos. Comprueba los puntos."
+    },
+    "checkout_impossible": {
+      "message": "Ninguna tirada cierra {remaining} con estas reglas y dardos."
+    },
+    "visit_at_double": {
+      "message": "Los dardos a un doble deben ser como mucho los {darts} dardos de la tirada, y al menos uno al cerrar."
+    },
+    "visit_on_board": {
+      "message": "La diana tiene dardos de esta tirada. Corrígelos o retíralos antes de introducir los puntos de la tirada."
+    },
+    "empty_visit": {
+      "message": "La tirada no tiene dardos que terminar. En X01, los juegos de Cricket y los juegos de fiesta se puede pasar el turno sin dardos, pero no en los juegos de entrenamiento, durante el bull-off ni mientras se eligen los números en Killer."
+    },
+    "undo_unavailable": {
+      "message": "No hay ninguna tirada que deshacer. Deshacer recupera la última tirada completada mientras no haya ningún dardo en la diana y ni la partida ni la sesión de entrenamiento hayan cambiado desde entonces."
+    },
+    "invalid_bot_level": {
+      "message": "El nivel del bot es 0 (sin bot) o una media de 3 dardos de 20 a 120."
+    },
+    "bot_seat": {
+      "message": "Con el bot queda un puesto menos para los jugadores: el bot ocupa el último puesto."
+    },
+    "too_many_players": {
+      "message": "Este juego admite como máximo {count} jugadores; los juegos de fiesta, hasta ocho."
+    },
+    "invalid_segment": {
+      "message": "{segment} no es un segmento de la diana. Introduce S1 a S20, D1 a D20, T1 a T20, 25 (o S25, SB, OB) para el bull exterior, BULL (o D25, DB, 50) para el bullseye o MISS."
+    },
+    "no_bed": {
+      "message": "Indica el segmento con segment, o dónde está el dardo con x e y."
+    },
+    "invalid_position": {
+      "message": "Indica la posición con x e y, cada una de -{limit} a {limit}: 1 es el borde exterior del anillo de dobles, e y apunta al 20."
+    },
+    "bed_position": {
+      "message": "La posición indicada está en {found}, no en {segment}."
+    },
+    "too_many_start_scores": {
+      "message": "Las puntuaciones iniciales tienen {scores} valores, pero solo juegan {players} jugadores. Indica como máximo una puntuación inicial por jugador, en orden de lanzamiento."
+    },
+    "team_start_scores": {
+      "message": "Los equipos juegan con las puntuaciones iniciales de los jugadores 1 y 2, una por equipo. Indica como máximo dos puntuaciones iniciales."
+    },
+    "unwinnable_start": {
+      "message": "Una puntuación inicial de 3 no se puede cerrar con entrada y salida double o master, salvo que ambas sean master: los únicos dardos que abren, D1 y T1, dejan 1 o terminan en un triple. Elige otra puntuación inicial u otros modos de entrada y salida."
+    },
+    "export_limit": {
+      "message": "En la última hora se escribieron {count} exportaciones, el máximo de la integración. Inténtalo de nuevo más tarde."
+    },
+    "backup_failed": {
+      "message": "No se ha podido guardar la copia de seguridad: {error}"
+    },
+    "backup_file": {
+      "message": "La copia de seguridad {file} debe ser un archivo JSON fuera de carpetas ocultas, en una carpeta en la que Home Assistant permite leer: www, las carpetas multimedia y las carpetas de allowlist_external_dirs."
+    },
+    "backup_invalid": {
+      "message": "{file} no es una copia de seguridad de HomeDarts, o está dañada."
+    },
+    "backup_newer": {
+      "message": "La copia de seguridad {file} procede de una versión más reciente de la integración. Instala esa versión o una posterior para restaurarla."
+    },
+    "backup_merged_board": {
+      "message": "La copia de seguridad {file} contiene dardos que esta diana ya tiene: es una copia de esta diana, una segunda copia de una diana ya combinada o una que trae una diana o una copia ya combinada en esta. Al combinarla contarían dos veces. Combina cada otra diana una sola vez, o restaura con reemplazar."
+    },
+    "restore_failed": {
+      "message": "No se ha podido restaurar la copia de seguridad: {error}"
+    },
+    "unknown_game": {
+      "message": "Ningún juego se llama «{game}». Nombra uno de los juegos de práctica, como 501, Cricket o Around the Clock."
+    },
+    "voice_game_on": {
+      "message": "Game on: {game} con {players}."
+    },
+    "voice_game_on_alone": {
+      "message": "Game on: {game}."
+    },
+    "voice_and": {
+      "message": "y"
+    },
+    "voice_bot": {
+      "message": "el bot"
+    },
+    "not_their_turn": {
+      "message": "Le toca a {name}, no a {player}."
+    },
+    "visit_no_score": {
+      "message": "Indica los puntos de la tirada, o checkout para una tirada que cierra lo que queda."
+    },
+    "checkout_score": {
+      "message": "Un checkout suma lo que queda, {remaining}, no {score}."
+    },
+    "voice_visit": {
+      "message": "{score} para {name}, quedan {left}."
+    },
+    "voice_bust": {
+      "message": "Sin puntos: {name} sigue con {left}."
+    },
+    "voice_leg": {
+      "message": "¡Game shot, y el leg, {name}!"
+    },
+    "voice_match": {
+      "message": "¡Game shot, y el partido, {name}!"
+    },
+    "voice_game_shot": {
+      "message": "¡Game shot!"
+    },
+    "voice_next": {
+      "message": "Le toca a {name}."
+    },
+    "voice_next_left": {
+      "message": "{name}, te quedan {left}."
+    },
+    "voice_dart": {
+      "message": "{bed}."
+    },
+    "voice_dart_left": {
+      "message": "{bed}, quedan {left}."
+    },
+    "voice_dart_bust": {
+      "message": "{bed}: ¡sin puntos!"
+    },
+    "voice_undone": {
+      "message": "Deshecho: {score} de {name}."
+    },
+    "voice_player": {
+      "message": "Jugador {number}"
+    },
+    "voice_bed_single": {
+      "message": "Simple {number}"
+    },
+    "voice_bed_double": {
+      "message": "Doble {number}"
+    },
+    "voice_bed_triple": {
+      "message": "Triple {number}"
+    },
+    "voice_bed_bull": {
+      "message": "Bull"
+    },
+    "voice_bed_outer": {
+      "message": "25"
+    },
+    "voice_bed_miss": {
+      "message": "Fallo"
+    },
+    "caller_require": {
+      "message": "{name}, te quedan {remaining}"
+    },
+    "caller_setup": {
+      "message": "{name}, déjate {leave}"
+    },
+    "caller_setup_alone": {
+      "message": "Déjate {leave}"
+    },
+    "caller_limit_leg": {
+      "message": "¡Límite de rondas, y el leg, {name}!"
+    },
+    "caller_limit_leg_alone": {
+      "message": "¡Límite de rondas, y el leg!"
+    },
+    "caller_limit_match": {
+      "message": "¡Límite de rondas, y el partido, {name}!"
+    },
+    "caller_limit_match_alone": {
+      "message": "¡Límite de rondas, y el partido!"
+    },
+    "caller_bull_off_turn": {
+      "message": "{name}, lanza al bull"
+    },
+    "caller_bull_off": {
+      "message": "Empieza {name}. ¡Game on!"
+    },
+    "caller_bot": {
+      "message": "Bot"
+    },
+    "caller_maximum": {
+      "message": "¡Ciento ochenta!"
+    },
+    "caller_treble": {
+      "message": "Triple {number}"
+    },
+    "report_title": {
+      "message": "Tu semana de dardos"
+    },
+    "report_darts": {
+      "message": "{darts} dardos."
+    },
+    "report_darts_time": {
+      "message": "{darts} dardos en {time} ante la diana."
+    },
+    "report_darts_sessions": {
+      "message": "{darts} dardos, {sessions}."
+    },
+    "report_darts_time_sessions": {
+      "message": "{darts} dardos en {time} ante la diana, {sessions}."
+    },
+    "report_minute": {
+      "message": "1 minuto"
+    },
+    "report_minutes": {
+      "message": "{count} minutos"
+    },
+    "report_session": {
+      "message": "1 sesión"
+    },
+    "report_sessions": {
+      "message": "{count} sesiones"
+    },
+    "report_average": {
+      "message": "Media de 3 dardos {average}."
+    },
+    "report_average_change": {
+      "message": "Media de 3 dardos {average} ({change} respecto a la semana anterior)."
+    },
+    "report_best_visit": {
+      "message": "Mejor tirada {score}."
+    },
+    "report_best_visit_180": {
+      "message": "Mejor tirada {score}, {count} × 180."
+    },
+    "report_checkout_rate": {
+      "message": "Porcentaje de cierre {rate} %."
+    },
+    "report_streak_day": {
+      "message": "1 día seguido."
+    },
+    "report_streak_days": {
+      "message": "{count} días seguidos."
+    },
+    "report_new_best": {
+      "message": "1 nuevo récord personal."
+    },
+    "report_new_bests": {
+      "message": "{count} nuevos récords personales."
+    },
+    "report_plan": {
+      "message": "1 plan de entrenamiento terminado."
+    },
+    "report_plans": {
+      "message": "{count} planes de entrenamiento terminados."
+    },
+    "training_summary": {
+      "message": "{darts} dardos, media de 3 dardos {average}, tirada más alta {highest}."
+    },
+    "training_summary_180": {
+      "message": "{darts} dardos, media de 3 dardos {average}, tirada más alta {highest}, {count} × 180."
+    },
+    "reminder_goal_dart": {
+      "message": "Te falta 1 dardo para tu objetivo diario de {goal}."
+    },
+    "reminder_goal_darts": {
+      "message": "Te faltan {count} dardos para tu objetivo diario de {goal}."
+    },
+    "reminder_streak_day": {
+      "message": "Lanza un dardo hoy para mantener tu racha de 1 día."
+    },
+    "reminder_streak_days": {
+      "message": "Lanza un dardo hoy para mantener tu racha de {count} días."
+    }
+  },
+  "issues": {
+    "wrong_board": {
+      "title": "La dirección de la diana Autodarts apunta a otra diana",
+      "description": "La diana en {address} tiene un ID de diana distinto del de esta entrada, así que sigue sin conexión. Abre HomeDarts for Autodarts, elige **Reconfigurar** y selecciona la diana correcta."
+    },
+    "board_manager_1": {
+      "title": "Actualiza la diana al nuevo Autodarts Board Manager",
+      "description": "Esta diana usa la aplicación clásica de Board Manager. Autodarts la sustituye por Board Manager 2, sin interfaz gráfica, y desactivará la antigua cuando la mayoría de los jugadores haya migrado. Instala Board Manager 2 en el PC de la diana; la integración se adapta automáticamente y sigue funcionando en local."
+    },
+    "calibration_recommended": {
+      "title": "Calibra la diana Autodarts",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Calibrar ahora",
+            "description": "La diana ha corregido el {rate} % de los últimos dardos. Una nueva calibración suele reducir esta cifra.\n\nRetira antes todos los dardos de la diana. La calibración tarda unos segundos."
+          }
+        },
+        "abort": {
+          "calibration_failed": "La diana no ha aceptado la calibración. Inténtalo de nuevo o calibra desde la tarjeta de estado de la diana Autodarts.",
+          "board_unavailable": "La diana no está cargada. Comprueba la conexión e inténtalo de nuevo."
+        }
+      }
+    },
+    "calibration_missing": {
+      "title": "Calibra la diana Autodarts",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Calibrar ahora",
+            "description": "La diana indica que no está calibrada o que ha fallado la calibración de una cámara. Mientras no esté calibrada, los dardos pueden contarse mal.\n\nRetira antes todos los dardos de la diana. La calibración tarda unos segundos."
+          }
+        },
+        "abort": {
+          "calibration_failed": "La diana no ha aceptado la calibración. Inténtalo de nuevo o calibra desde la tarjeta de estado de la diana Autodarts.",
+          "board_unavailable": "La diana no está cargada. Comprueba la conexión e inténtalo de nuevo."
+        }
+      }
+    },
+    "stuck_hand": {
+      "title": "El tablero Autodarts ve una mano todo el tiempo",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Reiniciar la detección",
+            "description": "Desde hace más de un minuto el tablero indica una mano delante de él que no se mueve, y mientras tanto no detecta dardos. La causa probable es un cambio de luz con la detección en marcha, por ejemplo al encender un aro de luz. Una calibración no lo resuelve; detener e iniciar la detección, sí.\n\n¿Reiniciar la detección ahora? Aparta antes la mano del tablero.\n\nPara que no vuelva a ocurrir, cambia la luz antes de iniciar la detección, o reiníciala después de cambiarla."
+          }
+        },
+        "abort": {
+          "restart_failed": "El tablero no aceptó el reinicio. Inténtalo de nuevo, o detén e inicia la detección con su interruptor.",
+          "board_unavailable": "El tablero no está cargado. Comprueba la conexión e inténtalo de nuevo."
+        }
+      }
+    },
+    "board_access_denied": {
+      "title": "La diana Autodarts deniega el acceso",
+      "description": "La diana en {address} responde con HTTP 401 o 403. Board Manager no necesita inicio de sesión, así que algo entre Home Assistant y la diana bloquea las solicitudes, por ejemplo un proxy inverso, un cortafuegos o un inicio de sesión delante del puerto 3180. Permite que Home Assistant acceda a la diana; el aviso desaparecerá solo."
+    },
+    "unsupported_response": {
+      "title": "La diana Autodarts responde en un formato desconocido",
+      "description": "La diana responde a {reads} en un formato que esta versión de la integración no entiende, por ejemplo tras una actualización de Board Manager. Los valores de estas consultas no se actualizan. Actualiza HomeDarts for Autodarts; si el aviso no desaparece, comunícalo junto con los diagnósticos."
+    },
+    "board_moved": {
+      "title": "Diana Autodarts encontrada en una nueva dirección",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Usar la nueva dirección",
+            "description": "Una diana con el ID de diana de esta entrada responde en {new}, mientras que ya no responde en la dirección configurada.\n\n¿Conectar la diana allí? Confirma solo si es tu diana: cualquier dispositivo de tu red puede presentarse con un ID de diana. La integración se vuelve a cargar; se conservan las entidades, el entrenamiento y la configuración."
+          }
+        },
+        "abort": {
+          "board_unavailable": "La diana ya no responde en la nueva dirección. Espera al siguiente aviso, o abre la integración y elige **Reconfigurar**."
+        }
+      }
+    },
+    "blueprint_edited": {
+      "title": "Blueprint no actualizado: {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Blueprint no actualizado: {name}",
+            "description": "El archivo `{path}` no coincide con ninguna versión de este blueprint que conozca HomeDarts: lo cambiaste o lo importaste de un estado más reciente del repositorio. Por eso la actualización de la integración lo dejó como está, mientras que la integración trae la versión de {name} que le corresponde.\n\n¿Reemplazar tu archivo por esa versión o conservar tu archivo? Antes de reemplazarlo, HomeDarts vuelve a preguntar.",
+            "menu_options": {
+              "confirm": "Reemplazar mi archivo",
+              "keep": "Conservar mi archivo"
+            }
+          },
+          "confirm": {
+            "title": "Reemplazar el blueprint",
+            "description": "El archivo `{path}` no coincide con ninguna versión de este blueprint que conozca HomeDarts: lo cambiaste o lo importaste de un estado más reciente del repositorio. Por eso la actualización de la integración lo dejó como está, mientras que la integración trae la versión de {name} que le corresponde.\n\n¿Reemplazar tu archivo por esa versión? Tus cambios en el archivo se pierden; las automatizaciones creadas a partir del blueprint conservan su configuración y se vuelven a cargar."
+          }
+        },
+        "abort": {
+          "not_shipped": "Esta versión de la integración ya no trae este blueprint, así que tu archivo se queda como está.",
+          "write_failed": "Home Assistant no pudo escribir el archivo. Comprueba que se puede escribir en la carpeta de blueprints de tu configuración e inténtalo de nuevo.",
+          "kept": "Tu archivo `{path}` se queda como está, y el aviso pasa a las reparaciones ignoradas, desde donde puedes abrirlo para reemplazar el archivo más adelante. Una versión posterior que cambie este blueprint vuelve a preguntar."
+        }
+      }
+    },
+    "backup_available": {
+      "title": "Hay una copia de seguridad de {board}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Hay una copia de seguridad de {board}",
+            "description": "{board} se añadió sin datos guardados, y hay una copia de seguridad de una diana con el mismo ID de diana del {date}, como la que se guardó al eliminar la diana.\n\n¿Restaurar la copia de seguridad o mantener el nuevo comienzo? Antes de restaurarla, HomeDarts vuelve a preguntar.",
+            "menu_options": {
+              "confirm": "Restaurar la copia de seguridad",
+              "keep": "Mantener el nuevo comienzo"
+            }
+          },
+          "confirm": {
+            "title": "Restaurar la copia de seguridad",
+            "description": "{board} se añadió sin datos guardados, y hay una copia de seguridad de una diana con el mismo ID de diana del {date}, como la que se guardó al eliminar la diana.\n\n¿Restaurarla? La diana se recarga con el entrenamiento, los juegos, los perfiles de jugador con su progreso e insignias, los récords personales y el calendario de la copia de seguridad; lo que ha guardado desde que se añadió se reemplaza. Si ha guardado datos de jugadores desde entonces, primero se guarda una copia de ellos."
+          }
+        },
+        "abort": {
+          "board_unavailable": "La diana ya no está configurada.",
+          "restore_failed": "No se ha podido restaurar la copia de seguridad. La acción homedarts.restore la restaura y explica por qué falla.",
+          "kept": "{board} conserva lo que ha guardado desde que se añadió, y el aviso pasa a las reparaciones ignoradas. La copia de seguridad se queda en la carpeta homedarts/backups de la carpeta de medios: la acción homedarts.restore la restaura, y también este aviso si lo abres desde las reparaciones ignoradas."
+        }
+      }
+    },
+    "backup_available_other": {
+      "title": "Hay una copia de seguridad de {backup} para {board}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Hay una copia de seguridad de {backup} para {board}",
+            "description": "{board} se añadió sin datos guardados, y hay una copia de seguridad de {backup} del {date}, una diana sin Autodarts que ya no está configurada. Una diana sin Autodarts recibe un nuevo ID de diana con cada configuración, así que esta es la copia de seguridad más reciente con datos de jugadores de una diana así que no pertenece a ninguna diana, como la que se guardó al eliminarla.\n\n¿Restaurar la copia de seguridad o mantener el nuevo comienzo? Antes de restaurarla, HomeDarts vuelve a preguntar.",
+            "menu_options": {
+              "confirm": "Restaurar la copia de seguridad",
+              "keep": "Mantener el nuevo comienzo"
+            }
+          },
+          "confirm": {
+            "title": "Restaurar la copia de seguridad",
+            "description": "{board} se añadió sin datos guardados, y hay una copia de seguridad de {backup} del {date}, una diana sin Autodarts que ya no está configurada. Una diana sin Autodarts recibe un nuevo ID de diana con cada configuración, así que esta es la copia de seguridad más reciente con datos de jugadores de una diana así que no pertenece a ninguna diana, como la que se guardó al eliminarla.\n\n¿Restaurarla en {board}? La diana se recarga con el entrenamiento, los juegos, los perfiles de jugador con su progreso e insignias, los récords personales y el calendario de la copia de seguridad; lo que ha guardado desde que se añadió se reemplaza, y las copias de seguridad de {backup} pasan a ser las de {board}. Si ha guardado datos de jugadores desde entonces, primero se guarda una copia de ellos."
+          }
+        },
+        "abort": {
+          "board_unavailable": "La diana ya no está configurada.",
+          "restore_failed": "No se ha podido restaurar la copia de seguridad. La acción homedarts.restore la restaura y explica por qué falla.",
+          "kept": "{board} conserva lo que ha guardado desde que se añadió, y el aviso pasa a las reparaciones ignoradas. La copia de seguridad de {backup} se queda en la carpeta homedarts/backups de la carpeta de medios: la acción homedarts.restore la restaura, y también este aviso si lo abres desde las reparaciones ignoradas."
+        }
+      }
+    },
+    "takeover_duplicate": {
+      "title": "La diana de HomeDarts {entry} impide transferir la diana de Autodarts {board}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "La diana de HomeDarts {entry} impide transferir la diana de Autodarts {board}",
+            "description": "La diana de HomeDarts {entry} se configuró de nuevo, mediante la búsqueda o su dirección, para una diana que la diana de Autodarts {board}, de la integración con su nombre antiguo, todavía ocupa. Por eso el cambio a HomeDarts no puede transferir {board}, y sus entidades, estadísticas, entrenamiento y opciones se quedan en la integración antigua.\n\n¿Transferir la diana de Autodarts {board} o dejar ambas dianas como están? Antes de transferirla, HomeDarts vuelve a preguntar.",
+            "menu_options": {
+              "confirm": "Transferir la diana",
+              "keep": "Dejar ambas"
+            }
+          },
+          "confirm": {
+            "title": "Transferir la diana de Autodarts {board}",
+            "description": "La diana de HomeDarts {entry} se configuró de nuevo, mediante la búsqueda o su dirección, para una diana que la diana de Autodarts {board}, de la integración con su nombre antiguo, todavía ocupa. Por eso el cambio a HomeDarts no puede transferir {board}, y sus entidades, estadísticas, entrenamiento y opciones se quedan en la integración antigua.\n\n¿Eliminar la diana de HomeDarts {entry} y transferir la diana de Autodarts {board}? Esta pasa a ser una diana de HomeDarts con sus ID de entidad, su historial y su entrenamiento, y el cambio a HomeDarts se completa. Lo que la diana de HomeDarts {entry} registró desde su configuración se guarda como copia de seguridad, como al eliminar una diana."
+          }
+        },
+        "abort": {
+          "nothing_to_take_over": "La diana de la integración Autodarts ya no está configurada, así que no queda nada por transferir.",
+          "kept": "Ambas dianas se quedan como están: la diana de Autodarts {board} conserva sus entidades, estadísticas y entrenamiento en la integración con su nombre antiguo, y el aviso pasa a las reparaciones ignoradas, desde donde puedes abrirlo para transferir la diana más adelante."
+        }
+      }
+    },
+    "takeover_references": {
+      "title": "Algunas automatizaciones, scripts o paneles aún usan el nombre antiguo",
+      "description": "HomeDarts for Autodarts ha transferido tus dianas. Estos elementos aún usan acciones o tarjetas de la integración con su nombre antiguo, Autodarts, que ya no existen:\n\n{items}\n\nEn sus acciones, sustituye `autodarts.` por `homedarts.`, por ejemplo `homedarts.start_game`, y en los tipos de las tarjetas `custom:autodarts` por `custom:homedarts`. Esta reparación vuelve a comprobarlo en cada inicio de Home Assistant y desaparece cuando ya no queda nada."
+    },
+    "takeover_restart": {
+      "title": "Reinicia Home Assistant para completar el cambio a HomeDarts",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Reiniciar Home Assistant",
+            "description": "HomeDarts for Autodarts ha transferido tus dianas y ha eliminado los archivos de la integración con su nombre antiguo. Un reinicio la descarga. ¿Reiniciar Home Assistant ahora?"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "start_game": {
+      "name": "Iniciar partida",
+      "description": "Inicia una partida en la diana: X01, Cricket, un juego de fiesta o un juego de entrenamiento, opcionalmente con jugadores y formato de partido.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "game": {
+          "name": "Juego",
+          "description": "X01 de 101 a 1001 puntos, un juego de Cricket, un juego de fiesta o un juego de entrenamiento. También vale un nombre como lo muestra la lista de juegos, en cualquier idioma de la integración, como «Around the Clock»."
+        },
+        "players": {
+          "name": "Jugadores",
+          "description": "Nombres de uno a cuatro jugadores, en orden de lanzamiento. Sin nombres, el número de jugadores no cambia."
+        },
+        "legs": {
+          "name": "Legs para ganar un set",
+          "description": "Legs necesarios para ganar un set en un partido."
+        },
+        "sets": {
+          "name": "Sets para ganar",
+          "description": "Sets necesarios para ganar el partido."
+        },
+        "in_mode": {
+          "name": "Modo de entrada",
+          "description": "Cómo empiezan los legs de X01: con cualquier dardo (straight), con un doble o el bullseye (double), o con un doble, un triple o el bullseye (master)."
+        },
+        "out_mode": {
+          "name": "Modo de salida",
+          "description": "Cómo terminan los legs de X01: con cualquier dardo (straight), en un doble o el bullseye (double), o en un doble, un triple o el bullseye (master)."
+        },
+        "bull_mode": {
+          "name": "Modo de bull",
+          "description": "Lo que vale el bull en X01: 25 el bull exterior y 50 el bullseye (25/50), o 50 ambos (50/50). Solo el bullseye cuenta como doble."
+        },
+        "max_rounds": {
+          "name": "Rondas máximas",
+          "description": "Rondas tras las que la puntuación más baja gana un leg de X01, de 1 a 50; un empate sigue ronda a ronda. 0 juega sin límite."
+        },
+        "double_out": {
+          "name": "Double out",
+          "description": "Sustituido por el modo de salida: activado es double, desactivado es straight. Los legs de X01 terminan en un doble o en el bullseye."
+        },
+        "double_in": {
+          "name": "Double in",
+          "description": "Sustituido por el modo de entrada: activado es double, desactivado es straight. Los legs de X01 empiezan con un doble o con el bullseye."
+        },
+        "bull_off": {
+          "name": "Bull-off",
+          "description": "Los jugadores lanzan primero al bull; quien quede más cerca empieza el partido."
+        },
+        "bull_off_distance": {
+          "name": "Bull-off por distancia",
+          "description": "Si dos dardos caen en el mismo segmento del bull, decide la distancia medida por la diana en lugar de repetir el lanzamiento."
+        },
+        "teams": {
+          "name": "Equipos",
+          "description": "Cuatro jugadores de X01 o de un juego de Cricket juegan en dos equipos: los jugadores 1 y 3 contra los jugadores 2 y 4."
+        },
+        "three_in_a_bed": {
+          "name": "Three in a bed",
+          "description": "Wild Mouse: tres dardos de una tirada en el mismo segmento cierran un objetivo propio, como mandan las reglas. Desactivado, se omite."
+        },
+        "start_scores": {
+          "name": "Puntuaciones iniciales",
+          "description": "Puntuaciones iniciales de X01 de los jugadores en orden de lanzamiento, para jugar con hándicap, por ejemplo 501 y 301; el puesto del bot tras los jugadores también tiene una. Con 0 o sin puntuación se juega con la puntuación inicial del juego. Los equipos juegan con las puntuaciones iniciales de los jugadores 1 y 2."
+        },
+        "fair_start": {
+          "name": "Salida justa",
+          "description": "X01: cada jugador empieza con la puntuación que vale su media de los últimos 30 legs frente al jugador más fuerte, que conserva la puntuación inicial del juego, igual que un jugador sin legs. El bot cuenta por su nivel y un equipo por la media de sus dos jugadores. No se combina con puntuaciones iniciales."
+        },
+        "holes": {
+          "name": "Hoyos de Golf",
+          "description": "Hoyos de una partida de Golf: 9 o 18."
+        },
+        "rounds": {
+          "name": "Rondas de Count-Up",
+          "description": "Rondas de Count-Up, de 1 a 20."
+        },
+        "halve_on_miss": {
+          "name": "Mitad en Bermuda",
+          "description": "Bermuda: una tirada sin acierto divide los puntos a la mitad, como en play.autodarts.io. Desactivado, los puntos se mantienen."
+        },
+        "order": {
+          "name": "Orden de Round the World",
+          "description": "El orden de los números en Round the World antes del bull: 1 a 20, 20 a 1 o aleatorio."
+        },
+        "target_score": {
+          "name": "Puntuación objetivo de Gotcha",
+          "description": "La puntuación hasta la que cuenta Gotcha, de 101 a 1001; el modo de salida decide cómo termina."
+        },
+        "bot_level": {
+          "name": "Nivel del bot",
+          "description": "Juega contra el bot en X01 y los juegos de Cricket: la media de 3 dardos con la que juega, de 20 a 120; con 0 se juega sin el bot. El bot ocupa el puesto después de los jugadores."
+        }
+      }
+    },
+    "start_plan": {
+      "name": "Iniciar plan de entrenamiento",
+      "description": "Inicia un plan de entrenamiento en la diana: varios juegos de entrenamiento seguidos. Nombra un plan, indica sus pasos o nada de eso para el plan del día.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo hace falta con más de una diana."
+        },
+        "plan": {
+          "name": "Plan",
+          "description": "Un plan incluido en la integración, o el nombre de un plan propio de las opciones de la diana."
+        },
+        "name": {
+          "name": "Nombre",
+          "description": "El nombre de un plan indicado por sus pasos, o del plan que se va a iniciar."
+        },
+        "steps": {
+          "name": "Pasos",
+          "description": "Los pasos en orden, en lugar de un plan. Cada uno nombra un juego de entrenamiento como `drill` y, si quieres, los `darts` o `rounds` que puede durar, o `until: finished`, el valor por defecto. Con `options`, como `low: 40` y `high: 100`, el entrenamiento de checkout se queda en estos cierres."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "Quién entrena. Sin nombre, sigue el jugador 1."
+        }
+      }
+    },
+    "next_plan_step": {
+      "name": "Saltar paso del plan de entrenamiento",
+      "description": "Deja el paso actual del plan de entrenamiento por el siguiente. Tras el último paso, el plan está terminado.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo hace falta con más de una diana."
+        }
+      }
+    },
+    "stop_plan": {
+      "name": "Detener plan de entrenamiento",
+      "description": "Detiene el plan de entrenamiento y su juego en la diana.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo hace falta con más de una diana."
+        }
+      }
+    },
+    "delete_player": {
+      "name": "Eliminar perfil de jugador",
+      "description": "Borra las estadísticas, los récords personales y los cara a cara de un jugador. El nombre también desaparece de los récords personales de la diana y de los nombres de jugadores de la partida; el historial de partidos lo conserva. Un jugador del torneo en curso solo se puede eliminar cuando el torneo haya terminado. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "Solo es necesaria si tienes más de una diana."
+        },
+        "name": {
+          "name": "Nombre",
+          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas."
+        }
+      }
+    },
+    "export": {
+      "name": "Exportar datos de entrenamiento",
+      "description": "Guarda sesiones de entrenamiento, partidos o perfiles de jugador como archivo CSV o JSON, por defecto en homedarts/exports de la carpeta multimedia, y devuelve su ruta y un enlace de descarga. Las exportaciones contienen nombres de jugadores. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "Solo es necesaria si tienes más de una diana."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "CSV para hojas de cálculo, o JSON. Si exportas todo en CSV, se genera un archivo ZIP con un archivo CSV por tabla."
+        },
+        "what": {
+          "name": "Contenido",
+          "description": "Sesiones de entrenamiento y partidos de los últimos 365 días, los perfiles de jugador o todo."
+        },
+        "folder": {
+          "name": "Carpeta",
+          "description": "Opcional. Una carpeta relativa a la carpeta de configuración, o una ruta absoluta, en la que Home Assistant permite escribir: www, una carpeta multimedia o una carpeta de allowlist_external_dirs. Los archivos de www están disponibles en /local/ sin iniciar sesión. Sin carpeta: homedarts/exports en la carpeta multimedia."
+        }
+      }
+    },
+    "backup": {
+      "name": "Hacer una copia de seguridad de una diana",
+      "description": "Guarda todo lo que almacena la diana, con el entrenamiento, los juegos, los perfiles de jugador con su progreso e insignias, los récords personales, el informe semanal y el calendario, en un archivo de copia de seguridad en homedarts/backups de la carpeta multimedia, y devuelve su ruta y un enlace de descarga. Se conservan las cinco copias más recientes de cada diana. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "Solo es necesaria si tienes más de una diana."
+        }
+      }
+    },
+    "restore": {
+      "name": "Restaurar una copia de seguridad",
+      "description": "Recupera una copia de seguridad de homedarts.backup, o la que se guardó al eliminar una diana. La diana se recarga para ello. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana que recibe la copia de seguridad. Solo es necesaria si tienes más de una diana."
+        },
+        "file": {
+          "name": "Archivo de copia de seguridad",
+          "description": "La copia de seguridad, relativa a la carpeta de configuración o como ruta absoluta, por ejemplo /media/homedarts/backups/…, en una carpeta en la que Home Assistant permite leer: www, una carpeta multimedia o una carpeta de allowlist_external_dirs."
+        },
+        "mode": {
+          "name": "Modo",
+          "description": "Reemplazar: la diana guarda lo que contiene la copia de seguridad, y lo que guardaba antes desaparece. Combinar: los perfiles, el progreso, las insignias y los partidos de los jugadores de una copia de seguridad de otra diana, las sesiones y partidos de su calendario y sus mejores récords personales se añaden a esta diana; una copia ya combinada no cambia nada la segunda vez. Los jugadores de una diana se combinan una vez por diana de origen: se rechaza una copia de esta diana o una segunda copia de una diana ya combinada. Antes de ambos, se guarda una copia de lo que contiene la diana, para poder deshacer la restauración."
+        }
+      }
+    },
+    "save_highlight": {
+      "name": "Guardar foto destacada",
+      "description": "Guarda la imagen de una cámara como foto con el momento, el jugador y lo que muestra en su nombre, por defecto en la galería de momentos destacados, homedarts/highlights de la carpeta multimedia, y devuelve el archivo y su dirección. Falla, y no devuelve nada, si la cámara está desactivada o no disponible, si no da ninguna imagen o si la carpeta no está permitida. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "camera": {
+          "name": "Cámara",
+          "description": "La cámara que hace la foto, por ejemplo una cámara de la diana. Las cámaras de una diana están desactivadas hasta que las activas."
+        },
+        "folder": {
+          "name": "Carpeta",
+          "description": "Opcional. Una carpeta relativa a la carpeta de configuración, o una ruta absoluta, en la que Home Assistant permite escribir: www, una carpeta multimedia o una carpeta de allowlist_external_dirs. Los archivos de www están disponibles en /local/ sin iniciar sesión. Sin carpeta: la galería de momentos destacados, homedarts/highlights en la carpeta multimedia."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "Opcional. El jugador de la foto, para su nombre y su título en la galería."
+        },
+        "label": {
+          "name": "Etiqueta",
+          "description": "Opcional. Lo que muestra la foto, al final de su nombre, como 180 o checkout-121. La galería muestra un número como la puntuación."
+        },
+        "clip_camera": {
+          "name": "Cámara del clip",
+          "description": "Opcional. Una cámara con transmisión de vídeo que también graba el momento como clip junto a la foto, con su nombre y .mp4, donde la galería lo reproduce. La grabación se hace en segundo plano, así que la respuesta da el clip y su dirección al momento; el archivo se escribe cuando termina la grabación. Una cámara sin transmisión, o que ya está grabando, deja la foto sin clip."
+        },
+        "clip_lookback": {
+          "name": "Segundos antes",
+          "description": "Opcional. Cuánto del clip va antes de la foto, de lo que guarda la transmisión en curso de la cámara. 5 por defecto."
+        },
+        "clip_duration": {
+          "name": "Segundos después",
+          "description": "Opcional. Cuánto del clip sigue a la foto. 8 por defecto."
+        },
+        "keep": {
+          "name": "Destacados conservados",
+          "description": "Opcional. Los destacados más recientes que quedan en la galería después de guardar una foto; las fotos más antiguas se borran con sus clips. 0 los conserva todos. Una carpeta propia nunca se limpia. 1000 por defecto."
+        }
+      }
+    },
+    "voice_sound": {
+      "name": "Sonido de un paquete de voz",
+      "description": "Busca el sonido de un anuncio en un paquete de voz de homedarts/voices de la carpeta multimedia, para un reproductor: la primera de las claves que tenga el paquete, como 180, busted o yr_40, y uno de sus archivos al azar. La respuesta está vacía si el paquete no tiene ninguna, para que el anuncio se diga con la voz en su lugar. Los blueprints del locutor la usan.",
+      "fields": {
+        "pack": {
+          "name": "Paquete de voz",
+          "description": "La carpeta del paquete en homedarts/voices de la carpeta multimedia, por ejemplo russ-bray."
+        },
+        "keys": {
+          "name": "Claves",
+          "description": "Las claves del sonido; cuenta la primera que tenga el paquete, por ejemplo yr_40 y you_require. Son los nombres de archivo de los paquetes de voz de darts-caller: 0 a 180, busted, gameshot, matchshot, yr_2 a yr_170, s1 a t20, bull, bullseye, outside o el nombre de un jugador."
+        }
+      }
+    },
+    "generate_voice_pack": {
+      "name": "Generar paquete de voz",
+      "description": "Graba un paquete de voz para el locutor con un motor de texto a voz, como Piper para una voz que no sale de casa: cada puntuación de 0 a 180, sin puntos, el game shot y el partido, lo que le queda a un jugador y cada dardo, con los nombres de archivo de los paquetes de voz de darts-caller en homedarts/voices de la carpeta multimedia. Tarda unos minutos, un paquete cada vez, y sustituye un paquete que generó antes, nunca uno que hayas copiado allí. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "tts_entity": {
+          "name": "Motor de texto a voz",
+          "description": "El motor que habla, por ejemplo Piper o Home Assistant Cloud."
+        },
+        "language": {
+          "name": "Idioma",
+          "description": "El idioma de la voz, por ejemplo es-ES o en-GB. Los anuncios van en su idioma, en inglés para un idioma que la integración no habla."
+        },
+        "pack": {
+          "name": "Paquete de voz",
+          "description": "El nombre del paquete, una carpeta de homedarts/voices de la carpeta multimedia, por ejemplo piper-es."
+        },
+        "voice": {
+          "name": "Voz",
+          "description": "Opcional. Una voz del motor, por ejemplo es_ES-davefx-medium para Piper. Sin ella, habla con la suya propia."
+        }
+      }
+    },
+    "link_player": {
+      "name": "Vincular jugador a persona",
+      "description": "Convierte a un jugador en una persona de Home Assistant: la foto de la persona aparece en el marcador, en la tarjeta de jugadores y en la pantalla de nueva partida, que además muestra primero a los jugadores que están en casa. Una persona es un solo jugador; si la vuelves a vincular, el vínculo pasa al nuevo jugador. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "Solo es necesaria si tienes más de una diana."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas. Si el jugador no tiene perfil, se le crea uno."
+        },
+        "person": {
+          "name": "Persona",
+          "description": "La persona de Home Assistant que corresponde a este jugador."
+        }
+      }
+    },
+    "unlink_player": {
+      "name": "Desvincular jugador",
+      "description": "Deshace el vínculo entre un jugador y su persona. Las estadísticas del jugador se mantienen. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "Solo es necesaria si tienes más de una diana."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas."
+        }
+      }
+    },
+    "rename_player": {
+      "name": "Renombrar jugador",
+      "description": "Da un nombre nuevo a un perfil de jugador y conserva todo lo que va con él: estadísticas, insignias, récords, el historial de partidos, los cara a cara, el calendario y el vínculo con una persona. Un nombre que ya tiene otro perfil fusiona los dos perfiles en uno, como si un solo jugador hubiera lanzado todos los dardos. Un jugador del torneo en curso conserva su nombre. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "Solo es necesaria si tienes más de una diana."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas."
+        },
+        "new_name": {
+          "name": "Nombre nuevo",
+          "description": "El nombre nuevo, de 20 caracteres como máximo. También vale otra forma de escribir el mismo nombre, como Sam en lugar de sam; el nombre de otro perfil fusiona los dos."
+        }
+      }
+    },
+    "start_tournament": {
+      "name": "Iniciar torneo",
+      "description": "Sortea un torneo de tres a 32 jugadores e inicia su primer partido: todos contra todos, eliminación directa, doble eliminación o grupos con eliminación directa, con partidos de X01 o de Cricket. Un torneo en curso debe terminarse primero.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "boards": {
+          "name": "Dianas",
+          "description": "Más dianas que juegan a la vez partidos del torneo, por su dispositivo o su entrada: cada diana juega un partido propio, y la diana de la acción lleva el torneo. Hasta ocho dianas."
+        },
+        "players": {
+          "name": "Jugadores",
+          "description": "Nombres de los jugadores, en el orden del sorteo: de tres a ocho en todos contra todos, seis o más en grupos, hasta 32 en los demás formatos. Sin nombres, juegan los jugadores indicados en Jugadores del torneo."
+        },
+        "start_scores": {
+          "name": "Puntuaciones iniciales",
+          "description": "Puntuaciones iniciales de X01 de los jugadores en el orden de los nombres, para jugar con hándicap, por ejemplo 501, 501 y 301. Con 0 o sin puntuación se juega con la puntuación inicial del juego."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Todos contra todos: cada jugador se enfrenta una vez a todos los demás. Eliminación directa: los ganadores avanzan hasta la final. Doble eliminación: un jugador queda fuera tras su segunda derrota. Grupos y eliminación directa: cada jugador se enfrenta a todos los de su grupo, y los mejores de cada grupo pasan a la eliminación directa."
+        },
+        "game": {
+          "name": "Juego",
+          "description": "X01 de 101 a 1001 puntos, Cricket, Cut-Throat Cricket o Tactics."
+        },
+        "legs": {
+          "name": "Legs para ganar un set",
+          "description": "Legs necesarios para ganar un set en cada partido. Si no se indica, se usan los legs para ganar un set de la partida."
+        },
+        "sets": {
+          "name": "Sets para ganar",
+          "description": "Sets necesarios para ganar un partido. Si no se indica, se usan los sets de la partida."
+        },
+        "double_out": {
+          "name": "Double out",
+          "description": "Los legs de X01 terminan en un doble o en el bullseye."
+        },
+        "double_in": {
+          "name": "Double in",
+          "description": "Los legs de X01 empiezan con un doble o con el bullseye."
+        },
+        "bull_off": {
+          "name": "Bull-off",
+          "description": "Un bull-off decide quién empieza cada partido."
+        },
+        "bull_off_distance": {
+          "name": "Bull-off por distancia",
+          "description": "Si dos dardos caen en el mismo segmento del bull, decide la distancia medida por la diana en lugar de repetir el lanzamiento."
+        },
+        "third_place": {
+          "name": "Partido por el tercer puesto",
+          "description": "En una eliminación directa de cuatro o más jugadores, también después de los grupos, los perdedores de las semifinales juegan por el tercer puesto."
+        },
+        "groups": {
+          "name": "Grupos",
+          "description": "Grupos y eliminación directa: el número de grupos, de 2 a 8, de tres a ocho jugadores cada uno; 0 forma grupos de unos cuatro jugadores. Sin él, se aplica Grupos del torneo."
+        },
+        "advance": {
+          "name": "Clasificados por grupo",
+          "description": "Grupos y eliminación directa: cuántos jugadores de cada grupo pasan a la eliminación directa, de 1 a 4 y menos de los que tiene el grupo. Sin él, se aplica Clasificados por grupo del torneo."
+        },
+        "random_draw": {
+          "name": "Sorteo aleatorio",
+          "description": "Sortea el orden de los jugadores al azar en lugar de usar el orden de los nombres."
+        },
+        "seed": {
+          "name": "Semilla",
+          "description": "Un número para el sorteo aleatorio: el mismo número da el mismo orden."
+        },
+        "pause": {
+          "name": "Pausa",
+          "description": "Segundos entre dos partidos, después del resumen; con 0 se espera a Siguiente partido del torneo."
+        },
+        "summary": {
+          "name": "Resumen",
+          "description": "Segundos durante los que se muestra el resumen de un partido antes de que empiece la pausa."
+        }
+      }
+    },
+    "stop_tournament": {
+      "name": "Terminar torneo",
+      "description": "Termina el torneo. El partido en curso continúa fuera del torneo.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        }
+      }
+    },
+    "next_tournament_match": {
+      "name": "Siguiente partido del torneo",
+      "description": "Inicia el siguiente partido del torneo sin esperar a que termine la pausa.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        }
+      }
+    },
+    "correct_dart": {
+      "name": "Corregir dardo",
+      "description": "Coloca un dardo de la tirada actual en otro segmento para la partida y la sesión de entrenamiento, como si la diana lo hubiera detectado ahí. La diana conserva su propia lectura. La posición que vio la diana se descarta: con x e y, el dardo está donde indican; si no, no tiene posición y queda fuera de las posiciones de los dardos.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "dart": {
+          "name": "Dardo",
+          "description": "El dardo de la tirada actual: 1, 2 o 3."
+        },
+        "segment": {
+          "name": "Segmento",
+          "description": "Dónde está el dardo: S1 a S20, D1 a D20, T1 a T20, 25 (o S25, SB, OB) para el bull exterior, BULL (o D25, DB, 50) para el bullseye o MISS. Necesario sin x e y; con ellos, debe ser el segmento de ese punto."
+        },
+        "x": {
+          "name": "Posición x",
+          "description": "Dónde está el dardo, de izquierda a derecha: 0 es el centro, 1 el borde exterior del anillo de dobles. Junto con y, da el segmento."
+        },
+        "y": {
+          "name": "Posición y",
+          "description": "Dónde está el dardo, de abajo arriba hacia el 20: 0 es el centro, 1 el borde exterior del anillo de dobles."
+        }
+      }
+    },
+    "throw_dart": {
+      "name": "Introducir dardo",
+      "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Requiere Entrada manual de la partida. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "segment": {
+          "name": "Segmento",
+          "description": "Dónde está el dardo: S1 a S20, D1 a D20, T1 a T20, 25 (o S25, SB, OB) para el bull exterior, BULL (o D25, DB, 50) para el bullseye o MISS. Necesario sin x e y; con ellos, debe ser el segmento de ese punto."
+        },
+        "x": {
+          "name": "Posición x",
+          "description": "Dónde está el dardo, de izquierda a derecha: 0 es el centro, 1 el borde exterior del anillo de dobles. Junto con y, da el segmento."
+        },
+        "y": {
+          "name": "Posición y",
+          "description": "Dónde está el dardo, de abajo arriba hacia el 20: 0 es el centro, 1 el borde exterior del anillo de dobles."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "El nombre del jugador al que corresponde el dardo, tal como lo oye un asistente de voz. La acción rechaza el dardo mientras otro jugador está en la diana."
+        }
+      }
+    },
+    "enter_visit": {
+      "name": "Introducir puntos de la tirada",
+      "description": "Introduce una tirada de X01 por sus puntos, como 140, en lugar de tres dardos, y pasa el turno. Los dardos ya introducidos a mano en la tirada le dejan su lugar. Requiere Entrada manual de la partida; las casillas quedan sin conocer, así que para las estadísticas solo cuentan los puntos. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "score": {
+          "name": "Puntos",
+          "description": "Los puntos de la tirada, de 0 a 180. Lo que le queda al jugador cierra, o es pasarse donde ninguna tirada puede cerrarlo; más es pasarse, igual que dejar 1 con double out. Necesario sin checkout."
+        },
+        "checkout": {
+          "name": "Checkout",
+          "description": "La tirada cierra lo que le queda al jugador, en lugar de unos puntos."
+        },
+        "darts": {
+          "name": "Dardos",
+          "description": "Los dardos de la tirada, de 1 a 3; menos de 3 solo al cerrar. Por defecto: 3."
+        },
+        "darts_at_double": {
+          "name": "Dardos a un doble",
+          "description": "Cuántos se lanzaron a un doble, para el porcentaje de cierre. Por defecto: 1 al cerrar, si no 0."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "El nombre del jugador al que corresponde la tirada, tal como lo oye un asistente de voz. La acción rechaza la tirada mientras otro jugador está en la diana."
+        }
+      }
+    },
+    "next_player": {
+      "name": "Siguiente jugador",
+      "description": "Termina la tirada actual sin retirar los dardos, para que lance el siguiente jugador. Sin dardos, el jugador en la diana pasa turno en X01, los juegos de Cricket y los juegos de fiesta, donde el pase cuenta como tres fallos. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        }
+      }
+    },
+    "undo_visit": {
+      "name": "Deshacer tirada",
+      "description": "Recupera la última tirada completada: la partida vuelve a como estaba antes, y los dardos de esa tirada vuelven a ser la tirada actual, para corregirlos y terminar la tirada con Siguiente jugador. También se deshacen las tiradas posteriores del bot. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        }
+      }
+    }
+  },
+  "selector": {
+    "game": {
+      "options": {
+        "301": "301",
+        "501": "501",
+        "701": "701",
+        "around_the_clock": "Around the Clock",
+        "doubles": "Entrenamiento de dobles",
+        "checkout": "Entrenamiento de cierres",
+        "bobs_27": "Bob's 27",
+        "cricket": "Cricket",
+        "101": "101",
+        "901": "901",
+        "1001": "1001",
+        "shanghai": "Shanghai",
+        "halve_it": "Halve-It",
+        "killer": "Killer",
+        "cut_throat": "Cut-Throat Cricket",
+        "tactics": "Tactics",
+        "wild_mouse": "Wild Mouse",
+        "random_cricket": "Random Cricket",
+        "hidden_cricket": "Hidden Cricket",
+        "golf": "Golf",
+        "baseball": "Baseball",
+        "count_up": "Count-Up",
+        "bermuda": "Bermuda",
+        "round_the_world": "Round the World",
+        "gotcha": "Gotcha",
+        "checkout_121": "121 checkout",
+        "catch_40": "Catch 40",
+        "jdc_challenge": "JDC Challenge",
+        "singles": "Entrenamiento de simples"
+      }
+    },
+    "world_order": {
+      "options": {
+        "ascending": "1 a 20, bull",
+        "descending": "20 a 1, bull",
+        "random": "Aleatorio, bull"
+      }
+    },
+    "x01_mode": {
+      "options": {
+        "straight": "Straight",
+        "double": "Double",
+        "master": "Master"
+      }
+    },
+    "bull_mode": {
+      "options": {
+        "25_50": "25/50",
+        "50_50": "50/50"
+      }
+    },
+    "export_format": {
+      "options": {
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
+    "export_what": {
+      "options": {
+        "sessions": "Sesiones de entrenamiento",
+        "matches": "Partidos",
+        "profiles": "Perfiles de jugador",
+        "all": "Todo"
+      }
+    },
+    "restore_mode": {
+      "options": {
+        "replace": "Reemplazar",
+        "merge": "Combinar"
+      }
+    },
+    "tournament_format": {
+      "options": {
+        "round_robin": "Todos contra todos",
+        "knockout": "Eliminación directa",
+        "double_knockout": "Doble eliminación",
+        "groups_knockout": "Grupos y eliminación directa"
+      }
+    },
+    "plan": {
+      "options": {
+        "warm_up": "Calentamiento 15 minutos",
+        "doubles_day": "Día de dobles",
+        "checkout_day": "Día de checkouts",
+        "jdc_week": "Semana JDC"
+      }
+    }
+  }
+}
