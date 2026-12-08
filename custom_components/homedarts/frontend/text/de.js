@@ -733,6 +733,8 @@ export default {
   "board_settings": "Board-Einstellungen",
   "training_settings": "Trainingseinstellungen",
   "strategy_device_helper": "Optional. Ohne Auswahl zeigt das Dashboard jedes Board.",
+  "strategy_live_entities": "Schalter in der Live-Ansicht",
+  "strategy_live_entities_helper": "Optional. Diese Entitäten stehen in der Live-Ansicht über der Scheibe, etwa der Strom des Boards.",
   "strategy_scoreboard": "Ansicht Anzeigetafel",
   "strategy_scoreboard_helper": "Optionen der Anzeigetafel in ihrer Ansicht; was du nicht setzt, bleibt beim Standard der Karte.",
   "strategy_overlay": "Ansicht Stream-Overlay",

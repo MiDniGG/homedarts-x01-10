@@ -746,6 +746,8 @@ export default {
   "board_settings": "Board settings",
   "training_settings": "Training settings",
   "strategy_device_helper": "Optional. Without a selection, the dashboard shows every board.",
+  "strategy_live_entities": "Switches in the live view",
+  "strategy_live_entities_helper": "Optional. These entities sit above the board in the live view, such as the board's power.",
   "strategy_scoreboard": "Scoreboard view",
   "strategy_scoreboard_helper": "Options of the scoreboard in its view; options left unset keep the card's defaults.",
   "strategy_overlay": "Stream overlay view",

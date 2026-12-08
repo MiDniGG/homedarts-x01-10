@@ -731,6 +731,8 @@ export default {
   "board_settings": "Bordinstellingen",
   "training_settings": "Trainingsinstellingen",
   "strategy_device_helper": "Optioneel. Zonder selectie toont het dashboard elk bord.",
+  "strategy_live_entities": "Schakelaars in de liveweergave",
+  "strategy_live_entities_helper": "Optioneel. Deze entiteiten staan in de liveweergave boven het bord, zoals de stroom van het bord.",
   "strategy_scoreboard": "Scorebordweergave",
   "strategy_scoreboard_helper": "Opties van het scorebord in zijn weergave; wat je niet instelt, houdt de standaard van de kaart.",
   "strategy_overlay": "Weergave stream-overlay",

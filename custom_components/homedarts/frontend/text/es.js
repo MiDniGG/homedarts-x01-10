@@ -731,6 +731,8 @@ export default {
   "board_settings": "Configuración de la diana",
   "training_settings": "Configuración del entrenamiento",
   "strategy_device_helper": "Opcional. Sin selección, el panel de control muestra todas las dianas.",
+  "strategy_live_entities": "Interruptores en la vista en directo",
+  "strategy_live_entities_helper": "Opcional. Estas entidades aparecen sobre la diana en la vista en directo, como la alimentación de la diana.",
   "strategy_scoreboard": "Vista del marcador",
   "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
   "strategy_overlay": "Vista de superposición del stream",

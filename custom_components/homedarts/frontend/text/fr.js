@@ -731,6 +731,8 @@ export default {
   "board_settings": "Paramètres de la cible",
   "training_settings": "Paramètres d'entraînement",
   "strategy_device_helper": "Facultatif. Sans sélection, le tableau de bord affiche toutes les cibles.",
+  "strategy_live_entities": "Interrupteurs dans la vue En direct",
+  "strategy_live_entities_helper": "Facultatif. Ces entités s'affichent au-dessus de la cible dans la vue En direct, comme l'alimentation de la cible.",
   "strategy_scoreboard": "Vue du tableau des scores",
   "strategy_scoreboard_helper": "Options du tableau des scores dans sa vue\u00a0; celles que vous ne définissez pas gardent les valeurs par défaut de la carte.",
   "strategy_overlay": "Vue d'incrustation du stream",

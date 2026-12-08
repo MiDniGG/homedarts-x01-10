@@ -6051,15 +6051,21 @@ const FULL = { grid_options: { columns: "full" } };
 // rate stay whole on every screen.
 const tile = (row) => ({ type: "tile", ...FULL, ...(typeof row === "string" ? { entity: row } : row) });
 
-// The live card alone, so the board and the game stay in sight on every screen.
-function liveDashboardView(board) {
+// The live card, so the board and the game stay in sight on every screen, below the
+// entities chosen in the dashboard's settings, such as the board's power: a tap switches
+// what can be switched.
+const SWITCHED = new Set(["switch", "light", "fan", "input_boolean"]);
+function liveDashboardView(board, entities = []) {
+  const tiles = entities.map((entity) =>
+    tile(SWITCHED.has(entity.split(".")[0]) ? { entity, tap_action: { action: "toggle" } } : entity)
+  );
   return {
     title: `${board.t("view_live")}${board.suffix}`,
     path: `live${board.slug}`,
     icon: "mdi:bullseye-arrow",
     type: "sections",
     max_columns: 2,
-    sections: [{ type: "grid", column_span: 2, cards: [board.card(CARD_TYPE, FULL)] }],
+    sections: [{ type: "grid", column_span: 2, cards: [...tiles, board.card(CARD_TYPE, FULL)] }],
   };
 }
 
@@ -6272,10 +6278,13 @@ function dashboardStrategy(hass, config = {}) {
   }
   const options = scoreboardOptions(config);
   const overlay = overlayOptions(config);
+  const live = Array.isArray(config.live_entities)
+    ? config.live_entities.filter((entity) => typeof entity === "string" && entity.includes("."))
+    : [];
   const views = devices.flatMap((deviceId, number) => {
     const board = boardContext(hass, t, deviceId, number, devices.length);
     return [
-      liveDashboardView(board),
+      liveDashboardView(board, live),
       scoreboardDashboardView(board, options),
       trainingDashboardView(board),
       playersDashboardView(board),
@@ -6601,6 +6610,7 @@ const FORMS = {
 const strategyForm = (hass) => [
   deviceField,
   titleField,
+  { name: "live_entities", selector: { entity: { multiple: true } } },
   {
     type: "expandable",
     name: "scoreboard",
@@ -6656,10 +6666,15 @@ const strategyForm = (hass) => [
 ];
 
 // Labels and help of the dashboard's settings that differ from those of the cards.
-const STRATEGY_LABELS = { scoreboard: "strategy_scoreboard", overlay_view: "strategy_overlay" };
+const STRATEGY_LABELS = {
+  live_entities: "strategy_live_entities",
+  scoreboard: "strategy_scoreboard",
+  overlay_view: "strategy_overlay",
+};
 const STRATEGY_HELPERS = {
   ...FORM_HELPERS,
   device_id: "strategy_device_helper",
+  live_entities: "strategy_live_entities_helper",
   scoreboard: "strategy_scoreboard_helper",
   overlay_view: "strategy_overlay_helper",
 };
@@ -12751,7 +12766,7 @@ function createElements(Base) {
         form.addEventListener("value-changed", (event) => {
           event.stopPropagation();
           const config = { ...event.detail.value };
-          for (const key of ["device_id", "title"]) if (!config[key]) delete config[key];
+          for (const key of ["device_id", "title", "live_entities"]) if (!config[key]?.length) delete config[key];
           // Scoreboard options left empty follow the card's defaults.
           const scoreboard = scoreboardOptions(config);
           if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
