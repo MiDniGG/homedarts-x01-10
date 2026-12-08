@@ -69,9 +69,9 @@ async def async_setup_entry(
 
 
 def _check_seat(practice: PracticeGame, humans: int, level: int) -> None:
-    """Party games take eight players, X01 and the Cricket games as many as
-    Practice max players sets, the training games four; the bot takes a seat of
-    its own in X01 and the Cricket games."""
+    """X01 and the Cricket games take as many players as Practice max players
+    sets, party games as many but at least eight, the training games four; the
+    bot takes a seat of its own in X01 and the Cricket games."""
     if humans > practice.seats:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
@@ -234,8 +234,8 @@ class AutodartsMaxRounds(AutodartsStoredEntity, NumberEntity):
 
 
 class AutodartsMaxPlayers(AutodartsStoredEntity, NumberEntity):
-    """The most players of X01 and the Cricket games, the bot's seat included;
-    four by default."""
+    """The most players of X01, the Cricket and the party games, the bot's seat
+    included; four by default, and party games take at least eight."""
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_min_value = MAX_PLAYERS

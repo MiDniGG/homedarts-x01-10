@@ -76,7 +76,8 @@ MAX_PLAYERS = 4
 # A party game takes a party: as many players as a tournament, each with a name.
 PARTY_PLAYERS = 8
 # X01 and the Cricket games take up to this many players, as Practice max
-# players sets it, from MAX_PLAYERS; every seat has a name of its own.
+# players sets it, from MAX_PLAYERS, and the party games as many but at least
+# PARTY_PLAYERS; every seat has a name of its own.
 PLAYER_LIMIT = 12
 NAME_SLOTS = PLAYER_LIMIT
 MAX_LEGS = 11
@@ -337,7 +338,8 @@ class PracticeGame:
         # A name for each seat: eight, and one more for each seat of X01 and
         # the Cricket games beyond them.
         self.names = [""] * PARTY_PLAYERS
-        # The most players of X01 and the Cricket games, the bot's seat included.
+        # The most players of X01, the Cricket and the party games, the bot's
+        # seat included; party games take at least eight.
         self.max_players = MAX_PLAYERS
         self.players = [Player()]
         self.current = 0
@@ -672,14 +674,12 @@ class PracticeGame:
     @property
     def seats(self) -> int:
         """The players the game takes: max_players in X01 and the Cricket games,
-        eight in a party game, as many as either before a game is chosen, and
-        four in the training games."""
+        as many but at least eight in a party game and before a game is chosen,
+        and four in the training games."""
         if self.mode.game or self.mode.cricket:
             return self.max_players
         if self.mode.party_seats:
-            if self.mode.party is None:
-                return max(PARTY_PLAYERS, self.max_players)
-            return PARTY_PLAYERS
+            return max(PARTY_PLAYERS, self.max_players)
         return MAX_PLAYERS
 
     def set_players(self, count: int) -> None:
@@ -691,8 +691,9 @@ class PracticeGame:
         self.new_match()
 
     def set_max_players(self, count: int) -> None:
-        """The most players of X01 and the Cricket games, the bot's seat
-        included; a match with more players starts anew with as many as fit."""
+        """The most players of X01, the Cricket and the party games, the bot's
+        seat included; a match with more players starts anew with as many as
+        fit."""
         self._resume()
         count = bounded_count(count, MAX_PLAYERS, PLAYER_LIMIT, self.max_players)
         if count == self.max_players:

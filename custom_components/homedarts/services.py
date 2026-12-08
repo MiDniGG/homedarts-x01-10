@@ -639,9 +639,9 @@ def _check_players(
     bot: bool = False,
     limit: int = MAX_PLAYERS,
 ) -> None:
-    """Every player needs a name of their own, party games take eight players,
-    X01 and the Cricket games as many as the limit, Practice max players, and
-    the training games four, Killer needs two players and teams four players of X01
+    """Every player needs a name of their own, X01 and the Cricket games take
+    as many players as the limit, Practice max players, party games as many but
+    at least eight, and the training games four, Killer needs two players and teams four players of X01
     or a Cricket game; the bot takes a seat of its own."""
     seen: set[str] = set()
     for name in names or []:
@@ -655,7 +655,10 @@ def _check_players(
         if key:
             seen.add(key)
     paired = game.isdigit() or game in CRICKET_GAMES
-    seats = PARTY_PLAYERS if game in PARTY_GAMES else limit if paired else MAX_PLAYERS
+    if game in PARTY_GAMES:
+        seats = max(PARTY_PLAYERS, limit)
+    else:
+        seats = limit if paired else MAX_PLAYERS
     if names and len(names) > seats:
         raise ServiceValidationError(
             translation_domain=DOMAIN,

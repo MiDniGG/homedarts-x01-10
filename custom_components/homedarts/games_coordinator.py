@@ -572,7 +572,7 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._async_changed()
 
     async def async_set_max_players(self, count: int) -> None:
-        """The most players of X01 and the Cricket games."""
+        """The most players of X01, the Cricket and the party games."""
         self.games.practice.set_max_players(count)
         await self._async_changed()
 

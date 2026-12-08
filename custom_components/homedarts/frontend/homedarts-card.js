@@ -2795,7 +2795,8 @@ const LOBBY_GROUPS = ["x01", "cricket", "party", "training", "more"];
 const LOBBY_LIMITS = { players: 4, name: 20, legs: 11, sets: 7 };
 const PARTY_PLAYERS = 8;
 // X01 and the Cricket games take up to this many players, as Practice max players
-// sets it from LOBBY_LIMITS.players; every seat has a name of its own.
+// sets it from LOBBY_LIMITS.players, the party games as many but at least
+// PARTY_PLAYERS; every seat has a name of its own.
 const PLAYER_LIMIT = 12;
 // Every game of the practice select this card knows, for the editor before a board is seen.
 const KNOWN_GAMES = ["101", "301", "501", "701", "901", "1001", ...CRICKET_GAMES, ...PARTY_GAMES, ...DRILLS];
@@ -2838,7 +2839,7 @@ function gameRules(game, limit = LOBBY_LIMITS.players) {
     teams: group === "x01" || group === "cricket",
     bot: group === "x01" || group === "cricket",
     minPlayers: game === "killer" ? 2 : 1,
-    maxPlayers: drill ? 1 : group === "party" ? PARTY_PLAYERS : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
+    maxPlayers: drill ? 1 : group === "party" ? Math.max(PARTY_PLAYERS, limit) : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
   };
 }
 
