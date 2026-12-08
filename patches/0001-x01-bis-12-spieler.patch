@@ -1,15 +1,16 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Andreas Pries <6615476+MiDniGG@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 16:54:18 +0100
-Subject: [PATCH] =?UTF-8?q?:sparkles:=20X01=20und=20Cricket=20mit=20bis=20?=
- =?UTF-8?q?zu=2012=20Spielern,=20W=C3=BCrfe=20oben,=20Status=20=E2=80=9EBe?=
- =?UTF-8?q?reit=E2=80=9C?=
+Subject: [PATCH] =?UTF-8?q?:sparkles:=20X01,=20Cricket=20und=20Party-Spiel?=
+ =?UTF-8?q?e=20mit=20bis=20zu=2012=20Spielern,=20W=C3=BCrfe=20oben,=20Stat?=
+ =?UTF-8?q?us=20=E2=80=9EBereit=E2=80=9C?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 - Neue Konfig-Entität „Übungsspiel maximale Spieler“ (4–12, Standard 4)
-  für X01 und die Cricket-Spiele; Party 8, Training 4 unverändert
+  für X01 und die Cricket-Spiele; Party-Spiele nehmen ebenso viele, aber
+  mindestens 8; Training 4 unverändert
 - Namensfelder bis Spieler 12, Journal und Export bis 12 Spieler
 - Eigene Startpunkte und fairer Start nur für die Plätze 1–4
 - Scoreboard: 9–12 Spieler in zwei Reihen
@@ -17,7 +18,7 @@ Content-Transfer-Encoding: 8bit
 - Status „Bereit“ statt „Bereit – wirf!“ in allen Sprachen
 ---
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/homedarts-card.js      |  60 +++++-
+ .../homedarts/frontend/homedarts-card.js      |  61 ++++-
  .../homedarts/frontend/text/de.js             |   3 +-
  .../homedarts/frontend/text/en.js             |   3 +-
  .../homedarts/frontend/text/es.js             |   3 +-
@@ -28,10 +29,10 @@ Content-Transfer-Encoding: 8bit
  custom_components/homedarts/icons.json        |   3 +
  custom_components/homedarts/journal.py        |   6 +-
  custom_components/homedarts/modes.py          |   4 +-
- custom_components/homedarts/number.py         |  32 ++-
- custom_components/homedarts/practice.py       |  61 +++++-
+ custom_components/homedarts/number.py         |  34 ++-
+ custom_components/homedarts/practice.py       |  62 ++++-
  custom_components/homedarts/select.py         |   6 +-
- custom_components/homedarts/services.py       |  26 ++-
+ custom_components/homedarts/services.py       |  29 ++-
  custom_components/homedarts/strings.json      |   5 +-
  custom_components/homedarts/text.py           |  10 +-
  .../homedarts/translations/de.json            |   5 +-
@@ -46,16 +47,16 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
  tests/frontend/lobby.test.mjs                 |   1 +
- tests/frontend/more-players.test.mjs          |  91 ++++++++
+ tests/frontend/more-players.test.mjs          |  93 +++++++
  tests/frontend/scoreboard-card.test.mjs       |   4 +-
  tests/frontend/status-card.test.mjs           |   6 +-
  tests/test_journal.py                         |   4 +-
- tests/test_more_players.py                    | 201 ++++++++++++++++++
+ tests/test_more_players.py                    | 238 ++++++++++++++++++
  tests/test_party_players.py                   |   6 +-
  tests/test_practice.py                        |   2 +-
  tests/test_practice_rules.py                  |   9 +-
  tests/test_tournament.py                      |   2 +-
- 39 files changed, 555 insertions(+), 93 deletions(-)
+ 39 files changed, 600 insertions(+), 94 deletions(-)
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/test_more_players.py
 
@@ -104,7 +105,7 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..36aec08 100644
+index ed95c64..3142c6a 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
 @@ -229,6 +229,8 @@ const LEADERBOARD_DEFAULTS = {
@@ -124,17 +125,18 @@ index ed95c64..36aec08 100644
    doubleOut: "switch.practice_double_out",
    doubleIn: "switch.practice_double_in",
    bullOff: "switch.practice_bull_off",
-@@ -2791,6 +2794,9 @@ const LOBBY_GROUPS = ["x01", "cricket", "party", "training", "more"];
+@@ -2791,6 +2794,10 @@ const LOBBY_GROUPS = ["x01", "cricket", "party", "training", "more"];
  // games, and a party of eight in a party game.
  const LOBBY_LIMITS = { players: 4, name: 20, legs: 11, sets: 7 };
  const PARTY_PLAYERS = 8;
 +// X01 and the Cricket games take up to this many players, as Practice max players
-+// sets it from LOBBY_LIMITS.players; every seat has a name of its own.
++// sets it from LOBBY_LIMITS.players, the party games as many but at least
++// PARTY_PLAYERS; every seat has a name of its own.
 +const PLAYER_LIMIT = 12;
  // Every game of the practice select this card knows, for the editor before a board is seen.
  const KNOWN_GAMES = ["101", "301", "501", "701", "901", "1001", ...CRICKET_GAMES, ...PARTY_GAMES, ...DRILLS];
  // A game that ended opens the new game screen after this pause, so the result shows first.
-@@ -2821,7 +2827,7 @@ function gameGroup(game) {
+@@ -2821,7 +2828,7 @@ function gameGroup(game) {
  }
  
  // What a game asks of the players, and whether the X01 rules apply.
@@ -143,16 +145,16 @@ index ed95c64..36aec08 100644
    const group = gameGroup(game);
    const drill = group === "training";
    return {
-@@ -2832,7 +2838,7 @@ function gameRules(game) {
+@@ -2832,7 +2839,7 @@ function gameRules(game) {
      teams: group === "x01" || group === "cricket",
      bot: group === "x01" || group === "cricket",
      minPlayers: game === "killer" ? 2 : 1,
 -    maxPlayers: drill ? 1 : group === "party" ? PARTY_PLAYERS : LOBBY_LIMITS.players,
-+    maxPlayers: drill ? 1 : group === "party" ? PARTY_PLAYERS : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
++    maxPlayers: drill ? 1 : group === "party" ? Math.max(PARTY_PLAYERS, limit) : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
    };
  }
  
-@@ -2854,7 +2860,7 @@ const within = (value, max, fallback) =>
+@@ -2854,7 +2861,7 @@ const within = (value, max, fallback) =>
  // rules as the board has them now. A name twice becomes a guest.
  function lobbyChoice(board, games) {
    const game = games.includes(board.game) ? board.game : games.includes("501") ? "501" : games[0];
@@ -161,7 +163,7 @@ index ed95c64..36aec08 100644
    const players = [];
    for (let index = 0; index < count; index += 1) {
      const name = String(board.names[index] ?? "").trim();
-@@ -2868,13 +2874,21 @@ function lobbyChoice(board, games) {
+@@ -2868,13 +2875,21 @@ function lobbyChoice(board, games) {
    const seats = count + Number(hasBot);
    const own = (index) => (board.teams === true && seats === TEAM_SIZE ? index % 2 : index);
    const start = (index) => (Number.isInteger(starts[own(index)]) ? starts[own(index)] : 0);
@@ -184,7 +186,7 @@ index ed95c64..36aec08 100644
      handicap: starts.some((value) => Number.isInteger(value) && value > 0),
      // Whether the start scores come from the players' averages.
      fair_start: false,
-@@ -2906,12 +2920,15 @@ function lobbyChoice(board, games) {
+@@ -2906,12 +2921,15 @@ function lobbyChoice(board, games) {
  // Whether the bot plays the chosen game: in a match of X01 or a Cricket game.
  const botSeat = (choice) => Boolean(choice.bot) && !choice.tournament && gameRules(choice.game).bot;
  
@@ -201,7 +203,7 @@ index ed95c64..36aec08 100644
  
  // Whether a choice is a match of two teams, the bot in one of them or not.
  const teamsPlay = (choice) =>
-@@ -2963,6 +2980,9 @@ function fairLineup(choice) {
+@@ -2963,6 +2981,9 @@ function fairLineup(choice) {
    const averages = seated.map((name) => averageOf(choice, name));
    const bot = botSeat(choice);
    if (bot) averages.push(choice.bot);
@@ -211,7 +213,7 @@ index ed95c64..36aec08 100644
    let starts = fairStarts(game, averages);
    if (teamsPlay(choice)) {
      const teams = fairStarts(game, [0, 1].map((team) => meanOf(averages.filter((_, seat) => seat % 2 === team))));
-@@ -3095,7 +3115,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
+@@ -3095,7 +3116,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
  
  // The start_game action for a choice; rules the game or the board does not have stay out.
  function startGameData(choice, { entry = null, distance = false, bed = false } = {}) {
@@ -220,7 +222,7 @@ index ed95c64..36aec08 100644
    const players = choice.players.slice(0, rules.maxPlayers - Number(botSeat(choice)));
    const data = { game: choice.game, players: players.length ? players : [""] };
    if (entry) data.config_entry_id = entry;
-@@ -3118,7 +3138,8 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
+@@ -3118,7 +3139,8 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
    const starts = players.map((_, index) => choice.starts?.[index] ?? 0);
    if (bot && choice.botStart) starts.push(choice.botStart);
    if (rules.x01 && (choice.handicap || starts.some(Boolean))) {
@@ -230,7 +232,7 @@ index ed95c64..36aec08 100644
    }
    // The bot plays its games once chosen, and leaves them with level 0.
    if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
-@@ -3157,7 +3178,7 @@ function lobbyRulesHtml(game, ui) {
+@@ -3157,7 +3179,7 @@ function lobbyRulesHtml(game, ui) {
  // The new game screen: the games by group, the players, the format, the rules and the start.
  function lobbyHtml(choice, ui) {
    const { t } = ui;
@@ -239,7 +241,7 @@ index ed95c64..36aec08 100644
    const text = (key, values) => escapeHtml(values ? fill(t(key), values) : t(key));
    // Every button keeps the focus through the next render, for keyboards and screen readers.
    const button = (action, value, content, extra = "") =>
-@@ -3195,7 +3216,8 @@ function lobbyHtml(choice, ui) {
+@@ -3195,7 +3217,8 @@ function lobbyHtml(choice, ui) {
    const last = choice.players.length - 1;
    // In X01, every player can start from a score of their own.
    const startHtml = (index, who) => {
@@ -249,7 +251,7 @@ index ed95c64..36aec08 100644
      const start = choice.starts?.[index] || Number(choice.game);
      return (
        `<span class="lobby-start${choice.starts?.[index] ? " own" : ""}">` +
-@@ -3415,7 +3437,7 @@ const lobbyBlocked = (choice) => {
+@@ -3415,7 +3438,7 @@ const lobbyBlocked = (choice) => {
  function lobbyHints(choice, ui) {
    const { t } = ui;
    const hints = [];
@@ -258,7 +260,7 @@ index ed95c64..36aec08 100644
    // The seats of a match: the bot takes one; players beyond them sit out.
    const seats = rules.maxPlayers - Number(botSeat(choice));
    const limit = playerLimit(choice);
-@@ -5937,6 +5959,7 @@ const PRACTICE_KEYS = [
+@@ -5937,6 +5960,7 @@ const PRACTICE_KEYS = [
    "select.practice_out_mode",
    "select.practice_bull_mode",
    "number.practice_max_rounds",
@@ -266,7 +268,7 @@ index ed95c64..36aec08 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6463,6 +6486,7 @@ const FORMS = {
+@@ -6463,6 +6487,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -274,7 +276,7 @@ index ed95c64..36aec08 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -7540,6 +7564,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7540,6 +7565,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -289,7 +291,7 @@ index ed95c64..36aec08 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7625,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7593,10 +7626,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -304,7 +306,7 @@ index ed95c64..36aec08 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -11313,8 +11349,9 @@ function createElements(Base) {
+@@ -11313,8 +11350,9 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
@@ -315,7 +317,7 @@ index ed95c64..36aec08 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11500,6 +11537,7 @@ function createElements(Base) {
+@@ -11500,6 +11538,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -462,7 +464,7 @@ index 79d00f4..599affd 100644
  
      # -- corrections and darts entered by hand -----------------------------------
 diff --git a/custom_components/homedarts/games_coordinator.py b/custom_components/homedarts/games_coordinator.py
-index 8a9af87..52ffbc3 100644
+index 8a9af87..c70a405 100644
 --- a/custom_components/homedarts/games_coordinator.py
 +++ b/custom_components/homedarts/games_coordinator.py
 @@ -571,6 +571,11 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -470,7 +472,7 @@ index 8a9af87..52ffbc3 100644
          await self._async_changed()
  
 +    async def async_set_max_players(self, count: int) -> None:
-+        """The most players of X01 and the Cricket games."""
++        """The most players of X01, the Cricket and the party games."""
 +        self.games.practice.set_max_players(count)
 +        await self._async_changed()
 +
@@ -531,7 +533,7 @@ index 882b367..680d4cc 100644
  
      def restore(self, saved: dict[str, Any]) -> None:
 diff --git a/custom_components/homedarts/number.py b/custom_components/homedarts/number.py
-index 5f1b974..9a5a3d7 100644
+index 5f1b974..086332c 100644
 --- a/custom_components/homedarts/number.py
 +++ b/custom_components/homedarts/number.py
 @@ -21,7 +21,8 @@ from .practice import (
@@ -561,17 +563,18 @@ index 5f1b974..9a5a3d7 100644
              AutodartsCountUpRounds(coordinator),
              AutodartsGotchaTarget(coordinator),
              AutodartsTournamentGroups(coordinator),
-@@ -67,7 +69,8 @@ async def async_setup_entry(
+@@ -67,15 +69,16 @@ async def async_setup_entry(
  
  
  def _check_seat(practice: PracticeGame, humans: int, level: int) -> None:
 -    """Party games take eight players, the others four; the bot takes a seat of
-+    """Party games take eight players, X01 and the Cricket games as many as
-+    Practice max players sets, the training games four; the bot takes a seat of
-     its own in X01 and the Cricket games."""
+-    its own in X01 and the Cricket games."""
++    """X01 and the Cricket games take as many players as Practice max players
++    sets, party games as many but at least eight, the training games four; the
++    bot takes a seat of its own in X01 and the Cricket games."""
      if humans > practice.seats:
          raise ServiceValidationError(
-@@ -75,7 +78,7 @@ def _check_seat(practice: PracticeGame, humans: int, level: int) -> None:
+             translation_domain=DOMAIN,
              translation_key="too_many_players",
              translation_placeholders={"count": str(practice.seats)},
          )
@@ -585,8 +588,8 @@ index 5f1b974..9a5a3d7 100644
  
  
 +class AutodartsMaxPlayers(AutodartsStoredEntity, NumberEntity):
-+    """The most players of X01 and the Cricket games, the bot's seat included;
-+    four by default."""
++    """The most players of X01, the Cricket and the party games, the bot's seat
++    included; four by default, and party games take at least eight."""
 +
 +    _attr_entity_category = EntityCategory.CONFIG
 +    _attr_native_min_value = MAX_PLAYERS
@@ -609,21 +612,22 @@ index 5f1b974..9a5a3d7 100644
      """Rounds of Count-Up; a change starts a game of Count-Up anew."""
  
 diff --git a/custom_components/homedarts/practice.py b/custom_components/homedarts/practice.py
-index 37c244b..52cc251 100644
+index 37c244b..32f7efa 100644
 --- a/custom_components/homedarts/practice.py
 +++ b/custom_components/homedarts/practice.py
-@@ -75,6 +75,10 @@ LEG_HISTORY = 10
+@@ -75,6 +75,11 @@ LEG_HISTORY = 10
  MAX_PLAYERS = 4
  # A party game takes a party: as many players as a tournament, each with a name.
  PARTY_PLAYERS = 8
 +# X01 and the Cricket games take up to this many players, as Practice max
-+# players sets it, from MAX_PLAYERS; every seat has a name of its own.
++# players sets it, from MAX_PLAYERS, and the party games as many but at least
++# PARTY_PLAYERS; every seat has a name of its own.
 +PLAYER_LIMIT = 12
 +NAME_SLOTS = PLAYER_LIMIT
  MAX_LEGS = 11
  MAX_SETS = 7
  # A start score of its own: 0 plays the game's, otherwise 2 to 1001.
-@@ -180,9 +184,9 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
+@@ -180,9 +185,9 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
      names, starts = saved.get("names"), saved.get("starts")
      # Up to version 1.9, four players had a name.
      if not (
@@ -635,19 +639,20 @@ index 37c244b..52cc251 100644
          and all(isinstance(name, str) for name in names)
          and isinstance(starts, list)
          and len(starts) == MAX_PLAYERS
-@@ -330,7 +334,11 @@ class PracticeGame:
+@@ -330,7 +335,12 @@ class PracticeGame:
          self.bulling: BullOff | None = None
          self.legs_to_win = 1
          self.sets_to_win = 1
 +        # A name for each seat: eight, and one more for each seat of X01 and
 +        # the Cricket games beyond them.
          self.names = [""] * PARTY_PLAYERS
-+        # The most players of X01 and the Cricket games, the bot's seat included.
++        # The most players of X01, the Cricket and the party games, the bot's
++        # seat included; party games take at least eight.
 +        self.max_players = MAX_PLAYERS
          self.players = [Player()]
          self.current = 0
          # Visits booked in the X01 leg being played, which count its rounds.
-@@ -422,10 +430,15 @@ class PracticeGame:
+@@ -422,10 +432,15 @@ class PracticeGame:
          if isinstance(names, list):
              self.names = [
                  clean_name(name) if isinstance(name, str) else ""
@@ -665,7 +670,7 @@ index 37c244b..52cc251 100644
              # Version 1.2 stored a single player at the top level.
              players = [
                  {"remaining": saved.get("remaining"), "darts": saved.get("darts")}
-@@ -540,6 +553,12 @@ class PracticeGame:
+@@ -540,6 +555,12 @@ class PracticeGame:
              "three_in_a_bed": self.three_in_a_bed,
              "bot_level": self.bot_level,
              "bot_delay": self.bot_delay,
@@ -678,7 +683,7 @@ index 37c244b..52cc251 100644
              "golf_holes": self.golf_holes,
              "count_up_rounds": self.count_up_rounds,
              "bermuda_halve_on_miss": self.bermuda_halve_on_miss,
-@@ -652,18 +671,36 @@ class PracticeGame:
+@@ -652,18 +673,35 @@ class PracticeGame:
  
      @property
      def seats(self) -> int:
@@ -686,14 +691,12 @@ index 37c244b..52cc251 100644
 -        is chosen, four in the other games."""
 -        return PARTY_PLAYERS if self.mode.party_seats else MAX_PLAYERS
 +        """The players the game takes: max_players in X01 and the Cricket games,
-+        eight in a party game, as many as either before a game is chosen, and
-+        four in the training games."""
++        as many but at least eight in a party game and before a game is chosen,
++        and four in the training games."""
 +        if self.mode.game or self.mode.cricket:
 +            return self.max_players
 +        if self.mode.party_seats:
-+            if self.mode.party is None:
-+                return max(PARTY_PLAYERS, self.max_players)
-+            return PARTY_PLAYERS
++            return max(PARTY_PLAYERS, self.max_players)
 +        return MAX_PLAYERS
  
      def set_players(self, count: int) -> None:
@@ -706,8 +709,9 @@ index 37c244b..52cc251 100644
          self.new_match()
  
 +    def set_max_players(self, count: int) -> None:
-+        """The most players of X01 and the Cricket games, the bot's seat
-+        included; a match with more players starts anew with as many as fit."""
++        """The most players of X01, the Cricket and the party games, the bot's
++        seat included; a match with more players starts anew with as many as
++        fit."""
 +        self._resume()
 +        count = bounded_count(count, MAX_PLAYERS, PLAYER_LIMIT, self.max_players)
 +        if count == self.max_players:
@@ -719,7 +723,7 @@ index 37c244b..52cc251 100644
      def set_bot(self, level: int) -> None:
          """The bot's level, 0 without the bot. A bot that joins or leaves the
          game being played starts a new match; otherwise the new level plays
-@@ -821,7 +858,8 @@ class PracticeGame:
+@@ -821,7 +859,8 @@ class PracticeGame:
      def set_name(self, index: int, name: str) -> None:
          """A player's name, without the characters no name contains."""
          self._resume()
@@ -729,7 +733,7 @@ index 37c244b..52cc251 100644
              self.names[index] = clean_name(name)
  
      def rename(self, index: int, name: str) -> bool:
-@@ -957,7 +995,10 @@ class PracticeGame:
+@@ -957,7 +996,10 @@ class PracticeGame:
  
      def _name(self, index: int) -> str | None:
          """The name of the player in a seat; the bot has none of its own."""
@@ -768,7 +772,7 @@ index 51386f5..0feb102 100644
                  translation_domain=DOMAIN, translation_key="bot_seat"
              )
 diff --git a/custom_components/homedarts/services.py b/custom_components/homedarts/services.py
-index d9066e9..66b2850 100644
+index d9066e9..335c51f 100644
 --- a/custom_components/homedarts/services.py
 +++ b/custom_components/homedarts/services.py
 @@ -618,9 +618,11 @@ def _check_starts(
@@ -793,23 +797,26 @@ index d9066e9..66b2850 100644
  ) -> None:
 -    """Every player needs a name of their own, party games take eight players
 -    and the others four, Killer needs two players and teams four players of X01
-+    """Every player needs a name of their own, party games take eight players,
-+    X01 and the Cricket games as many as the limit, Practice max players, and
-+    the training games four, Killer needs two players and teams four players of X01
++    """Every player needs a name of their own, X01 and the Cricket games take
++    as many players as the limit, Practice max players, party games as many but
++    at least eight, and the training games four, Killer needs two players and teams four players of X01
      or a Cricket game; the bot takes a seat of its own."""
      seen: set[str] = set()
      for name in names or []:
-@@ -650,7 +654,8 @@ def _check_players(
+@@ -650,7 +654,11 @@ def _check_players(
              )
          if key:
              seen.add(key)
 -    seats = PARTY_PLAYERS if game in PARTY_GAMES else MAX_PLAYERS
 +    paired = game.isdigit() or game in CRICKET_GAMES
-+    seats = PARTY_PLAYERS if game in PARTY_GAMES else limit if paired else MAX_PLAYERS
++    if game in PARTY_GAMES:
++        seats = max(PARTY_PLAYERS, limit)
++    else:
++        seats = limit if paired else MAX_PLAYERS
      if names and len(names) > seats:
          raise ServiceValidationError(
              translation_domain=DOMAIN,
-@@ -658,8 +663,8 @@ def _check_players(
+@@ -658,8 +666,8 @@ def _check_players(
              translation_placeholders={"count": str(seats)},
          )
      count = len(names) if names else min(players, seats)
@@ -820,7 +827,7 @@ index d9066e9..66b2850 100644
              raise ServiceValidationError(
                  translation_domain=DOMAIN, translation_key="bot_seat"
              )
-@@ -736,7 +741,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -736,7 +744,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
          level: int = call.data.get("bot_level", practice.bot_level)
          _check_level(level)
          _check_players(
@@ -1214,10 +1221,10 @@ index 8fbbf3b..126628c 100644
      botStart: 0,
 diff --git a/tests/frontend/more-players.test.mjs b/tests/frontend/more-players.test.mjs
 new file mode 100644
-index 0000000..d472b5c
+index 0000000..dcb24bc
 --- /dev/null
 +++ b/tests/frontend/more-players.test.mjs
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,93 @@
 +// X01 and Cricket for more than four players, as Practice max players sets them,
 +// and the visit above the players on the scoreboard.
 +import assert from "node:assert/strict";
@@ -1235,7 +1242,9 @@ index 0000000..d472b5c
 +  assert.equal(gameRules("501").maxPlayers, 4);
 +  assert.equal(gameRules("501", 10).maxPlayers, 10);
 +  assert.equal(gameRules("cricket", 12).maxPlayers, 12);
-+  assert.equal(gameRules("killer", 12).maxPlayers, 8);
++  // Party games take as many, and eight while fewer are set.
++  assert.equal(gameRules("killer", 12).maxPlayers, 12);
++  assert.equal(gameRules("killer", 6).maxPlayers, 8);
 +  assert.equal(gameRules("around_the_clock", 12).maxPlayers, 1);
 +  // Without the setting, and out of range, the board keeps four to twelve.
 +  assert.equal(lobbyChoice(board({ max_players: undefined }), GAMES).max_players, 4);
@@ -1379,12 +1388,12 @@ index 3fda8bc..e53ed71 100644
  
 diff --git a/tests/test_more_players.py b/tests/test_more_players.py
 new file mode 100644
-index 0000000..79fe958
+index 0000000..9a4204a
 --- /dev/null
 +++ b/tests/test_more_players.py
-@@ -0,0 +1,201 @@
-+"""X01 and the Cricket games for more than four players, as Practice max players
-+sets them, up to twelve; four by default."""
+@@ -0,0 +1,238 @@
++"""X01, the Cricket and the party games for more players, as Practice max
++players sets them, up to twelve; four by default, party games at least eight."""
 +
 +import pytest
 +from homeassistant.exceptions import ServiceValidationError
@@ -1437,11 +1446,15 @@ index 0000000..79fe958
 +    for kind in (501, "cricket", "cut_throat"):
 +        game.play(kind)
 +        assert game.seats == 10, kind
-+    # The training games keep four seats, the party games eight.
++    # The training games keep four seats; the party games take as many, or
++    # eight while fewer are set.
 +    game.play("around_the_clock")
 +    assert game.seats == MAX_PLAYERS
 +    game.play("killer")
++    assert game.seats == 10
++    game.set_max_players(6)
 +    assert game.seats == PARTY_PLAYERS
++    game.set_max_players(10)
 +    # Before a game is chosen, as many gather as the larger of both.
 +    game.play(0)
 +    assert game.seats == 10
@@ -1477,6 +1490,21 @@ index 0000000..79fe958
 +    game.play(501, 10)
 +    starts = [score["remaining"] for score in game.snapshot()["scores"]]
 +    assert starts == [301, *[501] * 9]
++
++
++def test_ten_players_take_turns_and_win_a_party_game():
++    game = PracticeGame()
++    game.set_max_players(10)
++    for index, name in enumerate(NAMES[:10]):
++        game.set_name(index, name)
++    game.play("count_up", 10)
++    game.set_rounds(count_up_rounds=1)
++    assert len(game.players) == 10
++    events = throw(game, "T20")
++    for _ in range(9):
++        events += throw(game, "S1")
++    won = [details for kind, details in events if kind == "leg_won"]
++    assert won and won[0]["name"] == "Alex" and won[0]["players"] == 10
 +
 +
 +def test_fewer_most_players_end_a_larger_match():
@@ -1570,6 +1598,24 @@ index 0000000..79fe958
 +        blocking=True,
 +    )
 +    assert practice.humans == 6 and practice.starts == [0, 0, 0, 0]
++
++
++async def test_start_game_seats_ten_at_a_party_game(hass, aioclient_mock):
++    entry = await setup_local(hass, aioclient_mock, state=board())
++    practice = entry.runtime_data.local.games.practice
++    with pytest.raises(ServiceValidationError) as error:
++        await hass.services.async_call(
++            DOMAIN,
++            "start_game",
++            {"game": "killer", "players": NAMES[:9]},
++            blocking=True,
++        )
++    assert error.value.translation_placeholders == {"count": "8"}
++    await set_number(hass, "practice_max_players", 10)
++    await hass.services.async_call(
++        DOMAIN, "start_game", {"game": "killer", "players": NAMES[:10]}, blocking=True
++    )
++    assert practice.party.kind == "killer" and len(practice.players) == 10
 +
 +
 +async def test_the_players_number_follows_the_most_players(hass, aioclient_mock):

@@ -11,12 +11,13 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Bereich | Original | Fork |
 |---|---|---|
 | Spieler in X01 und Cricket | 4 | einstellbar 4–12, Standard 4 (Entität „Übungsspiel maximale Spieler“) |
+| Spieler in Party-Spielen | 8 | wie die Einstellung, aber mindestens 8 |
 | Namensfelder „Übungsspiel Spieler N“ | 1–8 | 1–12 |
 | Scoreboard mit 9–12 Spielern | – | zwei Reihen, große Punkte |
 | Aufnahme über den Spielern | – | Schalter `visit_on_top` im Karten-Editor des Scoreboards |
 | Statusanzeige | „Bereit – wirf!“ | „Bereit“ (alle Sprachen) |
 
-Unverändert: Party-Spiele bis 8, Trainingsspiele bis 4, Teams nur 2 gegen 2.
+Unverändert: Trainingsspiele (eine Person spielt), Turniere, Teams nur 2 gegen 2.
 Eigene Startpunkte und der faire Start gelten nur für die Plätze 1–4; ab Platz 5
 spielt jeder vom Startwert des Spiels. Der Bot nimmt den letzten Platz.
 
