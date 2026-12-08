@@ -18,12 +18,12 @@ Content-Transfer-Encoding: 8bit
 - Status „Bereit“ statt „Bereit – wirf!“ in allen Sprachen
 ---
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/homedarts-card.js      |  64 ++++-
- .../homedarts/frontend/text/de.js             |   3 +-
- .../homedarts/frontend/text/en.js             |   3 +-
- .../homedarts/frontend/text/es.js             |   3 +-
- .../homedarts/frontend/text/fr.js             |   3 +-
- .../homedarts/frontend/text/nl.js             |   3 +-
+ .../homedarts/frontend/homedarts-card.js      |  91 +++++--
+ .../homedarts/frontend/text/de.js             |   5 +-
+ .../homedarts/frontend/text/en.js             |   5 +-
+ .../homedarts/frontend/text/es.js             |   5 +-
+ .../homedarts/frontend/text/fr.js             |   5 +-
+ .../homedarts/frontend/text/nl.js             |   5 +-
  custom_components/homedarts/games.py          |   8 +-
  .../homedarts/games_coordinator.py            |   5 +
  custom_components/homedarts/icons.json        |   3 +
@@ -43,21 +43,21 @@ Content-Transfer-Encoding: 8bit
  tests/__snapshots__/test_local_setup.ambr     |   5 +
  tests/__snapshots__/test_manual_board.ambr    |   5 +
  tests/frontend/building-blocks.test.mjs       |   4 +-
- tests/frontend/editors.test.mjs               |  13 +-
+ tests/frontend/editors.test.mjs               |  31 ++-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
  tests/frontend/lobby.test.mjs                 |   1 +
  tests/frontend/more-players.test.mjs          |  93 +++++++
  tests/frontend/scoreboard-card.test.mjs       |   4 +-
  tests/frontend/status-card.test.mjs           |   6 +-
- tests/frontend/strategy.test.mjs              |   2 +
+ tests/frontend/strategy.test.mjs              |  29 +++
  tests/test_journal.py                         |   4 +-
  tests/test_more_players.py                    | 238 ++++++++++++++++++
  tests/test_party_players.py                   |   6 +-
  tests/test_practice.py                        |   2 +-
  tests/test_practice_rules.py                  |   9 +-
  tests/test_tournament.py                      |   2 +-
- 40 files changed, 605 insertions(+), 95 deletions(-)
+ 40 files changed, 679 insertions(+), 103 deletions(-)
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/test_more_players.py
 
@@ -106,7 +106,7 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..b80827b 100644
+index ed95c64..eb3ae30 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
 @@ -229,6 +229,8 @@ const LEADERBOARD_DEFAULTS = {
@@ -269,7 +269,32 @@ index ed95c64..b80827b 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6088,6 +6112,7 @@ const STRATEGY_SCOREBOARD = [
+@@ -6027,15 +6051,21 @@ const FULL = { grid_options: { columns: "full" } };
+ // rate stay whole on every screen.
+ const tile = (row) => ({ type: "tile", ...FULL, ...(typeof row === "string" ? { entity: row } : row) });
+ 
+-// The live card alone, so the board and the game stay in sight on every screen.
+-function liveDashboardView(board) {
++// The live card, so the board and the game stay in sight on every screen, below the
++// entities chosen in the dashboard's settings, such as the board's power: a tap switches
++// what can be switched.
++const SWITCHED = new Set(["switch", "light", "fan", "input_boolean"]);
++function liveDashboardView(board, entities = []) {
++  const tiles = entities.map((entity) =>
++    tile(SWITCHED.has(entity.split(".")[0]) ? { entity, tap_action: { action: "toggle" } } : entity)
++  );
+   return {
+     title: `${board.t("view_live")}${board.suffix}`,
+     path: `live${board.slug}`,
+     icon: "mdi:bullseye-arrow",
+     type: "sections",
+     max_columns: 2,
+-    sections: [{ type: "grid", column_span: 2, cards: [board.card(CARD_TYPE, FULL)] }],
++    sections: [{ type: "grid", column_span: 2, cards: [...tiles, board.card(CARD_TYPE, FULL)] }],
+   };
+ }
+ 
+@@ -6088,6 +6118,7 @@ const STRATEGY_SCOREBOARD = [
    "idle_panels",
    "fullscreen_button",
    "keep_awake",
@@ -277,7 +302,22 @@ index ed95c64..b80827b 100644
  ];
  
  // The options set in the dashboard's settings, without the empty ones.
-@@ -6463,6 +6488,7 @@ const FORMS = {
+@@ -6247,10 +6278,13 @@ function dashboardStrategy(hass, config = {}) {
+   }
+   const options = scoreboardOptions(config);
+   const overlay = overlayOptions(config);
++  const live = Array.isArray(config.live_entities)
++    ? config.live_entities.filter((entity) => typeof entity === "string" && entity.includes("."))
++    : [];
+   const views = devices.flatMap((deviceId, number) => {
+     const board = boardContext(hass, t, deviceId, number, devices.length);
+     return [
+-      liveDashboardView(board),
++      liveDashboardView(board, live),
+       scoreboardDashboardView(board, options),
+       trainingDashboardView(board),
+       playersDashboardView(board),
+@@ -6463,6 +6497,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -285,7 +325,12 @@ index ed95c64..b80827b 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -6579,7 +6605,7 @@ const strategyForm = (hass) => [
+@@ -6575,11 +6610,12 @@ const FORMS = {
+ const strategyForm = (hass) => [
+   deviceField,
+   titleField,
++  { name: "live_entities", selector: { entity: { multiple: true } } },
+   {
      type: "expandable",
      name: "scoreboard",
      schema: [
@@ -294,7 +339,24 @@ index ed95c64..b80827b 100644
        voiceField,
        dartCallsField(),
        toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
-@@ -7540,6 +7566,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -6630,10 +6666,15 @@ const strategyForm = (hass) => [
+ ];
+ 
+ // Labels and help of the dashboard's settings that differ from those of the cards.
+-const STRATEGY_LABELS = { scoreboard: "strategy_scoreboard", overlay_view: "strategy_overlay" };
++const STRATEGY_LABELS = {
++  live_entities: "strategy_live_entities",
++  scoreboard: "strategy_scoreboard",
++  overlay_view: "strategy_overlay",
++};
+ const STRATEGY_HELPERS = {
+   ...FORM_HELPERS,
+   device_id: "strategy_device_helper",
++  live_entities: "strategy_live_entities_helper",
+   scoreboard: "strategy_scoreboard_helper",
+   overlay_view: "strategy_overlay_helper",
+ };
+@@ -7540,6 +7581,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -309,7 +371,7 @@ index ed95c64..b80827b 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7627,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7593,10 +7642,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -324,7 +386,7 @@ index ed95c64..b80827b 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -11313,8 +11351,9 @@ function createElements(Base) {
+@@ -11313,8 +11366,9 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
@@ -335,7 +397,7 @@ index ed95c64..b80827b 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11500,6 +11539,7 @@ function createElements(Base) {
+@@ -11500,6 +11554,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -343,8 +405,17 @@ index ed95c64..b80827b 100644
          double_out: !this._state("doubleOut") || on("doubleOut"),
          double_in: on("doubleIn"),
          bull_off: on("bullOff"),
+@@ -12711,7 +12766,7 @@ function createElements(Base) {
+         form.addEventListener("value-changed", (event) => {
+           event.stopPropagation();
+           const config = { ...event.detail.value };
+-          for (const key of ["device_id", "title"]) if (!config[key]) delete config[key];
++          for (const key of ["device_id", "title", "live_entities"]) if (!config[key]?.length) delete config[key];
+           // Scoreboard options left empty follow the card's defaults.
+           const scoreboard = scoreboardOptions(config);
+           if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
 diff --git a/custom_components/homedarts/frontend/text/de.js b/custom_components/homedarts/frontend/text/de.js
-index f2816bd..725ba2f 100644
+index f2816bd..d28de57 100644
 --- a/custom_components/homedarts/frontend/text/de.js
 +++ b/custom_components/homedarts/frontend/text/de.js
 @@ -34,7 +34,7 @@ export default {
@@ -364,8 +435,17 @@ index f2816bd..725ba2f 100644
    "show_status": "Board-Status anzeigen",
    "fullscreen_button": "Vollbild-Taste",
    "keep_awake": "Bildschirm im Vollbild eingeschaltet lassen",
+@@ -732,6 +733,8 @@ export default {
+   "board_settings": "Board-Einstellungen",
+   "training_settings": "Trainingseinstellungen",
+   "strategy_device_helper": "Optional. Ohne Auswahl zeigt das Dashboard jedes Board.",
++  "strategy_live_entities": "Schalter in der Live-Ansicht",
++  "strategy_live_entities_helper": "Optional. Diese Entitäten stehen in der Live-Ansicht über der Scheibe, etwa der Strom des Boards.",
+   "strategy_scoreboard": "Ansicht Anzeigetafel",
+   "strategy_scoreboard_helper": "Optionen der Anzeigetafel in ihrer Ansicht; was du nicht setzt, bleibt beim Standard der Karte.",
+   "strategy_overlay": "Ansicht Stream-Overlay",
 diff --git a/custom_components/homedarts/frontend/text/en.js b/custom_components/homedarts/frontend/text/en.js
-index c856b76..f2c2a18 100644
+index c856b76..72ada65 100644
 --- a/custom_components/homedarts/frontend/text/en.js
 +++ b/custom_components/homedarts/frontend/text/en.js
 @@ -34,7 +34,7 @@ export default {
@@ -385,8 +465,17 @@ index c856b76..f2c2a18 100644
    "show_status": "Show the board status",
    "fullscreen_button": "Full-screen button",
    "keep_awake": "Keep the screen on in full screen",
+@@ -745,6 +746,8 @@ export default {
+   "board_settings": "Board settings",
+   "training_settings": "Training settings",
+   "strategy_device_helper": "Optional. Without a selection, the dashboard shows every board.",
++  "strategy_live_entities": "Switches in the live view",
++  "strategy_live_entities_helper": "Optional. These entities sit above the board in the live view, such as the board's power.",
+   "strategy_scoreboard": "Scoreboard view",
+   "strategy_scoreboard_helper": "Options of the scoreboard in its view; options left unset keep the card's defaults.",
+   "strategy_overlay": "Stream overlay view",
 diff --git a/custom_components/homedarts/frontend/text/es.js b/custom_components/homedarts/frontend/text/es.js
-index 5d8b61b..d60d13d 100644
+index 5d8b61b..2786299 100644
 --- a/custom_components/homedarts/frontend/text/es.js
 +++ b/custom_components/homedarts/frontend/text/es.js
 @@ -34,7 +34,7 @@ export default {
@@ -406,8 +495,17 @@ index 5d8b61b..d60d13d 100644
    "show_status": "Mostrar el estado de la diana",
    "fullscreen_button": "Botón de pantalla completa",
    "keep_awake": "Mantener la pantalla encendida en pantalla completa",
+@@ -730,6 +731,8 @@ export default {
+   "board_settings": "Configuración de la diana",
+   "training_settings": "Configuración del entrenamiento",
+   "strategy_device_helper": "Opcional. Sin selección, el panel de control muestra todas las dianas.",
++  "strategy_live_entities": "Interruptores en la vista en directo",
++  "strategy_live_entities_helper": "Opcional. Estas entidades aparecen sobre la diana en la vista en directo, como la alimentación de la diana.",
+   "strategy_scoreboard": "Vista del marcador",
+   "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
+   "strategy_overlay": "Vista de superposición del stream",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index 6518972..6cae332 100644
+index 6518972..7e3f6f0 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -34,7 +34,7 @@ export default {
@@ -427,8 +525,17 @@ index 6518972..6cae332 100644
    "show_status": "Afficher l'état de la cible",
    "fullscreen_button": "Bouton plein écran",
    "keep_awake": "Garder l'écran allumé en plein écran",
+@@ -730,6 +731,8 @@ export default {
+   "board_settings": "Paramètres de la cible",
+   "training_settings": "Paramètres d'entraînement",
+   "strategy_device_helper": "Facultatif. Sans sélection, le tableau de bord affiche toutes les cibles.",
++  "strategy_live_entities": "Interrupteurs dans la vue En direct",
++  "strategy_live_entities_helper": "Facultatif. Ces entités s'affichent au-dessus de la cible dans la vue En direct, comme l'alimentation de la cible.",
+   "strategy_scoreboard": "Vue du tableau des scores",
+   "strategy_scoreboard_helper": "Options du tableau des scores dans sa vue\u00a0; celles que vous ne définissez pas gardent les valeurs par défaut de la carte.",
+   "strategy_overlay": "Vue d'incrustation du stream",
 diff --git a/custom_components/homedarts/frontend/text/nl.js b/custom_components/homedarts/frontend/text/nl.js
-index e32759f..03a07f0 100644
+index e32759f..128beb5 100644
 --- a/custom_components/homedarts/frontend/text/nl.js
 +++ b/custom_components/homedarts/frontend/text/nl.js
 @@ -34,7 +34,7 @@ export default {
@@ -448,6 +555,15 @@ index e32759f..03a07f0 100644
    "show_status": "Bordstatus tonen",
    "fullscreen_button": "Knop voor volledig scherm",
    "keep_awake": "Scherm aan laten bij volledig scherm",
+@@ -730,6 +731,8 @@ export default {
+   "board_settings": "Bordinstellingen",
+   "training_settings": "Trainingsinstellingen",
+   "strategy_device_helper": "Optioneel. Zonder selectie toont het dashboard elk bord.",
++  "strategy_live_entities": "Schakelaars in de liveweergave",
++  "strategy_live_entities_helper": "Optioneel. Deze entiteiten staan in de liveweergave boven het bord, zoals de stroom van het bord.",
+   "strategy_scoreboard": "Scorebordweergave",
+   "strategy_scoreboard_helper": "Opties van het scorebord in zijn weergave; wat je niet instelt, houdt de standaard van de kaart.",
+   "strategy_overlay": "Weergave stream-overlay",
 diff --git a/custom_components/homedarts/games.py b/custom_components/homedarts/games.py
 index 79d00f4..599affd 100644
 --- a/custom_components/homedarts/games.py
@@ -1109,7 +1225,7 @@ index e001b21..082daa8 100644
    const pill = $(german, "style").textContent.match(/\.pill \{[^}]*\}/)[0];
    assert.match(pill, /flex-shrink: 0; max-width: 100%;/);
 diff --git a/tests/frontend/editors.test.mjs b/tests/frontend/editors.test.mjs
-index 8b01f4a..44c616b 100644
+index 8b01f4a..0ec43c8 100644
 --- a/tests/frontend/editors.test.mjs
 +++ b/tests/frontend/editors.test.mjs
 @@ -173,6 +173,7 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
@@ -1149,7 +1265,21 @@ index 8b01f4a..44c616b 100644
    assert.equal(caller.schema[0].schema[0].default, true);
    // For blind and low-vision players: every dart, the route and the target, all off by default.
    assert.deepEqual(
-@@ -428,6 +432,7 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -413,8 +417,12 @@ test("the dashboard strategy has an editor with the board and the title", async
+   assert.equal(loading.querySelector("ha-form"), null);
+   loading.hass = hass;
+   const form = loading.querySelector("ha-form");
+-  const [device, title, scoreboard] = form.schema;
++  const [device, title, live, scoreboard] = form.schema;
+   assert.deepEqual([device, title], [DEVICE_FIELD, TITLE_FIELD]);
++  // The entities above the live card, such as the board's power, any of them.
++  assert.deepEqual(live, { name: "live_entities", selector: { entity: { multiple: true } } });
++  assert.equal(form.computeLabel(live), "Switches in the live view");
++  assert.match(form.computeHelper(live), /such as the board's power/);
+   // The scoreboard view's options sit in a section of their own, stored under "scoreboard".
+   assert.equal(scoreboard.type, "expandable");
+   assert.equal(scoreboard.name, "scoreboard");
+@@ -428,6 +436,7 @@ test("the dashboard strategy has an editor with the board and the title", async
        ["idle", true],
        ["fullscreen_button", true],
        ["keep_awake", true],
@@ -1157,6 +1287,32 @@ index 8b01f4a..44c616b 100644
      ]
    );
    assert.equal(scoreboard.schema[1].name, "caller_voice");
+@@ -471,6 +480,16 @@ test("the dashboard strategy has an editor with the board and the title", async
+   );
+   assert.deepEqual(changes, [{ type: "custom:homedarts", device_id: DEVICE }]);
+   assert.deepEqual(outside, []);
++  // Chosen entities stay, an empty list goes.
++  for (const [entities, expected] of [
++    [["switch.board_power"], { live_entities: ["switch.board_power"] }],
++    [[], {}],
++  ]) {
++    form.dispatchEvent(
++      new CustomEvent("value-changed", { detail: { value: { type: "custom:homedarts", live_entities: entities } } })
++    );
++    assert.deepEqual(changes.at(-1), { type: "custom:homedarts", ...expected });
++  }
+   // Scoreboard options that are set stay; an empty list or a section without any goes.
+   for (const [scoreboard, expected] of [
+     [{ caller: true, lobby_games: [], idle_panels: ["clock"] }, { caller: true, idle_panels: ["clock"] }],
+@@ -492,7 +511,7 @@ test("the dashboard strategy has an editor with the board and the title", async
+     assert.deepEqual(changes.at(-1), { type: "custom:homedarts", ...(expected ? { scoreboard: expected } : {}) });
+   }
+   // The overlay view's own section, stored under "overlay_view", with no choice to switch it off.
+-  const overlay = form.schema[3];
++  const overlay = form.schema[4];
+   assert.deepEqual([overlay.type, overlay.name, overlay.flatten], ["expandable", "overlay_view", undefined]);
+   assert.equal(form.computeLabel(overlay), "Stream overlay view");
+   assert.match(form.computeHelper(overlay), /with \/overlay at its end, for a browser source in OBS/);
 diff --git a/tests/frontend/languages.test.mjs b/tests/frontend/languages.test.mjs
 index 8aa08ea..41d3967 100644
 --- a/tests/frontend/languages.test.mjs
@@ -1391,7 +1547,7 @@ index bb851d6..4e0b1fe 100644
    assert.equal(text(card, ".update-badge"), "Update auf 1.5.0");
    assert.deepEqual(cameraRows(card)[0], ["camera problem", "Kamera 1", "Störung", "Störung", "Kalibrieren"]);
 diff --git a/tests/frontend/strategy.test.mjs b/tests/frontend/strategy.test.mjs
-index c69c1af..572ee9e 100644
+index c69c1af..7c65dff 100644
 --- a/tests/frontend/strategy.test.mjs
 +++ b/tests/frontend/strategy.test.mjs
 @@ -427,6 +427,7 @@ test("the dashboard's settings choose the scoreboard's caller, keypad, games and
@@ -1410,6 +1566,40 @@ index c69c1af..572ee9e 100644
      });
    }
    // Without settings, or with settings that are not an object, the card keeps its own defaults.
+@@ -451,6 +453,33 @@ test("the dashboard's settings choose the scoreboard's caller, keypad, games and
+   }
+ });
+ 
++test("the dashboard's settings put entities above the live card, switched by a tap", () => {
++  const live = (config) =>
++    dashboardStrategy(hass([...board("dev1", "a"), ...board("dev2", "b")]), config).views.filter((view) =>
++      view.path.startsWith("live")
++    );
++  const views = live({ live_entities: ["switch.board_power", "button.board_restart", "", 7, "light"] });
++  assert.equal(views.length, 2);
++  for (const view of views) {
++    const [power, restart, card] = view.sections[0].cards;
++    assert.deepEqual(power, {
++      type: "tile",
++      grid_options: { columns: "full" },
++      entity: "switch.board_power",
++      tap_action: { action: "toggle" },
++    });
++    assert.deepEqual(restart, { type: "tile", grid_options: { columns: "full" }, entity: "button.board_restart" });
++    assert.equal(card.type, "custom:homedarts-card");
++  }
++  // Without entities, or with settings that are no list, the live card stands alone.
++  for (const config of [{}, { live_entities: "switch.board_power" }]) {
++    assert.deepEqual(
++      live(config)[0].sections[0].cards.map((card) => card.type),
++      ["custom:homedarts-card"]
++    );
++  }
++});
++
+ test("every board gets a stream overlay that the tabs leave out, with the dashboard's settings", () => {
+   const overlay = (config) =>
+     dashboardStrategy(hass(board("dev1", "a")), config).views.find((view) => view.path === "overlay");
 diff --git a/tests/test_journal.py b/tests/test_journal.py
 index 3fda8bc..e53ed71 100644
 --- a/tests/test_journal.py

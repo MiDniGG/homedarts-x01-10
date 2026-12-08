@@ -15,6 +15,7 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Namensfelder „Übungsspiel Spieler N“ | 1-8 | 1-12 |
 | Scoreboard mit 9-12 Spielern | - | zwei Reihen, große Punkte |
 | Aufnahme über den Spielern | - | Schalter `visit_on_top` im Karten-Editor des Scoreboards und in den Einstellungen des HomeDarts-Dashboards |
+| Schalter in der Live-Ansicht | - | Einstellung „Schalter in der Live-Ansicht“ des HomeDarts-Dashboards, z. B. Strom des Boards |
 | Statusanzeige | „Bereit - wirf!“ | „Bereit“ (alle Sprachen) |
 
 Unverändert: Trainingsspiele (eine Person spielt), Turniere, Teams nur 2 gegen 2.
