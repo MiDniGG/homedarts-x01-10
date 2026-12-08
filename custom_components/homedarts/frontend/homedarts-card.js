@@ -6112,6 +6112,7 @@ const STRATEGY_SCOREBOARD = [
   "idle_panels",
   "fullscreen_button",
   "keep_awake",
+  "visit_on_top",
 ];
 
 // The options set in the dashboard's settings, without the empty ones.
@@ -6604,7 +6605,7 @@ const strategyForm = (hass) => [
     type: "expandable",
     name: "scoreboard",
     schema: [
-      toggles(["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake"], SCOREBOARD_DEFAULTS),
+      toggles(["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top"], SCOREBOARD_DEFAULTS),
       voiceField,
       dartCallsField(),
       toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
