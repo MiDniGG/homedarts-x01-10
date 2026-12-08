@@ -1,0 +1,121 @@
+name: Build
+
+# Baut aus jedem neuen Release des Originals ein Release dieses Forks:
+# Original am Tag klonen, patches/ einspielen, Tests laufen lassen,
+# custom_components/homedarts committen (HACS verlangt den Ordner im Repo)
+# und homedarts.zip als Release-Asset anhängen.
+# Passt ein Patch nicht mehr oder ein Test schlägt fehl, wird der Lauf rot
+# und GitHub schickt eine Mail.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches: [main]
+    paths: [patches/**, scripts/build.sh]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag des Originals (leer = neuestes Release)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: Dennis-Otto/homedarts-for-autodarts
+  WORK: ${{ github.workspace }}/../work
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Release des Originals und eigene Version bestimmen
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${WANTED:-$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)}"
+          version="${tag#v}.$(tr -d '[:space:]' < patches/REVISION)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release v$version gibt es schon, nichts zu tun."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Baue v$version aus $tag."
+          fi
+
+      - name: Original klonen und Patches einspielen
+        if: steps.version.outputs.exists == 'false'
+        run: scripts/build.sh "${{ steps.version.outputs.tag }}" "$WORK"
+
+      - uses: actions/setup-python@v7
+        if: steps.version.outputs.exists == 'false'
+        with:
+          python-version: "3.14"
+
+      - name: Tests der Integration
+        if: steps.version.outputs.exists == 'false'
+        working-directory: ${{ env.WORK }}/upstream
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          .venv/bin/pip install --quiet --require-hashes -r requirements-test.txt
+          .venv/bin/pytest -q -n auto -p no:cacheprovider
+
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.exists == 'false'
+        with:
+          node-version: "24"
+
+      - name: Tests der Karten
+        if: steps.version.outputs.exists == 'false'
+        working-directory: ${{ env.WORK }}/upstream
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm test
+
+      - name: Integration ins Repo übernehmen
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          rm -rf custom_components/homedarts
+          mkdir -p custom_components/homedarts
+          unzip -q "$WORK/homedarts.zip" -d custom_components/homedarts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A custom_components
+          if git diff --cached --quiet; then
+            echo "custom_components unverändert."
+          else
+            git commit -q -m ":sparkles: HomeDarts $VERSION"
+            git push -q origin HEAD:main
+          fi
+
+      - name: Release anlegen
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "v$VERSION" "$WORK/homedarts.zip" \
+            --target "$(git rev-parse HEAD)" \
+            --title "HomeDarts $VERSION (bis 12 Spieler)" \
+            --notes "HomeDarts for Autodarts [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG) mit den Änderungen dieses Forks (siehe README). Änderungen des Originals: https://github.com/$UPSTREAM/releases/tag/$TAG"
