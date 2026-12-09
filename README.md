@@ -18,6 +18,7 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Schalter in der Live-Ansicht | - | Einstellung „Schalter in der Live-Ansicht“ des HomeDarts-Dashboards, z. B. Strom des Boards |
 | Knopf „Pfeile sind raus“ | - | in der Anzeigetafel, solange das Board auf die Entnahme wartet (Schalter `takeout_button`) |
 | Sprachausgabe über Home Assistant | - | Einstellung `caller_tts`, z. B. Piper, für Tablets ohne Browser-Stimme |
+| In-/Out-Modus pro Spieler | - | Plätze 1-4 je „Übungsspiel In-Modus/Out-Modus Spieler N“, Standard „Wie Spiel“ |
 | Statusanzeige | „Bereit - wirf!“ | „Bereit“ (alle Sprachen) |
 
 Unverändert: Trainingsspiele (eine Person spielt), Turniere, Teams nur 2 gegen 2.
