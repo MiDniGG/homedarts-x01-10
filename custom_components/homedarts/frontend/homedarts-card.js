@@ -237,6 +237,10 @@ const SCOREBOARD_DEFAULTS = {
   keep_awake: true,
   // The caller speaks only when switched on, and a tap unlocks the sound.
   caller: false,
+  // A text-to-speech engine of Home Assistant that speaks instead of the browser.
+  caller_tts: "",
+  // A button that tells the board its darts are out, while it waits for them.
+  takeout_button: true,
   call_scores: true,
   call_checkouts: true,
   call_results: true,
@@ -5814,6 +5818,22 @@ function sayWords(text, lang) {
   return utterance ? ended(utterance, ["onend", "onerror"], SPEECH_GRACE + text.length * SPEECH_PER_CHARACTER) : null;
 }
 
+// Words in a voice of Home Assistant, for browsers without a voice of their own, such as the
+// web views of many tablets: its text-to-speech engine makes the sound, which plays like a
+// sound of a pack. A call the engine cannot make stays silent, and the next one still comes.
+async function sayWithEngine(text, { engine, round, hass, context }) {
+  try {
+    const answer = await hass.callApi("POST", "tts_get_url", { engine_id: engine, message: text });
+    if (round !== callerVoice.round) return;
+    const sound = await loadSound(answer.path, (url) => window.fetch(url), context);
+    if (round !== callerVoice.round) return;
+    await playSound(sound, context);
+    callerVoice.playing = null;
+  } catch {
+    // Nothing of this call.
+  }
+}
+
 // One call of a pack: its sounds one after the other, a name without a sound in the browser's
 // voice. A sound that does not load leaves the whole call to the browser's voice; one the
 // browser cannot play ends the call, and the next one still comes.
@@ -6119,6 +6139,8 @@ const STRATEGY_SCOREBOARD = [
   "fullscreen_button",
   "keep_awake",
   "visit_on_top",
+  "caller_tts",
+  "takeout_button",
 ];
 
 // The options set in the dashboard's settings, without the empty ones.
@@ -6319,6 +6341,7 @@ const colorField = (name, defaultColor) => ({
 const accentField = colorField("accent_color", "primary");
 // The voice pack of the caller, a folder of the media folder.
 const voiceField = { name: "caller_voice", selector: { text: {} } };
+const ttsField = { name: "caller_tts", selector: { entity: { filter: { domain: "tts" } } } };
 // Every dart called by its points or its bed, for players who cannot see the board well.
 const dartCallsField = () => dropdown("call_darts", "call_darts", DART_CALLS);
 // Where the overlay of a stream lies in the picture, and the colour that a chroma key takes out.
@@ -6344,6 +6367,8 @@ const FORM_HELPERS = {
   highlight_color: "highlight_color_helper",
   caller_options: "caller_options_helper",
   caller_voice: "caller_voice_helper",
+  caller_tts: "caller_tts_helper",
+  takeout_button: "takeout_button_helper",
   call_darts: "call_darts_helper",
   lobby_section: "lobby_section_helper",
   lobby_games: "lobby_games_helper",
@@ -6520,6 +6545,7 @@ const FORMS = {
         ),
         dartCallsField(),
         voiceField,
+        ttsField,
       ],
     },
     {
@@ -6555,7 +6581,7 @@ const FORMS = {
       type: "expandable",
       name: "input_section",
       flatten: true,
-      schema: [toggles(["corrections", "keypad"], SCOREBOARD_DEFAULTS)],
+      schema: [toggles(["corrections", "keypad", "takeout_button"], SCOREBOARD_DEFAULTS)],
     },
     // The overlay of a stream is for a browser source of OBS, not for the screen at the board.
     {
@@ -6615,8 +6641,12 @@ const strategyForm = (hass) => [
     type: "expandable",
     name: "scoreboard",
     schema: [
-      toggles(["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top"], SCOREBOARD_DEFAULTS),
+      toggles(
+        ["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top", "takeout_button"],
+        SCOREBOARD_DEFAULTS
+      ),
       voiceField,
+      ttsField,
       dartCallsField(),
       toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
       { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
@@ -7782,6 +7812,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
   .sum .value { font-size: clamp(22px, 4.2cqi, 56px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
   /* The new game screen: large targets for a finger, readable from the oche. */
   .lobby-toggle, .lobby-cta, .lobby button { font: inherit; cursor: pointer; touch-action: manipulation; }
+  .takeout-done {
+    flex: none; align-self: center; min-height: 56px; padding: 0 clamp(24px, 4cqi, 56px); border: none;
+    border-radius: 999px; font: inherit; font-size: clamp(16px, 2.4cqi, 28px); font-weight: 800; color: #fff;
+    background: var(--ad-accent-fill); cursor: pointer; touch-action: manipulation;
+  }
+  .takeout-done[hidden] { display: none; }
   .lobby-toggle {
     display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
     font-size: clamp(12px, 1.5cqi, 18px); font-weight: 700; color: var(--ad-accent-text);
@@ -11366,6 +11402,7 @@ function createElements(Base) {
                   <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
               </header>
               <div class="banner appear" role="status" hidden></div>
+              <button type="button" class="takeout-done" hidden>${t("takeout_done")}</button>
               ${c.show_visit && c.visit_on_top ? `<div class="visit"></div>` : ""}
               <div class="main"></div>
               ${c.show_visit && !c.visit_on_top ? `<div class="visit"></div>` : ""}
@@ -11385,6 +11422,7 @@ function createElements(Base) {
         meta: root.querySelector(".meta"),
         pill: root.querySelector(".pill"),
         banner: root.querySelector(".banner"),
+        takeout: root.querySelector(".takeout-done"),
         main: root.querySelector(".main"),
         visit: root.querySelector(".visit"),
         caller: root.querySelector(".caller-toggle"),
@@ -11405,6 +11443,8 @@ function createElements(Base) {
       this._callerState = null;
       this._followed = null;
       this._el.caller?.addEventListener("click", () => this._toggleCaller());
+      // The board waits for its darts to be pulled: a tap tells it they are out.
+      this._el.takeout.addEventListener("click", () => !this.preview && this._press(this._ids.reset));
       this._el.lobby.addEventListener("click", () => this._lobbyAction("open"));
       this._el.fullscreen.addEventListener("click", () => this._toggleFullscreen());
       this._el.board.addEventListener("click", (event) => this._doubleTap(event));
@@ -11506,7 +11546,14 @@ function createElements(Base) {
     }
 
     _speak(text) {
-      utter(text, voiceLanguage(this._hass));
+      const engine = this._config.caller_tts;
+      const context = callerAudio.context;
+      if (!engine || !context || !text) {
+        utter(text, voiceLanguage(this._hass));
+        return;
+      }
+      const options = { engine, round: callerVoice.round, hass: this._hass, context };
+      callerVoice.queue = callerVoice.queue.then(() => sayWithEngine(text, options));
     }
 
     _announce(visit, view, tournament) {
@@ -11960,6 +12007,13 @@ function createElements(Base) {
       this.style.setProperty("--ad-accent", cssColor(c.accent_color, "var(--primary-color)"));
       if (overlay) this.style.setProperty("--ad-key", overlay.key);
       if (el.pill) this._showStatus(el.pill, statusText);
+      el.takeout.hidden = !(
+        status === "takeout" &&
+        c.takeout_button !== false &&
+        !overlay &&
+        !this._manualBoard() &&
+        this._ids.reset
+      );
 
       const visit = this._state("visit");
       const view = gameView((name) => this._state(name));
