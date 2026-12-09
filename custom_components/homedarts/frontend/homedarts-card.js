@@ -239,6 +239,8 @@ const SCOREBOARD_DEFAULTS = {
   caller: false,
   // A text-to-speech engine of Home Assistant that speaks instead of the browser.
   caller_tts: "",
+  // Only the recordings of the voice pack speak, never another voice.
+  caller_pack_only: false,
   // A button that tells the board its darts are out, while it waits for them.
   takeout_button: true,
   call_scores: true,
@@ -2920,6 +2922,10 @@ function lobbyChoice(board, games) {
     players: chosen,
     // The start score of every player, 0 for the game's; set ones go back with the start.
     starts: chosen.map((_, index) => start(index)),
+    // The Out mode of every seat of its own, "game" for the game's.
+    outs: chosen.map((_, index) => seatMode(board.outs?.[index])),
+    // Whether a seat plays its own Out mode now: the start then sets every seat again.
+    own_outs: (board.outs ?? []).some((mode) => seatMode(mode) !== "game"),
     // The bot's, from the seat it takes after the players.
     // Only the first four seats have a start score of their own.
     botStart: hasBot && botSeatIndex < LOBBY_LIMITS.players ? start(botSeatIndex) : 0,
@@ -3036,9 +3042,14 @@ function botMatch(choice) {
   return Math.min(Math.max(Math.round(mean / BOT_STEP) * BOT_STEP, BOT_LEVELS[0]), BOT_LEVELS[1]);
 }
 
+// The Out mode of a seat of its own: one of X01, or "game" for the game's.
+const SEAT_MODES = ["game", ...X01_MODES];
+const seatMode = (mode) => (SEAT_MODES.includes(mode) ? mode : "game");
+
 // The choice after a tap: a game, a player added, moved or removed, the format or a rule.
 function lobbyChange(choice, action, value) {
   const next = { ...choice, players: [...choice.players], starts: [...(choice.starts ?? [])] };
+  next.outs = next.players.map((_, index) => seatMode(choice.outs?.[index]));
   const index = Number(value);
   const room = next.players.length < playerLimit(next);
   if (action === "game") {
@@ -3053,8 +3064,10 @@ function lobbyChange(choice, action, value) {
       .map((name, index) => [name, next.starts[index] ?? 0])
       .filter(([name]) => name || !next.tournament)
       .slice(0, playerLimit(next));
+    const outs = new Map(next.players.map((name, index) => [name, next.outs[index]]));
     next.players = kept.map(([name]) => name);
     next.starts = kept.map(([, start]) => start);
+    next.outs = next.players.map((name) => outs.get(name));
   } else if (action === "format" && TOURNAMENT_FORMATS.includes(value)) {
     next.format = value;
   } else if (action === "groups") {
@@ -3070,20 +3083,27 @@ function lobbyChange(choice, action, value) {
     if (room && name && !next.players.some((player) => nameKey(player) === nameKey(name))) {
       next.players.push(name);
       next.starts.push(0);
+      next.outs.push("game");
       next.draft = "";
     }
   } else if (action === "guest" && room && !next.tournament) {
     next.players.push("");
     next.starts.push(0);
+    next.outs.push("game");
   } else if (action === "remove") {
     next.players.splice(index, 1);
     next.starts.splice(index, 1);
+    next.outs.splice(index, 1);
   } else if (action === "up" || action === "down") {
     const other = action === "up" ? index - 1 : index + 1;
     if (other >= 0 && other < next.players.length) {
       [next.players[index], next.players[other]] = [next.players[other], next.players[index]];
       [next.starts[index], next.starts[other]] = [next.starts[other] ?? 0, next.starts[index] ?? 0];
+      [next.outs[index], next.outs[other]] = [next.outs[other], next.outs[index]];
     }
+  } else if (action === "out" && index in next.players) {
+    // The next Out mode of the player's own, back to the game's after master.
+    next.outs[index] = SEAT_MODES[(SEAT_MODES.indexOf(next.outs[index]) + 1) % SEAT_MODES.length];
   } else if ((action === "lower" || action === "raise") && gameGroup(next.game) === "x01" && index in next.players) {
     // A start score of the player's own in steps of 100; the game's start is 0.
     const game = Number(next.game);
@@ -3175,6 +3195,12 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
     // Only the first four seats have a start score of their own.
     data.start_scores = teamsPlay(choice) ? starts.slice(0, TEAM_SIZE / 2) : starts.slice(0, LOBBY_LIMITS.players);
   }
+  // Each of the first four seats plays its own Out mode, or the game's; the bot's follows
+  // the game. They go with the start once any is set, so the game's comes back, too.
+  const outs = players.slice(0, LOBBY_LIMITS.players).map((_, index) => seatMode(choice.outs?.[index]));
+  if (rules.x01 && !choice.tournament && (choice.own_outs || outs.some((mode) => mode !== "game"))) {
+    data.out_modes = outs;
+  }
   // The bot plays its games once chosen, and leaves them with level 0.
   if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
   if (rules.teams && players.length + Number(bot) === TEAM_SIZE) data.teams = choice.teams === true;
@@ -3258,7 +3284,20 @@ function lobbyHtml(choice, ui) {
       button("lower", index, "−", ` aria-label="${text("lobby_start_lower", who)}"${start <= START_LIMITS[0] ? " disabled" : ""}`) +
       `<b>${start}</b>` +
       button("raise", index, "+", ` aria-label="${text("lobby_start_raise", who)}"${start >= START_LIMITS[1] ? " disabled" : ""}`) +
-      `</span>`
+      `</span>` +
+      outHtml(index, who)
+    );
+  };
+  // In a match, each of the first four players can play an Out mode of their own.
+  const outHtml = (index, who) => {
+    if (choice.tournament) return "";
+    const mode = seatMode(choice.outs?.[index]);
+    const label = mode === "game" ? text("lobby_out_game") : `${text("lobby_out_mode")} ${text(`lobby_${mode}`)}`;
+    return button(
+      "out",
+      index,
+      label,
+      ` class="lobby-out${mode === "game" ? "" : " own"}" aria-label="${text("lobby_out_change", { ...who, mode: label })}"`
     );
   };
   const bot = botSeat(choice);
@@ -5866,12 +5905,13 @@ async function sayWithEngine(text, { engine, round, hass, context }) {
 // One call of a pack: its sounds one after the other, a name without a sound in the browser's
 // voice. A sound that does not load leaves the whole call to the browser's voice; one the
 // browser cannot play ends the call, and the next one still comes.
-async function playCall(parts, words, { round, lang, fetch, context }) {
+async function playCall(parts, words, { round, lang, fetch, context, packOnly = false }) {
   let plan = parts;
   let sounds = [];
   try {
     sounds = await Promise.all(parts.map((part) => (part.url ? loadSound(part.url, fetch, context) : null)));
   } catch {
+    if (packOnly) return;
     plan = [{ text: words }];
   }
   try {
@@ -6177,6 +6217,7 @@ const STRATEGY_SCOREBOARD = [
   "keep_awake",
   "visit_on_top",
   "caller_tts",
+  "caller_pack_only",
   "takeout_button",
 ];
 
@@ -6405,6 +6446,7 @@ const FORM_HELPERS = {
   caller_options: "caller_options_helper",
   caller_voice: "caller_voice_helper",
   caller_tts: "caller_tts_helper",
+  caller_pack_only: "caller_pack_only_helper",
   takeout_button: "takeout_button_helper",
   call_darts: "call_darts_helper",
   lobby_section: "lobby_section_helper",
@@ -6583,6 +6625,7 @@ const FORMS = {
         dartCallsField(),
         voiceField,
         ttsField,
+        toggles(["caller_pack_only"], SCOREBOARD_DEFAULTS),
       ],
     },
     {
@@ -6684,6 +6727,7 @@ const strategyForm = (hass) => [
       ),
       voiceField,
       ttsField,
+      toggles(["caller_pack_only"], SCOREBOARD_DEFAULTS),
       dartCallsField(),
       toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
       { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
@@ -7931,6 +7975,8 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
   .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .85em; color: var(--ad-muted-text); }
   .lobby-start.own b { color: var(--ad-accent-text); }
   .lobby-player .lobby-start button { min-width: 40px; }
+  .lobby-out { font-size: .85em; color: var(--ad-muted-text); white-space: nowrap; }
+  .lobby-out.own { color: var(--ad-accent-text); }
   .lobby-from { font-size: .85em; font-weight: 400; color: var(--ad-muted-text); font-variant-numeric: tabular-nums; }
   .lobby-player .bot-match { padding: 0 12px; }
   .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
@@ -11396,8 +11442,12 @@ function createElements(Base) {
       return bySeat(this._hass, this._index?.["number.practice_start"]);
     }
 
+    _outIds() {
+      return bySeat(this._hass, this._index?.["select.practice_player_out_mode"]);
+    }
+
     _watched() {
-      return [...super._watched(), ...this._nameIds(), ...this._startIds()];
+      return [...super._watched(), ...this._nameIds(), ...this._startIds(), ...this._outIds()];
     }
 
     _build() {
@@ -11515,7 +11565,7 @@ function createElements(Base) {
         if (!callerAudio.context && Context) callerAudio.context = new Context();
         callerAudio.context?.resume?.();
         // Speaking inside the tap keeps browsers from blocking later calls.
-        this._speak(this._t("caller_on"));
+        if (this._config.caller_pack_only !== true) this._speak(this._t("caller_on"));
         // Each time the caller is switched on, the pack is asked for anew, with the files
         // copied there since.
         this._voiceFor = undefined;
@@ -11556,14 +11606,24 @@ function createElements(Base) {
       const words = callerText(call, t);
       const voice = this._voice;
       const context = callerAudio.context;
+      // With the pack alone, only its recordings speak: a call or a name it lacks stays silent.
+      const packOnly = this._config.caller_pack_only === true;
       if (!voice || !context) {
-        this._speak(words);
+        if (!packOnly) this._speak(words);
         return;
       }
-      const parts = callerSounds(call, (key) => voice.sounds.has(key), t) ?? [{ text: words }];
+      const found = callerSounds(call, (key) => voice.sounds.has(key), t);
+      if (!found && packOnly) return;
+      const parts = (found ?? [{ text: words }]).filter((part) => !packOnly || part.sound);
       const plan = parts.map((part) => (part.sound ? { url: soundUrl(voice.sounds.get(part.sound)) } : part));
       const hass = this._hass;
-      const options = { round: callerVoice.round, lang: voiceLanguage(hass), fetch: (url) => hass.fetchWithAuth(url), context };
+      const options = {
+        round: callerVoice.round,
+        lang: voiceLanguage(hass),
+        fetch: (url) => hass.fetchWithAuth(url),
+        context,
+        packOnly,
+      };
       callerVoice.queue = callerVoice.queue.then(() => playCall(plan, words, options));
     }
 
@@ -11649,6 +11709,7 @@ function createElements(Base) {
           const start = Number(this._hass.states[id]?.state);
           return Number.isInteger(start) ? start : 0;
         }),
+        outs: this._outIds().map((id) => this._hass.states[id]?.state),
         format: this._state("tournamentFormat")?.state,
         third_place: on("tournamentThird"),
         random_draw: on("tournamentDraw"),
