@@ -16,6 +16,8 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Scoreboard mit 9-12 Spielern | - | zwei Reihen, große Punkte |
 | Aufnahme über den Spielern | - | Schalter `visit_on_top` im Karten-Editor des Scoreboards und in den Einstellungen des HomeDarts-Dashboards |
 | Schalter in der Live-Ansicht | - | Einstellung „Schalter in der Live-Ansicht“ des HomeDarts-Dashboards, z. B. Strom des Boards |
+| Knopf „Pfeile sind raus“ | - | in der Anzeigetafel, solange das Board auf die Entnahme wartet (Schalter `takeout_button`) |
+| Sprachausgabe über Home Assistant | - | Einstellung `caller_tts`, z. B. Piper, für Tablets ohne Browser-Stimme |
 | Statusanzeige | „Bereit - wirf!“ | „Bereit“ (alle Sprachen) |
 
 Unverändert: Trainingsspiele (eine Person spielt), Turniere, Teams nur 2 gegen 2.

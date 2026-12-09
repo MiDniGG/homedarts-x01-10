@@ -18,12 +18,12 @@ Content-Transfer-Encoding: 8bit
 - Status „Bereit“ statt „Bereit – wirf!“ in allen Sprachen
 ---
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/homedarts-card.js      |  91 +++++--
- .../homedarts/frontend/text/de.js             |   5 +-
- .../homedarts/frontend/text/en.js             |   5 +-
- .../homedarts/frontend/text/es.js             |   5 +-
- .../homedarts/frontend/text/fr.js             |   5 +-
- .../homedarts/frontend/text/nl.js             |   5 +-
+ .../homedarts/frontend/homedarts-card.js      | 149 +++++++++--
+ .../homedarts/frontend/text/de.js             |  10 +-
+ .../homedarts/frontend/text/en.js             |  10 +-
+ .../homedarts/frontend/text/es.js             |  10 +-
+ .../homedarts/frontend/text/fr.js             |  10 +-
+ .../homedarts/frontend/text/nl.js             |  10 +-
  custom_components/homedarts/games.py          |   8 +-
  .../homedarts/games_coordinator.py            |   5 +
  custom_components/homedarts/icons.json        |   3 +
@@ -43,7 +43,8 @@ Content-Transfer-Encoding: 8bit
  tests/__snapshots__/test_local_setup.ambr     |   5 +
  tests/__snapshots__/test_manual_board.ambr    |   5 +
  tests/frontend/building-blocks.test.mjs       |   4 +-
- tests/frontend/editors.test.mjs               |  31 ++-
+ tests/frontend/caller-voice.test.mjs          |  52 ++++
+ tests/frontend/editors.test.mjs               |  47 +++-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
  tests/frontend/lobby.test.mjs                 |   1 +
@@ -51,14 +52,16 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/scoreboard-card.test.mjs       |   4 +-
  tests/frontend/status-card.test.mjs           |   6 +-
  tests/frontend/strategy.test.mjs              |  29 +++
+ tests/frontend/takeout-button.test.mjs        |  39 +++
  tests/test_journal.py                         |   4 +-
  tests/test_more_players.py                    | 238 ++++++++++++++++++
  tests/test_party_players.py                   |   6 +-
  tests/test_practice.py                        |   2 +-
  tests/test_practice_rules.py                  |   9 +-
  tests/test_tournament.py                      |   2 +-
- 40 files changed, 679 insertions(+), 103 deletions(-)
+ 42 files changed, 862 insertions(+), 110 deletions(-)
  create mode 100644 tests/frontend/more-players.test.mjs
+ create mode 100644 tests/frontend/takeout-button.test.mjs
  create mode 100644 tests/test_more_players.py
 
 diff --git a/custom_components/homedarts/export.py b/custom_components/homedarts/export.py
@@ -106,10 +109,10 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..eb3ae30 100644
+index ed95c64..6d5ccc4 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
-@@ -229,6 +229,8 @@ const LEADERBOARD_DEFAULTS = {
+@@ -229,12 +229,18 @@ const LEADERBOARD_DEFAULTS = {
  const SCOREBOARD_DEFAULTS = {
    full_height: false,
    show_visit: true,
@@ -118,7 +121,17 @@ index ed95c64..eb3ae30 100644
    show_status: true,
    // A button that shows the scoreboard alone on the whole screen, which then stays on.
    fullscreen_button: true,
-@@ -373,6 +375,7 @@ const SCOREBOARD_KEYS = {
+   keep_awake: true,
+   // The caller speaks only when switched on, and a tap unlocks the sound.
+   caller: false,
++  // A text-to-speech engine of Home Assistant that speaks instead of the browser.
++  caller_tts: "",
++  // A button that tells the board its darts are out, while it waits for them.
++  takeout_button: true,
+   call_scores: true,
+   call_checkouts: true,
+   call_results: true,
+@@ -373,6 +379,7 @@ const SCOREBOARD_KEYS = {
    outMode: "select.practice_out_mode",
    bullMode: "select.practice_bull_mode",
    maxRounds: "number.practice_max_rounds",
@@ -126,7 +139,7 @@ index ed95c64..eb3ae30 100644
    doubleOut: "switch.practice_double_out",
    doubleIn: "switch.practice_double_in",
    bullOff: "switch.practice_bull_off",
-@@ -2791,6 +2794,10 @@ const LOBBY_GROUPS = ["x01", "cricket", "party", "training", "more"];
+@@ -2791,6 +2798,10 @@ const LOBBY_GROUPS = ["x01", "cricket", "party", "training", "more"];
  // games, and a party of eight in a party game.
  const LOBBY_LIMITS = { players: 4, name: 20, legs: 11, sets: 7 };
  const PARTY_PLAYERS = 8;
@@ -137,7 +150,7 @@ index ed95c64..eb3ae30 100644
  // Every game of the practice select this card knows, for the editor before a board is seen.
  const KNOWN_GAMES = ["101", "301", "501", "701", "901", "1001", ...CRICKET_GAMES, ...PARTY_GAMES, ...DRILLS];
  // A game that ended opens the new game screen after this pause, so the result shows first.
-@@ -2821,7 +2828,7 @@ function gameGroup(game) {
+@@ -2821,7 +2832,7 @@ function gameGroup(game) {
  }
  
  // What a game asks of the players, and whether the X01 rules apply.
@@ -146,7 +159,7 @@ index ed95c64..eb3ae30 100644
    const group = gameGroup(game);
    const drill = group === "training";
    return {
-@@ -2832,7 +2839,7 @@ function gameRules(game) {
+@@ -2832,7 +2843,7 @@ function gameRules(game) {
      teams: group === "x01" || group === "cricket",
      bot: group === "x01" || group === "cricket",
      minPlayers: game === "killer" ? 2 : 1,
@@ -155,7 +168,7 @@ index ed95c64..eb3ae30 100644
    };
  }
  
-@@ -2854,7 +2861,7 @@ const within = (value, max, fallback) =>
+@@ -2854,7 +2865,7 @@ const within = (value, max, fallback) =>
  // rules as the board has them now. A name twice becomes a guest.
  function lobbyChoice(board, games) {
    const game = games.includes(board.game) ? board.game : games.includes("501") ? "501" : games[0];
@@ -164,7 +177,7 @@ index ed95c64..eb3ae30 100644
    const players = [];
    for (let index = 0; index < count; index += 1) {
      const name = String(board.names[index] ?? "").trim();
-@@ -2868,13 +2875,21 @@ function lobbyChoice(board, games) {
+@@ -2868,13 +2879,21 @@ function lobbyChoice(board, games) {
    const seats = count + Number(hasBot);
    const own = (index) => (board.teams === true && seats === TEAM_SIZE ? index % 2 : index);
    const start = (index) => (Number.isInteger(starts[own(index)]) ? starts[own(index)] : 0);
@@ -187,7 +200,7 @@ index ed95c64..eb3ae30 100644
      handicap: starts.some((value) => Number.isInteger(value) && value > 0),
      // Whether the start scores come from the players' averages.
      fair_start: false,
-@@ -2906,12 +2921,15 @@ function lobbyChoice(board, games) {
+@@ -2906,12 +2925,15 @@ function lobbyChoice(board, games) {
  // Whether the bot plays the chosen game: in a match of X01 or a Cricket game.
  const botSeat = (choice) => Boolean(choice.bot) && !choice.tournament && gameRules(choice.game).bot;
  
@@ -204,7 +217,7 @@ index ed95c64..eb3ae30 100644
  
  // Whether a choice is a match of two teams, the bot in one of them or not.
  const teamsPlay = (choice) =>
-@@ -2963,6 +2981,9 @@ function fairLineup(choice) {
+@@ -2963,6 +2985,9 @@ function fairLineup(choice) {
    const averages = seated.map((name) => averageOf(choice, name));
    const bot = botSeat(choice);
    if (bot) averages.push(choice.bot);
@@ -214,7 +227,7 @@ index ed95c64..eb3ae30 100644
    let starts = fairStarts(game, averages);
    if (teamsPlay(choice)) {
      const teams = fairStarts(game, [0, 1].map((team) => meanOf(averages.filter((_, seat) => seat % 2 === team))));
-@@ -3095,7 +3116,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
+@@ -3095,7 +3120,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
  
  // The start_game action for a choice; rules the game or the board does not have stay out.
  function startGameData(choice, { entry = null, distance = false, bed = false } = {}) {
@@ -223,7 +236,7 @@ index ed95c64..eb3ae30 100644
    const players = choice.players.slice(0, rules.maxPlayers - Number(botSeat(choice)));
    const data = { game: choice.game, players: players.length ? players : [""] };
    if (entry) data.config_entry_id = entry;
-@@ -3118,7 +3139,8 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
+@@ -3118,7 +3143,8 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
    const starts = players.map((_, index) => choice.starts?.[index] ?? 0);
    if (bot && choice.botStart) starts.push(choice.botStart);
    if (rules.x01 && (choice.handicap || starts.some(Boolean))) {
@@ -233,7 +246,7 @@ index ed95c64..eb3ae30 100644
    }
    // The bot plays its games once chosen, and leaves them with level 0.
    if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
-@@ -3157,7 +3179,7 @@ function lobbyRulesHtml(game, ui) {
+@@ -3157,7 +3183,7 @@ function lobbyRulesHtml(game, ui) {
  // The new game screen: the games by group, the players, the format, the rules and the start.
  function lobbyHtml(choice, ui) {
    const { t } = ui;
@@ -242,7 +255,7 @@ index ed95c64..eb3ae30 100644
    const text = (key, values) => escapeHtml(values ? fill(t(key), values) : t(key));
    // Every button keeps the focus through the next render, for keyboards and screen readers.
    const button = (action, value, content, extra = "") =>
-@@ -3195,7 +3217,8 @@ function lobbyHtml(choice, ui) {
+@@ -3195,7 +3221,8 @@ function lobbyHtml(choice, ui) {
    const last = choice.players.length - 1;
    // In X01, every player can start from a score of their own.
    const startHtml = (index, who) => {
@@ -252,7 +265,7 @@ index ed95c64..eb3ae30 100644
      const start = choice.starts?.[index] || Number(choice.game);
      return (
        `<span class="lobby-start${choice.starts?.[index] ? " own" : ""}">` +
-@@ -3415,7 +3438,7 @@ const lobbyBlocked = (choice) => {
+@@ -3415,7 +3442,7 @@ const lobbyBlocked = (choice) => {
  function lobbyHints(choice, ui) {
    const { t } = ui;
    const hints = [];
@@ -261,7 +274,30 @@ index ed95c64..eb3ae30 100644
    // The seats of a match: the bot takes one; players beyond them sit out.
    const seats = rules.maxPlayers - Number(botSeat(choice));
    const limit = playerLimit(choice);
-@@ -5937,6 +5960,7 @@ const PRACTICE_KEYS = [
+@@ -5791,6 +5818,22 @@ function sayWords(text, lang) {
+   return utterance ? ended(utterance, ["onend", "onerror"], SPEECH_GRACE + text.length * SPEECH_PER_CHARACTER) : null;
+ }
+ 
++// Words in a voice of Home Assistant, for browsers without a voice of their own, such as the
++// web views of many tablets: its text-to-speech engine makes the sound, which plays like a
++// sound of a pack. A call the engine cannot make stays silent, and the next one still comes.
++async function sayWithEngine(text, { engine, round, hass, context }) {
++  try {
++    const answer = await hass.callApi("POST", "tts_get_url", { engine_id: engine, message: text });
++    if (round !== callerVoice.round) return;
++    const sound = await loadSound(answer.path, (url) => window.fetch(url), context);
++    if (round !== callerVoice.round) return;
++    await playSound(sound, context);
++    callerVoice.playing = null;
++  } catch {
++    // Nothing of this call.
++  }
++}
++
+ // One call of a pack: its sounds one after the other, a name without a sound in the browser's
+ // voice. A sound that does not load leaves the whole call to the browser's voice; one the
+ // browser cannot play ends the call, and the next one still comes.
+@@ -5937,6 +5980,7 @@ const PRACTICE_KEYS = [
    "select.practice_out_mode",
    "select.practice_bull_mode",
    "number.practice_max_rounds",
@@ -269,7 +305,7 @@ index ed95c64..eb3ae30 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6027,15 +6051,21 @@ const FULL = { grid_options: { columns: "full" } };
+@@ -6027,15 +6071,21 @@ const FULL = { grid_options: { columns: "full" } };
  // rate stay whole on every screen.
  const tile = (row) => ({ type: "tile", ...FULL, ...(typeof row === "string" ? { entity: row } : row) });
  
@@ -294,15 +330,17 @@ index ed95c64..eb3ae30 100644
    };
  }
  
-@@ -6088,6 +6118,7 @@ const STRATEGY_SCOREBOARD = [
+@@ -6088,6 +6138,9 @@ const STRATEGY_SCOREBOARD = [
    "idle_panels",
    "fullscreen_button",
    "keep_awake",
 +  "visit_on_top",
++  "caller_tts",
++  "takeout_button",
  ];
  
  // The options set in the dashboard's settings, without the empty ones.
-@@ -6247,10 +6278,13 @@ function dashboardStrategy(hass, config = {}) {
+@@ -6247,10 +6300,13 @@ function dashboardStrategy(hass, config = {}) {
    }
    const options = scoreboardOptions(config);
    const overlay = overlayOptions(config);
@@ -317,7 +355,24 @@ index ed95c64..eb3ae30 100644
        scoreboardDashboardView(board, options),
        trainingDashboardView(board),
        playersDashboardView(board),
-@@ -6463,6 +6497,7 @@ const FORMS = {
+@@ -6285,6 +6341,7 @@ const colorField = (name, defaultColor) => ({
+ const accentField = colorField("accent_color", "primary");
+ // The voice pack of the caller, a folder of the media folder.
+ const voiceField = { name: "caller_voice", selector: { text: {} } };
++const ttsField = { name: "caller_tts", selector: { entity: { filter: { domain: "tts" } } } };
+ // Every dart called by its points or its bed, for players who cannot see the board well.
+ const dartCallsField = () => dropdown("call_darts", "call_darts", DART_CALLS);
+ // Where the overlay of a stream lies in the picture, and the colour that a chroma key takes out.
+@@ -6310,6 +6367,8 @@ const FORM_HELPERS = {
+   highlight_color: "highlight_color_helper",
+   caller_options: "caller_options_helper",
+   caller_voice: "caller_voice_helper",
++  caller_tts: "caller_tts_helper",
++  takeout_button: "takeout_button_helper",
+   call_darts: "call_darts_helper",
+   lobby_section: "lobby_section_helper",
+   lobby_games: "lobby_games_helper",
+@@ -6463,6 +6522,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -325,7 +380,24 @@ index ed95c64..eb3ae30 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -6575,11 +6610,12 @@ const FORMS = {
+@@ -6485,6 +6545,7 @@ const FORMS = {
+         ),
+         dartCallsField(),
+         voiceField,
++        ttsField,
+       ],
+     },
+     {
+@@ -6520,7 +6581,7 @@ const FORMS = {
+       type: "expandable",
+       name: "input_section",
+       flatten: true,
+-      schema: [toggles(["corrections", "keypad"], SCOREBOARD_DEFAULTS)],
++      schema: [toggles(["corrections", "keypad", "takeout_button"], SCOREBOARD_DEFAULTS)],
+     },
+     // The overlay of a stream is for a browser source of OBS, not for the screen at the board.
+     {
+@@ -6575,12 +6636,17 @@ const FORMS = {
  const strategyForm = (hass) => [
    deviceField,
    titleField,
@@ -335,11 +407,16 @@ index ed95c64..eb3ae30 100644
      name: "scoreboard",
      schema: [
 -      toggles(["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake"], SCOREBOARD_DEFAULTS),
-+      toggles(["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top"], SCOREBOARD_DEFAULTS),
++      toggles(
++        ["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top", "takeout_button"],
++        SCOREBOARD_DEFAULTS
++      ),
        voiceField,
++      ttsField,
        dartCallsField(),
        toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
-@@ -6630,10 +6666,15 @@ const strategyForm = (hass) => [
+       { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
+@@ -6630,10 +6696,15 @@ const strategyForm = (hass) => [
  ];
  
  // Labels and help of the dashboard's settings that differ from those of the cards.
@@ -356,7 +433,7 @@ index ed95c64..eb3ae30 100644
    scoreboard: "strategy_scoreboard_helper",
    overlay_view: "strategy_overlay_helper",
  };
-@@ -7540,6 +7581,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7540,6 +7611,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -371,7 +448,7 @@ index ed95c64..eb3ae30 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7642,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7593,10 +7672,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -386,10 +463,24 @@ index ed95c64..eb3ae30 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -11313,8 +11366,9 @@ function createElements(Base) {
+@@ -7729,6 +7812,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+   .sum .value { font-size: clamp(22px, 4.2cqi, 56px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+   /* The new game screen: large targets for a finger, readable from the oche. */
+   .lobby-toggle, .lobby-cta, .lobby button { font: inherit; cursor: pointer; touch-action: manipulation; }
++  .takeout-done {
++    flex: none; align-self: center; min-height: 56px; padding: 0 clamp(24px, 4cqi, 56px); border: none;
++    border-radius: 999px; font: inherit; font-size: clamp(16px, 2.4cqi, 28px); font-weight: 800; color: #fff;
++    background: var(--ad-accent-fill); cursor: pointer; touch-action: manipulation;
++  }
++  .takeout-done[hidden] { display: none; }
+   .lobby-toggle {
+     display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
+     font-size: clamp(12px, 1.5cqi, 18px); font-weight: 700; color: var(--ad-accent-text);
+@@ -11313,8 +11402,10 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
++              <button type="button" class="takeout-done" hidden>${t("takeout_done")}</button>
 +              ${c.show_visit && c.visit_on_top ? `<div class="visit"></div>` : ""}
                <div class="main"></div>
 -              ${c.show_visit ? `<div class="visit"></div>` : ""}
@@ -397,7 +488,40 @@ index ed95c64..eb3ae30 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11500,6 +11554,7 @@ function createElements(Base) {
+@@ -11331,6 +11422,7 @@ function createElements(Base) {
+         meta: root.querySelector(".meta"),
+         pill: root.querySelector(".pill"),
+         banner: root.querySelector(".banner"),
++        takeout: root.querySelector(".takeout-done"),
+         main: root.querySelector(".main"),
+         visit: root.querySelector(".visit"),
+         caller: root.querySelector(".caller-toggle"),
+@@ -11351,6 +11443,8 @@ function createElements(Base) {
+       this._callerState = null;
+       this._followed = null;
+       this._el.caller?.addEventListener("click", () => this._toggleCaller());
++      // The board waits for its darts to be pulled: a tap tells it they are out.
++      this._el.takeout.addEventListener("click", () => !this.preview && this._press(this._ids.reset));
+       this._el.lobby.addEventListener("click", () => this._lobbyAction("open"));
+       this._el.fullscreen.addEventListener("click", () => this._toggleFullscreen());
+       this._el.board.addEventListener("click", (event) => this._doubleTap(event));
+@@ -11452,7 +11546,14 @@ function createElements(Base) {
+     }
+ 
+     _speak(text) {
+-      utter(text, voiceLanguage(this._hass));
++      const engine = this._config.caller_tts;
++      const context = callerAudio.context;
++      if (!engine || !context || !text) {
++        utter(text, voiceLanguage(this._hass));
++        return;
++      }
++      const options = { engine, round: callerVoice.round, hass: this._hass, context };
++      callerVoice.queue = callerVoice.queue.then(() => sayWithEngine(text, options));
+     }
+ 
+     _announce(visit, view, tournament) {
+@@ -11500,6 +11601,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -405,7 +529,21 @@ index ed95c64..eb3ae30 100644
          double_out: !this._state("doubleOut") || on("doubleOut"),
          double_in: on("doubleIn"),
          bull_off: on("bullOff"),
-@@ -12711,7 +12766,7 @@ function createElements(Base) {
+@@ -11905,6 +12007,13 @@ function createElements(Base) {
+       this.style.setProperty("--ad-accent", cssColor(c.accent_color, "var(--primary-color)"));
+       if (overlay) this.style.setProperty("--ad-key", overlay.key);
+       if (el.pill) this._showStatus(el.pill, statusText);
++      el.takeout.hidden = !(
++        status === "takeout" &&
++        c.takeout_button !== false &&
++        !overlay &&
++        !this._manualBoard() &&
++        this._ids.reset
++      );
+ 
+       const visit = this._state("visit");
+       const view = gameView((name) => this._state(name));
+@@ -12711,7 +12820,7 @@ function createElements(Base) {
          form.addEventListener("value-changed", (event) => {
            event.stopPropagation();
            const config = { ...event.detail.value };
@@ -415,7 +553,7 @@ index ed95c64..eb3ae30 100644
            const scoreboard = scoreboardOptions(config);
            if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
 diff --git a/custom_components/homedarts/frontend/text/de.js b/custom_components/homedarts/frontend/text/de.js
-index f2816bd..d28de57 100644
+index f2816bd..6666cf1 100644
 --- a/custom_components/homedarts/frontend/text/de.js
 +++ b/custom_components/homedarts/frontend/text/de.js
 @@ -34,7 +34,7 @@ export default {
@@ -427,15 +565,20 @@ index f2816bd..d28de57 100644
    "status_manual": "Darts eingeben",
    "status_manual_full": "Aufnahme komplett",
    "no_board": "Kein Board gefunden. Wähle ein Gerät in den Karteneinstellungen.",
-@@ -226,6 +226,7 @@ export default {
+@@ -226,6 +226,12 @@ export default {
    "player_helper": "Optional. Wähle oder tippe einen Spielernamen für die Doubles dieses Spielers; leer zeigt die Doubles aller Spieler.",
    "full_height": "Bildschirm füllen",
    "show_visit": "Aktuelle Aufnahme anzeigen",
 +  "visit_on_top": "Aufnahme über den Spielern anzeigen",
++  "takeout_done": "Pfeile sind raus",
++  "takeout_button": "Knopf „Pfeile sind raus“",
++  "takeout_button_helper": "Erscheint, solange das Board auf die Entnahme wartet, und sagt ihm, dass die Scheibe leer ist. Spielstand und Punkte bleiben.",
++  "caller_tts": "Sprachausgabe von Home Assistant",
++  "caller_tts_helper": "Optional. Eine Text-to-Speech-Engine wie Piper spricht statt des Browsers, etwa auf Tablets, deren Browser keine Stimme hat.",
    "show_status": "Board-Status anzeigen",
    "fullscreen_button": "Vollbild-Taste",
    "keep_awake": "Bildschirm im Vollbild eingeschaltet lassen",
-@@ -732,6 +733,8 @@ export default {
+@@ -732,6 +738,8 @@ export default {
    "board_settings": "Board-Einstellungen",
    "training_settings": "Trainingseinstellungen",
    "strategy_device_helper": "Optional. Ohne Auswahl zeigt das Dashboard jedes Board.",
@@ -445,7 +588,7 @@ index f2816bd..d28de57 100644
    "strategy_scoreboard_helper": "Optionen der Anzeigetafel in ihrer Ansicht; was du nicht setzt, bleibt beim Standard der Karte.",
    "strategy_overlay": "Ansicht Stream-Overlay",
 diff --git a/custom_components/homedarts/frontend/text/en.js b/custom_components/homedarts/frontend/text/en.js
-index c856b76..72ada65 100644
+index c856b76..919e0f7 100644
 --- a/custom_components/homedarts/frontend/text/en.js
 +++ b/custom_components/homedarts/frontend/text/en.js
 @@ -34,7 +34,7 @@ export default {
@@ -457,15 +600,20 @@ index c856b76..72ada65 100644
    "status_manual": "Enter your darts",
    "status_manual_full": "Visit complete",
    "no_board": "No board found. Select a device in the card settings.",
-@@ -229,6 +229,7 @@ export default {
+@@ -229,6 +229,12 @@ export default {
    "player_helper": "Optional. Pick or type a player name for that player's doubles; empty shows everybody's.",
    "full_height": "Fill the screen",
    "show_visit": "Show the current visit",
 +  "visit_on_top": "Show the visit above the players",
++  "takeout_done": "Darts are out",
++  "takeout_button": "\"Darts are out\" button",
++  "takeout_button_helper": "Shows while the board waits for the takeout and tells it the board is empty. The game and its scores stay.",
++  "caller_tts": "Home Assistant voice",
++  "caller_tts_helper": "Optional. A text-to-speech engine such as Piper speaks instead of the browser, as on tablets whose browser has no voice.",
    "show_status": "Show the board status",
    "fullscreen_button": "Full-screen button",
    "keep_awake": "Keep the screen on in full screen",
-@@ -745,6 +746,8 @@ export default {
+@@ -745,6 +751,8 @@ export default {
    "board_settings": "Board settings",
    "training_settings": "Training settings",
    "strategy_device_helper": "Optional. Without a selection, the dashboard shows every board.",
@@ -475,7 +623,7 @@ index c856b76..72ada65 100644
    "strategy_scoreboard_helper": "Options of the scoreboard in its view; options left unset keep the card's defaults.",
    "strategy_overlay": "Stream overlay view",
 diff --git a/custom_components/homedarts/frontend/text/es.js b/custom_components/homedarts/frontend/text/es.js
-index 5d8b61b..2786299 100644
+index 5d8b61b..deae820 100644
 --- a/custom_components/homedarts/frontend/text/es.js
 +++ b/custom_components/homedarts/frontend/text/es.js
 @@ -34,7 +34,7 @@ export default {
@@ -487,15 +635,20 @@ index 5d8b61b..2786299 100644
    "status_manual": "Introduce tus dardos",
    "status_manual_full": "Tirada completa",
    "no_board": "No se ha encontrado ninguna diana. Selecciona un dispositivo en la configuración de la tarjeta.",
-@@ -226,6 +226,7 @@ export default {
+@@ -226,6 +226,12 @@ export default {
    "player_helper": "Opcional. Elige o escribe el nombre de un jugador para ver sus dobles; si lo dejas vacío, se muestran los de todos.",
    "full_height": "Ocupar toda la pantalla",
    "show_visit": "Mostrar la tirada actual",
 +  "visit_on_top": "Mostrar la tirada sobre los jugadores",
++  "takeout_done": "Dardos fuera",
++  "takeout_button": "Botón \"Dardos fuera\"",
++  "takeout_button_helper": "Aparece mientras la diana espera la retirada y le indica que está vacía. La partida y los puntos se mantienen.",
++  "caller_tts": "Voz de Home Assistant",
++  "caller_tts_helper": "Opcional. Un motor de texto a voz como Piper habla en lugar del navegador, como en tabletas cuyo navegador no tiene voz.",
    "show_status": "Mostrar el estado de la diana",
    "fullscreen_button": "Botón de pantalla completa",
    "keep_awake": "Mantener la pantalla encendida en pantalla completa",
-@@ -730,6 +731,8 @@ export default {
+@@ -730,6 +736,8 @@ export default {
    "board_settings": "Configuración de la diana",
    "training_settings": "Configuración del entrenamiento",
    "strategy_device_helper": "Opcional. Sin selección, el panel de control muestra todas las dianas.",
@@ -505,7 +658,7 @@ index 5d8b61b..2786299 100644
    "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
    "strategy_overlay": "Vista de superposición del stream",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index 6518972..7e3f6f0 100644
+index 6518972..960e5fa 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -34,7 +34,7 @@ export default {
@@ -517,15 +670,20 @@ index 6518972..7e3f6f0 100644
    "status_manual": "Saisissez vos fléchettes",
    "status_manual_full": "Volée complète",
    "no_board": "Aucune cible trouvée. Sélectionnez un appareil dans les paramètres de la carte.",
-@@ -226,6 +226,7 @@ export default {
+@@ -226,6 +226,12 @@ export default {
    "player_helper": "Facultatif. Choisissez ou saisissez le nom d'un joueur pour afficher ses doubles\u00a0; si vide, ceux de tous les joueurs sont affichés.",
    "full_height": "Remplir l'écran",
    "show_visit": "Afficher la volée en cours",
 +  "visit_on_top": "Afficher la volée au-dessus des joueurs",
++  "takeout_done": "Fléchettes retirées",
++  "takeout_button": "Bouton « Fléchettes retirées »",
++  "takeout_button_helper": "S'affiche tant que la cible attend le retrait et lui indique qu'elle est vide. La partie et les points restent.",
++  "caller_tts": "Voix de Home Assistant",
++  "caller_tts_helper": "Facultatif. Un moteur de synthèse vocale comme Piper parle à la place du navigateur, par exemple sur les tablettes dont le navigateur n'a pas de voix.",
    "show_status": "Afficher l'état de la cible",
    "fullscreen_button": "Bouton plein écran",
    "keep_awake": "Garder l'écran allumé en plein écran",
-@@ -730,6 +731,8 @@ export default {
+@@ -730,6 +736,8 @@ export default {
    "board_settings": "Paramètres de la cible",
    "training_settings": "Paramètres d'entraînement",
    "strategy_device_helper": "Facultatif. Sans sélection, le tableau de bord affiche toutes les cibles.",
@@ -535,7 +693,7 @@ index 6518972..7e3f6f0 100644
    "strategy_scoreboard_helper": "Options du tableau des scores dans sa vue\u00a0; celles que vous ne définissez pas gardent les valeurs par défaut de la carte.",
    "strategy_overlay": "Vue d'incrustation du stream",
 diff --git a/custom_components/homedarts/frontend/text/nl.js b/custom_components/homedarts/frontend/text/nl.js
-index e32759f..128beb5 100644
+index e32759f..9db4bfe 100644
 --- a/custom_components/homedarts/frontend/text/nl.js
 +++ b/custom_components/homedarts/frontend/text/nl.js
 @@ -34,7 +34,7 @@ export default {
@@ -547,15 +705,20 @@ index e32759f..128beb5 100644
    "status_manual": "Voer je darts in",
    "status_manual_full": "Beurt compleet",
    "no_board": "Geen bord gevonden. Selecteer een apparaat in de kaartinstellingen.",
-@@ -226,6 +226,7 @@ export default {
+@@ -226,6 +226,12 @@ export default {
    "player_helper": "Optioneel. Kies of typ een spelersnaam voor de dubbels van die speler; laat leeg om die van iedereen te tonen.",
    "full_height": "Scherm vullen",
    "show_visit": "Huidige beurt tonen",
 +  "visit_on_top": "Beurt boven de spelers tonen",
++  "takeout_done": "Pijlen zijn eruit",
++  "takeout_button": "Knop \"Pijlen zijn eruit\"",
++  "takeout_button_helper": "Verschijnt zolang het bord op het uitnemen wacht en meldt dat het bord leeg is. Het spel en de punten blijven.",
++  "caller_tts": "Stem van Home Assistant",
++  "caller_tts_helper": "Optioneel. Een tekst-naar-spraak-engine zoals Piper spreekt in plaats van de browser, zoals op tablets waarvan de browser geen stem heeft.",
    "show_status": "Bordstatus tonen",
    "fullscreen_button": "Knop voor volledig scherm",
    "keep_awake": "Scherm aan laten bij volledig scherm",
-@@ -730,6 +731,8 @@ export default {
+@@ -730,6 +736,8 @@ export default {
    "board_settings": "Bordinstellingen",
    "training_settings": "Trainingsinstellingen",
    "strategy_device_helper": "Optioneel. Zonder selectie toont het dashboard elk bord.",
@@ -1224,8 +1387,68 @@ index e001b21..082daa8 100644
    // On a card narrower than those words, they wrap instead of running over the edge.
    const pill = $(german, "style").textContent.match(/\.pill \{[^}]*\}/)[0];
    assert.match(pill, /flex-shrink: 0; max-width: 100%;/);
+diff --git a/tests/frontend/caller-voice.test.mjs b/tests/frontend/caller-voice.test.mjs
+index 755914c..303b7e9 100644
+--- a/tests/frontend/caller-voice.test.mjs
++++ b/tests/frontend/caller-voice.test.mjs
+@@ -436,3 +436,55 @@ test("for a blind player, the pack calls every dart and the route that is left,
+   tap(card);
+   heard.length = 0;
+ });
++
++test("with an engine of Home Assistant, its sounds call instead of the browser's voice", async () => {
++  window.AudioContext = FakeAudioContext;
++  const asked = [];
++  const pending = [];
++  let refuse = false;
++  let hold = false;
++  const wiring = {
++    callApi: (method, path, data) => {
++      asked.push([method, path, data]);
++      if (refuse) return Promise.reject(new Error("no engine"));
++      // Each answer a file of its own, as the engine makes one for every call.
++      return Promise.resolve({ path: `/api/tts_proxy/${asked.length}-${encodeURIComponent(data.message)}.mp3` });
++    },
++  };
++  const fetch = window.fetch;
++  window.fetch = (address) => {
++    const answer = { ok: true, arrayBuffer: async () => ({ file: address }) };
++    if (!hold) return Promise.resolve(answer);
++    return new Promise((resolve) => pending.push(() => resolve(answer)));
++  };
++  const { hass, card } = setup(wiring, { caller_voice: "", caller_tts: "tts.piper" });
++  tap(card);
++  assert.deepEqual(await played(), ["/api/tts_proxy/1-Caller%20on.mp3"]);
++  assert.deepEqual(asked, [["POST", "tts_get_url", { engine_id: "tts.piper", message: "Caller on" }]]);
++  // A visit is called in the engine's voice, too, never in the browser's.
++  card.hass = update(hass, { ...visit(T20, T20, T20), ...x01(321, ["T20", "T20", "T20"]) });
++  const calls = await played();
++  assert.ok(calls.length > 0);
++  assert.ok(calls.every((call) => call.startsWith("/api/tts_proxy/")), calls.join());
++  // Switched off before the engine answers, or while its sound loads, the call stays silent.
++  tap(card);
++  heard.length = 0;
++  tap(card);
++  tap(card);
++  assert.deepEqual(await played(), ["cancel"]);
++  hold = true;
++  tap(card);
++  await settle();
++  await settle();
++  tap(card);
++  for (const resolve of pending) resolve();
++  assert.deepEqual(await played(), ["cancel"]);
++  // An engine that cannot speak leaves the call silent.
++  hold = false;
++  refuse = true;
++  tap(card);
++  assert.deepEqual(await played(), []);
++  tap(card);
++  heard.length = 0;
++  window.fetch = fetch;
++});
 diff --git a/tests/frontend/editors.test.mjs b/tests/frontend/editors.test.mjs
-index 8b01f4a..0ec43c8 100644
+index 8b01f4a..a1c10df 100644
 --- a/tests/frontend/editors.test.mjs
 +++ b/tests/frontend/editors.test.mjs
 @@ -173,6 +173,7 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
@@ -1236,7 +1459,16 @@ index 8b01f4a..0ec43c8 100644
        "show_status",
        "caller",
        "show_summary",
-@@ -192,21 +193,24 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
+@@ -185,28 +186,32 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
+       ["call_scores", "call_checkouts", "call_results", "call_sounds", "call_route", "call_target"],
+       "call_darts",
+       "caller_voice",
++      "caller_tts",
+     ],
+     [["lobby"], "lobby_games"],
+     [["idle"], ["idle_after", "idle_interval"], "idle_panels"],
+-    [["corrections", "keypad"]],
++    [["corrections", "keypad", "takeout_button"]],
      [["overlay", "overlay_layout"], "overlay_color"],
      "accent_color",
    ]);
@@ -1265,7 +1497,7 @@ index 8b01f4a..0ec43c8 100644
    assert.equal(caller.schema[0].schema[0].default, true);
    // For blind and low-vision players: every dart, the route and the target, all off by default.
    assert.deepEqual(
-@@ -413,8 +417,12 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -413,8 +418,12 @@ test("the dashboard strategy has an editor with the board and the title", async
    assert.equal(loading.querySelector("ha-form"), null);
    loading.hass = hass;
    const form = loading.querySelector("ha-form");
@@ -1279,15 +1511,38 @@ index 8b01f4a..0ec43c8 100644
    // The scoreboard view's options sit in a section of their own, stored under "scoreboard".
    assert.equal(scoreboard.type, "expandable");
    assert.equal(scoreboard.name, "scoreboard");
-@@ -428,6 +436,7 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -428,20 +437,26 @@ test("the dashboard strategy has an editor with the board and the title", async
        ["idle", true],
        ["fullscreen_button", true],
        ["keep_awake", true],
 +      ["visit_on_top", false],
++      ["takeout_button", true],
      ]
    );
    assert.equal(scoreboard.schema[1].name, "caller_voice");
-@@ -471,6 +480,16 @@ test("the dashboard strategy has an editor with the board and the title", async
++  // A voice of Home Assistant for browsers without one, such as many tablets.
++  assert.deepEqual(scoreboard.schema[2], { name: "caller_tts", selector: { entity: { filter: { domain: "tts" } } } });
++  assert.equal(form.computeLabel(scoreboard.schema[2]), "Home Assistant voice");
++  assert.match(form.computeHelper(scoreboard.schema[2]), /such as Piper/);
+   // The calls for blind and low-vision players, as on the scoreboard card.
+-  assert.equal(scoreboard.schema[2].name, "call_darts");
++  assert.equal(scoreboard.schema[3].name, "call_darts");
+   assert.deepEqual(
+-    scoreboard.schema[3].schema.map((field) => [field.name, field.default]),
++    scoreboard.schema[4].schema.map((field) => [field.name, field.default]),
+     [
+       ["call_route", false],
+       ["call_target", false],
+     ]
+   );
+-  assert.equal(scoreboard.schema[4].name, "lobby_games");
+-  assert.equal(scoreboard.schema[5].selector.select.options[0].label, "Tournament");
++  assert.equal(scoreboard.schema[5].name, "lobby_games");
++  assert.equal(scoreboard.schema[6].selector.select.options[0].label, "Tournament");
+   assert.deepEqual(form.data, { type: "custom:homedarts", title: "Darts" });
+   assert.equal(form.hass, hass);
+   assert.equal(form.computeLabel({ name: "device_id" }), "Board");
+@@ -471,6 +486,16 @@ test("the dashboard strategy has an editor with the board and the title", async
    );
    assert.deepEqual(changes, [{ type: "custom:homedarts", device_id: DEVICE }]);
    assert.deepEqual(outside, []);
@@ -1304,7 +1559,7 @@ index 8b01f4a..0ec43c8 100644
    // Scoreboard options that are set stay; an empty list or a section without any goes.
    for (const [scoreboard, expected] of [
      [{ caller: true, lobby_games: [], idle_panels: ["clock"] }, { caller: true, idle_panels: ["clock"] }],
-@@ -492,7 +511,7 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -492,7 +517,7 @@ test("the dashboard strategy has an editor with the board and the title", async
      assert.deepEqual(changes.at(-1), { type: "custom:homedarts", ...(expected ? { scoreboard: expected } : {}) });
    }
    // The overlay view's own section, stored under "overlay_view", with no choice to switch it off.
@@ -1600,6 +1855,51 @@ index c69c1af..7c65dff 100644
  test("every board gets a stream overlay that the tabs leave out, with the dashboard's settings", () => {
    const overlay = (config) =>
      dashboardStrategy(hass(board("dev1", "a")), config).views.find((view) => view.path === "overlay");
+diff --git a/tests/frontend/takeout-button.test.mjs b/tests/frontend/takeout-button.test.mjs
+new file mode 100644
+index 0000000..f677f81
+--- /dev/null
++++ b/tests/frontend/takeout-button.test.mjs
+@@ -0,0 +1,39 @@
++// The button of the scoreboard that tells the board its darts are out, while it waits for them.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { $, READY, loadCards, makeHass, mount, update } from "./dom.mjs";
++
++await loadCards();
++
++const button = (card) => $(card, ".takeout-done");
++
++test("while the board waits for its darts, a button tells it they are out", () => {
++  const hass = makeHass({ states: READY });
++  const card = mount("homedarts-scoreboard-card", hass);
++  assert.equal(button(card).hidden, true);
++  assert.equal(button(card).textContent, "Darts are out");
++  card.hass = update(hass, { "sensor.local_status": "Takeout in progress", "sensor.num_throws": "3" });
++  assert.equal(button(card).hidden, false);
++  button(card).click();
++  assert.deepEqual(card._hass.calls.at(-1), ["button", "press", { entity_id: "button.dartboard_reset" }]);
++  // Once the board is free again, the button goes.
++  card.hass = update(card._hass, { "sensor.local_status": "Throw", "sensor.num_throws": "0" });
++  assert.equal(button(card).hidden, true);
++});
++
++test("the button stays away when switched off, without a reset, in a preview and on a board without Autodarts", () => {
++  const waiting = { ...READY, "sensor.local_status": "Takeout in progress" };
++  const off = mount("homedarts-scoreboard-card", makeHass({ states: waiting }), { takeout_button: false });
++  assert.equal(button(off).hidden, true);
++  const { "button.reset": _, ...noReset } = waiting;
++  assert.equal(button(mount("homedarts-scoreboard-card", makeHass({ states: noReset }))).hidden, true);
++  const manual = mount("homedarts-scoreboard-card", makeHass({ states: { ...READY, "sensor.local_status": "manual" } }));
++  assert.equal(button(manual).hidden, true);
++  const overlay = mount("homedarts-scoreboard-card", makeHass({ states: waiting }), { overlay: "chroma" });
++  assert.equal(button(overlay).hidden, true);
++  const preview = mount("homedarts-scoreboard-card", makeHass({ states: waiting }));
++  preview.preview = true;
++  button(preview).click();
++  assert.deepEqual(preview._hass.calls, []);
++});
 diff --git a/tests/test_journal.py b/tests/test_journal.py
 index 3fda8bc..e53ed71 100644
 --- a/tests/test_journal.py
