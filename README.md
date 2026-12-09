@@ -19,6 +19,8 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Knopf „Pfeile sind raus“ | - | in der Anzeigetafel, solange das Board auf die Entnahme wartet (Schalter `takeout_button`) |
 | Sprachausgabe über Home Assistant | - | Einstellung `caller_tts`, z. B. Piper, für Tablets ohne Browser-Stimme |
 | In-/Out-Modus pro Spieler | - | Plätze 1-4 je „Übungsspiel In-Modus/Out-Modus Spieler N“, Standard „Wie Spiel“ |
+| Out-Modus in der Spielerliste | - | Knopf „Out wie Spiel“ neben den Startpunkten, Tippen wechselt Straight, Double, Master |
+| Nur das Voice-Pack | `caller_pack_only` | Nur die Aufnahmen des Packs sprechen, fehlende Ansagen bleiben stumm |
 | Statusanzeige | „Bereit - wirf!“ | „Bereit“ (alle Sprachen) |
 
 Unverändert: Trainingsspiele (eine Person spielt), Turniere, Teams nur 2 gegen 2.

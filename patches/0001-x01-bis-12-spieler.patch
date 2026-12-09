@@ -19,12 +19,12 @@ Content-Transfer-Encoding: 8bit
 ---
  custom_components/homedarts/bot.py            |  13 +-
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/homedarts-card.js      | 202 +++++++-
- .../homedarts/frontend/text/de.js             |  12 +-
- .../homedarts/frontend/text/en.js             |  12 +-
- .../homedarts/frontend/text/es.js             |  12 +-
- .../homedarts/frontend/text/fr.js             |  12 +-
- .../homedarts/frontend/text/nl.js             |  12 +-
+ .../homedarts/frontend/homedarts-card.js      | 277 ++++++++--
+ .../homedarts/frontend/text/de.js             |  16 +-
+ .../homedarts/frontend/text/en.js             |  16 +-
+ .../homedarts/frontend/text/es.js             |  16 +-
+ .../homedarts/frontend/text/fr.js             |  16 +-
+ .../homedarts/frontend/text/nl.js             |  16 +-
  custom_components/homedarts/games.py          |  28 +-
  .../homedarts/games_coordinator.py            |  10 +
  custom_components/homedarts/icons.json        |   9 +
@@ -47,11 +47,11 @@ Content-Transfer-Encoding: 8bit
  tests/__snapshots__/test_local_setup.ambr     |  13 +
  tests/__snapshots__/test_manual_board.ambr    |  13 +
  tests/frontend/building-blocks.test.mjs       |   4 +-
- tests/frontend/caller-voice.test.mjs          |  52 ++
- tests/frontend/editors.test.mjs               |  47 +-
+ tests/frontend/caller-voice.test.mjs          |  96 ++++
+ tests/frontend/editors.test.mjs               |  49 +-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
- tests/frontend/lobby.test.mjs                 |   1 +
+ tests/frontend/lobby.test.mjs                 |  44 ++
  tests/frontend/more-players.test.mjs          |  93 ++++
  tests/frontend/player-modes.test.mjs          | 188 +++++++
  tests/frontend/practice.test.mjs              |  26 +-
@@ -66,7 +66,7 @@ Content-Transfer-Encoding: 8bit
  tests/test_practice.py                        |   2 +-
  tests/test_practice_rules.py                  |   9 +-
  tests/test_tournament.py                      |   2 +-
- 49 files changed, 2182 insertions(+), 173 deletions(-)
+ 49 files changed, 2359 insertions(+), 180 deletions(-)
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/frontend/player-modes.test.mjs
  create mode 100644 tests/frontend/takeout-button.test.mjs
@@ -148,10 +148,10 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..c45a93c 100644
+index ed95c64..5e5f5bb 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
-@@ -229,12 +229,18 @@ const LEADERBOARD_DEFAULTS = {
+@@ -229,12 +229,20 @@ const LEADERBOARD_DEFAULTS = {
  const SCOREBOARD_DEFAULTS = {
    full_height: false,
    show_visit: true,
@@ -165,12 +165,14 @@ index ed95c64..c45a93c 100644
    caller: false,
 +  // A text-to-speech engine of Home Assistant that speaks instead of the browser.
 +  caller_tts: "",
++  // Only the recordings of the voice pack speak, never another voice.
++  caller_pack_only: false,
 +  // A button that tells the board its darts are out, while it waits for them.
 +  takeout_button: true,
    call_scores: true,
    call_checkouts: true,
    call_results: true,
-@@ -373,6 +379,7 @@ const SCOREBOARD_KEYS = {
+@@ -373,6 +381,7 @@ const SCOREBOARD_KEYS = {
    outMode: "select.practice_out_mode",
    bullMode: "select.practice_bull_mode",
    maxRounds: "number.practice_max_rounds",
@@ -178,7 +180,7 @@ index ed95c64..c45a93c 100644
    doubleOut: "switch.practice_double_out",
    doubleIn: "switch.practice_double_in",
    bullOff: "switch.practice_bull_off",
-@@ -1154,6 +1161,9 @@ const inModeOf = (board) =>
+@@ -1154,6 +1163,9 @@ const inModeOf = (board) =>
  const outModeOf = (board) =>
    X01_MODES.includes(board.out_mode) ? board.out_mode : board.double_out === false ? "straight" : "double";
  
@@ -188,7 +190,7 @@ index ed95c64..c45a93c 100644
  // The practice leg of the remaining-score sensor, or null without a game.
  function practiceView(state) {
    if (!usable(state)) return null;
-@@ -1173,6 +1183,8 @@ function practiceView(state) {
+@@ -1173,6 +1185,8 @@ function practiceView(state) {
        legs: finite(score.legs) ?? 0,
        sets: finite(score.sets) ?? 0,
        average: finite(score.average),
@@ -197,7 +199,7 @@ index ed95c64..c45a93c 100644
      }));
    return {
      game: finite(attributes.game),
-@@ -1210,7 +1222,22 @@ function practiceView(state) {
+@@ -1210,7 +1224,22 @@ function practiceView(state) {
  
  // The highest score that ends a leg: two trebles 20 and the bull with double out, or
  // three trebles 20.
@@ -221,7 +223,7 @@ index ed95c64..c45a93c 100644
  
  const DRILLS = [
    "around_the_clock",
-@@ -1865,10 +1892,12 @@ function x01Note(practice, ui) {
+@@ -1865,10 +1894,12 @@ function x01Note(practice, ui) {
    if (practice.won) return note(t("game_shot"), "won");
    if (practice.bust) return note(t("bust"), "bust");
    if (practice.route.length) return bedChips(ui, practice.route);
@@ -236,7 +238,7 @@ index ed95c64..c45a93c 100644
  }
  
  // The setup darts, and the score they leave for the next visit.
-@@ -1898,6 +1927,8 @@ function x01Players(practice, ui) {
+@@ -1898,6 +1929,8 @@ function x01Players(practice, ui) {
            : starts && score.start
              ? String(score.start)
              : "",
@@ -245,7 +247,7 @@ index ed95c64..c45a93c 100644
        value: String(score.remaining),
        state: practice.winner === score.player ? "winner" : active && match ? "active" : "",
        note: active ? x01Note(practice, ui) : "",
-@@ -1931,7 +1962,9 @@ function x01Teams(practice, ui) {
+@@ -1931,7 +1964,9 @@ function x01Teams(practice, ui) {
          members: members.map((score) => ({
            name: playerName(ui, score, true),
            up: up && score.player === practice.player,
@@ -256,7 +258,7 @@ index ed95c64..c45a93c 100644
          })),
          details: matchScore(practice, first, t),
        };
-@@ -2007,8 +2040,11 @@ function bullOffPlayers(bullOff, ui) {
+@@ -2007,8 +2042,11 @@ function bullOffPlayers(bullOff, ui) {
    }));
  }
  
@@ -270,7 +272,7 @@ index ed95c64..c45a93c 100644
  
  // The partners of a team, the one at the board in bold.
  const membersHtml = (members) =>
-@@ -2791,6 +2827,10 @@ const LOBBY_GROUPS = ["x01", "cricket", "party", "training", "more"];
+@@ -2791,6 +2829,10 @@ const LOBBY_GROUPS = ["x01", "cricket", "party", "training", "more"];
  // games, and a party of eight in a party game.
  const LOBBY_LIMITS = { players: 4, name: 20, legs: 11, sets: 7 };
  const PARTY_PLAYERS = 8;
@@ -281,7 +283,7 @@ index ed95c64..c45a93c 100644
  // Every game of the practice select this card knows, for the editor before a board is seen.
  const KNOWN_GAMES = ["101", "301", "501", "701", "901", "1001", ...CRICKET_GAMES, ...PARTY_GAMES, ...DRILLS];
  // A game that ended opens the new game screen after this pause, so the result shows first.
-@@ -2821,7 +2861,7 @@ function gameGroup(game) {
+@@ -2821,7 +2863,7 @@ function gameGroup(game) {
  }
  
  // What a game asks of the players, and whether the X01 rules apply.
@@ -290,7 +292,7 @@ index ed95c64..c45a93c 100644
    const group = gameGroup(game);
    const drill = group === "training";
    return {
-@@ -2832,7 +2872,7 @@ function gameRules(game) {
+@@ -2832,7 +2874,7 @@ function gameRules(game) {
      teams: group === "x01" || group === "cricket",
      bot: group === "x01" || group === "cricket",
      minPlayers: game === "killer" ? 2 : 1,
@@ -299,7 +301,7 @@ index ed95c64..c45a93c 100644
    };
  }
  
-@@ -2854,7 +2894,7 @@ const within = (value, max, fallback) =>
+@@ -2854,7 +2896,7 @@ const within = (value, max, fallback) =>
  // rules as the board has them now. A name twice becomes a guest.
  function lobbyChoice(board, games) {
    const game = games.includes(board.game) ? board.game : games.includes("501") ? "501" : games[0];
@@ -308,7 +310,7 @@ index ed95c64..c45a93c 100644
    const players = [];
    for (let index = 0; index < count; index += 1) {
      const name = String(board.names[index] ?? "").trim();
-@@ -2868,13 +2908,21 @@ function lobbyChoice(board, games) {
+@@ -2868,13 +2910,25 @@ function lobbyChoice(board, games) {
    const seats = count + Number(hasBot);
    const own = (index) => (board.teams === true && seats === TEAM_SIZE ? index % 2 : index);
    const start = (index) => (Number.isInteger(starts[own(index)]) ? starts[own(index)] : 0);
@@ -324,6 +326,10 @@ index ed95c64..c45a93c 100644
      players: chosen,
      // The start score of every player, 0 for the game's; set ones go back with the start.
      starts: chosen.map((_, index) => start(index)),
++    // The Out mode of every seat of its own, "game" for the game's.
++    outs: chosen.map((_, index) => seatMode(board.outs?.[index])),
++    // Whether a seat plays its own Out mode now: the start then sets every seat again.
++    own_outs: (board.outs ?? []).some((mode) => seatMode(mode) !== "game"),
      // The bot's, from the seat it takes after the players.
 -    botStart: hasBot ? start(Math.min(count, LOBBY_LIMITS.players - 1)) : 0,
 +    // Only the first four seats have a start score of their own.
@@ -331,7 +337,7 @@ index ed95c64..c45a93c 100644
      handicap: starts.some((value) => Number.isInteger(value) && value > 0),
      // Whether the start scores come from the players' averages.
      fair_start: false,
-@@ -2906,12 +2954,15 @@ function lobbyChoice(board, games) {
+@@ -2906,12 +2960,15 @@ function lobbyChoice(board, games) {
  // Whether the bot plays the chosen game: in a match of X01 or a Cricket game.
  const botSeat = (choice) => Boolean(choice.bot) && !choice.tournament && gameRules(choice.game).bot;
  
@@ -348,7 +354,7 @@ index ed95c64..c45a93c 100644
  
  // Whether a choice is a match of two teams, the bot in one of them or not.
  const teamsPlay = (choice) =>
-@@ -2963,6 +3014,9 @@ function fairLineup(choice) {
+@@ -2963,6 +3020,9 @@ function fairLineup(choice) {
    const averages = seated.map((name) => averageOf(choice, name));
    const bot = botSeat(choice);
    if (bot) averages.push(choice.bot);
@@ -358,7 +364,61 @@ index ed95c64..c45a93c 100644
    let starts = fairStarts(game, averages);
    if (teamsPlay(choice)) {
      const teams = fairStarts(game, [0, 1].map((team) => meanOf(averages.filter((_, seat) => seat % 2 === team))));
-@@ -3095,7 +3149,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
+@@ -2982,9 +3042,14 @@ function botMatch(choice) {
+   return Math.min(Math.max(Math.round(mean / BOT_STEP) * BOT_STEP, BOT_LEVELS[0]), BOT_LEVELS[1]);
+ }
+ 
++// The Out mode of a seat of its own: one of X01, or "game" for the game's.
++const SEAT_MODES = ["game", ...X01_MODES];
++const seatMode = (mode) => (SEAT_MODES.includes(mode) ? mode : "game");
++
+ // The choice after a tap: a game, a player added, moved or removed, the format or a rule.
+ function lobbyChange(choice, action, value) {
+   const next = { ...choice, players: [...choice.players], starts: [...(choice.starts ?? [])] };
++  next.outs = next.players.map((_, index) => seatMode(choice.outs?.[index]));
+   const index = Number(value);
+   const room = next.players.length < playerLimit(next);
+   if (action === "game") {
+@@ -2999,8 +3064,10 @@ function lobbyChange(choice, action, value) {
+       .map((name, index) => [name, next.starts[index] ?? 0])
+       .filter(([name]) => name || !next.tournament)
+       .slice(0, playerLimit(next));
++    const outs = new Map(next.players.map((name, index) => [name, next.outs[index]]));
+     next.players = kept.map(([name]) => name);
+     next.starts = kept.map(([, start]) => start);
++    next.outs = next.players.map((name) => outs.get(name));
+   } else if (action === "format" && TOURNAMENT_FORMATS.includes(value)) {
+     next.format = value;
+   } else if (action === "groups") {
+@@ -3016,20 +3083,27 @@ function lobbyChange(choice, action, value) {
+     if (room && name && !next.players.some((player) => nameKey(player) === nameKey(name))) {
+       next.players.push(name);
+       next.starts.push(0);
++      next.outs.push("game");
+       next.draft = "";
+     }
+   } else if (action === "guest" && room && !next.tournament) {
+     next.players.push("");
+     next.starts.push(0);
++    next.outs.push("game");
+   } else if (action === "remove") {
+     next.players.splice(index, 1);
+     next.starts.splice(index, 1);
++    next.outs.splice(index, 1);
+   } else if (action === "up" || action === "down") {
+     const other = action === "up" ? index - 1 : index + 1;
+     if (other >= 0 && other < next.players.length) {
+       [next.players[index], next.players[other]] = [next.players[other], next.players[index]];
+       [next.starts[index], next.starts[other]] = [next.starts[other] ?? 0, next.starts[index] ?? 0];
++      [next.outs[index], next.outs[other]] = [next.outs[other], next.outs[index]];
+     }
++  } else if (action === "out" && index in next.players) {
++    // The next Out mode of the player's own, back to the game's after master.
++    next.outs[index] = SEAT_MODES[(SEAT_MODES.indexOf(next.outs[index]) + 1) % SEAT_MODES.length];
+   } else if ((action === "lower" || action === "raise") && gameGroup(next.game) === "x01" && index in next.players) {
+     // A start score of the player's own in steps of 100; the game's start is 0.
+     const game = Number(next.game);
+@@ -3095,7 +3169,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
  
  // The start_game action for a choice; rules the game or the board does not have stay out.
  function startGameData(choice, { entry = null, distance = false, bed = false } = {}) {
@@ -367,17 +427,23 @@ index ed95c64..c45a93c 100644
    const players = choice.players.slice(0, rules.maxPlayers - Number(botSeat(choice)));
    const data = { game: choice.game, players: players.length ? players : [""] };
    if (entry) data.config_entry_id = entry;
-@@ -3118,7 +3172,8 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
+@@ -3118,7 +3192,14 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
    const starts = players.map((_, index) => choice.starts?.[index] ?? 0);
    if (bot && choice.botStart) starts.push(choice.botStart);
    if (rules.x01 && (choice.handicap || starts.some(Boolean))) {
 -    data.start_scores = teamsPlay(choice) ? starts.slice(0, TEAM_SIZE / 2) : starts;
 +    // Only the first four seats have a start score of their own.
 +    data.start_scores = teamsPlay(choice) ? starts.slice(0, TEAM_SIZE / 2) : starts.slice(0, LOBBY_LIMITS.players);
++  }
++  // Each of the first four seats plays its own Out mode, or the game's; the bot's follows
++  // the game. They go with the start once any is set, so the game's comes back, too.
++  const outs = players.slice(0, LOBBY_LIMITS.players).map((_, index) => seatMode(choice.outs?.[index]));
++  if (rules.x01 && !choice.tournament && (choice.own_outs || outs.some((mode) => mode !== "game"))) {
++    data.out_modes = outs;
    }
    // The bot plays its games once chosen, and leaves them with level 0.
    if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
-@@ -3157,7 +3212,7 @@ function lobbyRulesHtml(game, ui) {
+@@ -3157,7 +3238,7 @@ function lobbyRulesHtml(game, ui) {
  // The new game screen: the games by group, the players, the format, the rules and the start.
  function lobbyHtml(choice, ui) {
    const { t } = ui;
@@ -386,7 +452,7 @@ index ed95c64..c45a93c 100644
    const text = (key, values) => escapeHtml(values ? fill(t(key), values) : t(key));
    // Every button keeps the focus through the next render, for keyboards and screen readers.
    const button = (action, value, content, extra = "") =>
-@@ -3195,7 +3250,8 @@ function lobbyHtml(choice, ui) {
+@@ -3195,14 +3276,28 @@ function lobbyHtml(choice, ui) {
    const last = choice.players.length - 1;
    // In X01, every player can start from a score of their own.
    const startHtml = (index, who) => {
@@ -396,7 +462,28 @@ index ed95c64..c45a93c 100644
      const start = choice.starts?.[index] || Number(choice.game);
      return (
        `<span class="lobby-start${choice.starts?.[index] ? " own" : ""}">` +
-@@ -3415,7 +3471,7 @@ const lobbyBlocked = (choice) => {
+       button("lower", index, "−", ` aria-label="${text("lobby_start_lower", who)}"${start <= START_LIMITS[0] ? " disabled" : ""}`) +
+       `<b>${start}</b>` +
+       button("raise", index, "+", ` aria-label="${text("lobby_start_raise", who)}"${start >= START_LIMITS[1] ? " disabled" : ""}`) +
+-      `</span>`
++      `</span>` +
++      outHtml(index, who)
++    );
++  };
++  // In a match, each of the first four players can play an Out mode of their own.
++  const outHtml = (index, who) => {
++    if (choice.tournament) return "";
++    const mode = seatMode(choice.outs?.[index]);
++    const label = mode === "game" ? text("lobby_out_game") : `${text("lobby_out_mode")} ${text(`lobby_${mode}`)}`;
++    return button(
++      "out",
++      index,
++      label,
++      ` class="lobby-out${mode === "game" ? "" : " own"}" aria-label="${text("lobby_out_change", { ...who, mode: label })}"`
+     );
+   };
+   const bot = botSeat(choice);
+@@ -3415,7 +3510,7 @@ const lobbyBlocked = (choice) => {
  function lobbyHints(choice, ui) {
    const { t } = ui;
    const hints = [];
@@ -405,7 +492,7 @@ index ed95c64..c45a93c 100644
    // The seats of a match: the bot takes one; players beyond them sit out.
    const seats = rules.maxPlayers - Number(botSeat(choice));
    const limit = playerLimit(choice);
-@@ -3628,8 +3684,8 @@ function scoreEntry(view) {
+@@ -3628,8 +3723,8 @@ function scoreEntry(view) {
    if (!practice || practice.winner !== null) return null;
    return {
      from: practice.from,
@@ -416,7 +503,7 @@ index ed95c64..c45a93c 100644
      bull: practice.bullMode,
    };
  }
-@@ -5791,6 +5847,22 @@ function sayWords(text, lang) {
+@@ -5791,15 +5886,32 @@ function sayWords(text, lang) {
    return utterance ? ended(utterance, ["onend", "onerror"], SPEECH_GRACE + text.length * SPEECH_PER_CHARACTER) : null;
  }
  
@@ -439,7 +526,18 @@ index ed95c64..c45a93c 100644
  // One call of a pack: its sounds one after the other, a name without a sound in the browser's
  // voice. A sound that does not load leaves the whole call to the browser's voice; one the
  // browser cannot play ends the call, and the next one still comes.
-@@ -5937,6 +6009,7 @@ const PRACTICE_KEYS = [
+-async function playCall(parts, words, { round, lang, fetch, context }) {
++async function playCall(parts, words, { round, lang, fetch, context, packOnly = false }) {
+   let plan = parts;
+   let sounds = [];
+   try {
+     sounds = await Promise.all(parts.map((part) => (part.url ? loadSound(part.url, fetch, context) : null)));
+   } catch {
++    if (packOnly) return;
+     plan = [{ text: words }];
+   }
+   try {
+@@ -5937,6 +6049,7 @@ const PRACTICE_KEYS = [
    "select.practice_out_mode",
    "select.practice_bull_mode",
    "number.practice_max_rounds",
@@ -447,7 +545,7 @@ index ed95c64..c45a93c 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6027,15 +6100,21 @@ const FULL = { grid_options: { columns: "full" } };
+@@ -6027,15 +6140,21 @@ const FULL = { grid_options: { columns: "full" } };
  // rate stay whole on every screen.
  const tile = (row) => ({ type: "tile", ...FULL, ...(typeof row === "string" ? { entity: row } : row) });
  
@@ -472,7 +570,7 @@ index ed95c64..c45a93c 100644
    };
  }
  
-@@ -6046,11 +6125,19 @@ function gamesDashboardView(board) {
+@@ -6046,11 +6165,19 @@ function gamesDashboardView(board) {
    const practice = board.rows(PRACTICE_KEYS, "practice");
    const names = board.seats("text.practice_player").map((entity) => board.row(entity, "practice"));
    const starts = board.seats("number.practice_start").map((entity) => board.row(entity, "practice"));
@@ -492,17 +590,18 @@ index ed95c64..c45a93c 100644
    ];
    const tournament = board.rows(TOURNAMENT_KEYS, "tournament");
    const stage = board.id("sensor.tournament");
-@@ -6088,6 +6175,9 @@ const STRATEGY_SCOREBOARD = [
+@@ -6088,6 +6215,10 @@ const STRATEGY_SCOREBOARD = [
    "idle_panels",
    "fullscreen_button",
    "keep_awake",
 +  "visit_on_top",
 +  "caller_tts",
++  "caller_pack_only",
 +  "takeout_button",
  ];
  
  // The options set in the dashboard's settings, without the empty ones.
-@@ -6247,10 +6337,13 @@ function dashboardStrategy(hass, config = {}) {
+@@ -6247,10 +6378,13 @@ function dashboardStrategy(hass, config = {}) {
    }
    const options = scoreboardOptions(config);
    const overlay = overlayOptions(config);
@@ -517,7 +616,7 @@ index ed95c64..c45a93c 100644
        scoreboardDashboardView(board, options),
        trainingDashboardView(board),
        playersDashboardView(board),
-@@ -6285,6 +6378,7 @@ const colorField = (name, defaultColor) => ({
+@@ -6285,6 +6419,7 @@ const colorField = (name, defaultColor) => ({
  const accentField = colorField("accent_color", "primary");
  // The voice pack of the caller, a folder of the media folder.
  const voiceField = { name: "caller_voice", selector: { text: {} } };
@@ -525,16 +624,17 @@ index ed95c64..c45a93c 100644
  // Every dart called by its points or its bed, for players who cannot see the board well.
  const dartCallsField = () => dropdown("call_darts", "call_darts", DART_CALLS);
  // Where the overlay of a stream lies in the picture, and the colour that a chroma key takes out.
-@@ -6310,6 +6404,8 @@ const FORM_HELPERS = {
+@@ -6310,6 +6445,9 @@ const FORM_HELPERS = {
    highlight_color: "highlight_color_helper",
    caller_options: "caller_options_helper",
    caller_voice: "caller_voice_helper",
 +  caller_tts: "caller_tts_helper",
++  caller_pack_only: "caller_pack_only_helper",
 +  takeout_button: "takeout_button_helper",
    call_darts: "call_darts_helper",
    lobby_section: "lobby_section_helper",
    lobby_games: "lobby_games_helper",
-@@ -6463,6 +6559,7 @@ const FORMS = {
+@@ -6463,6 +6601,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -542,15 +642,16 @@ index ed95c64..c45a93c 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -6485,6 +6582,7 @@ const FORMS = {
+@@ -6485,6 +6624,8 @@ const FORMS = {
          ),
          dartCallsField(),
          voiceField,
 +        ttsField,
++        toggles(["caller_pack_only"], SCOREBOARD_DEFAULTS),
        ],
      },
      {
-@@ -6520,7 +6618,7 @@ const FORMS = {
+@@ -6520,7 +6661,7 @@ const FORMS = {
        type: "expandable",
        name: "input_section",
        flatten: true,
@@ -559,7 +660,7 @@ index ed95c64..c45a93c 100644
      },
      // The overlay of a stream is for a browser source of OBS, not for the screen at the board.
      {
-@@ -6575,12 +6673,17 @@ const FORMS = {
+@@ -6575,12 +6716,18 @@ const FORMS = {
  const strategyForm = (hass) => [
    deviceField,
    titleField,
@@ -575,10 +676,11 @@ index ed95c64..c45a93c 100644
 +      ),
        voiceField,
 +      ttsField,
++      toggles(["caller_pack_only"], SCOREBOARD_DEFAULTS),
        dartCallsField(),
        toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
        { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
-@@ -6630,10 +6733,15 @@ const strategyForm = (hass) => [
+@@ -6630,10 +6777,15 @@ const strategyForm = (hass) => [
  ];
  
  // Labels and help of the dashboard's settings that differ from those of the cards.
@@ -595,7 +697,7 @@ index ed95c64..c45a93c 100644
    scoreboard: "strategy_scoreboard_helper",
    overlay_view: "strategy_overlay_helper",
  };
-@@ -7540,6 +7648,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7540,6 +7692,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -610,7 +712,7 @@ index ed95c64..c45a93c 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7709,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7593,10 +7753,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -625,7 +727,7 @@ index ed95c64..c45a93c 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -7729,6 +7849,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7729,6 +7893,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .sum .value { font-size: clamp(22px, 4.2cqi, 56px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
    /* The new game screen: large targets for a finger, readable from the oche. */
    .lobby-toggle, .lobby-cta, .lobby button { font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -638,7 +740,30 @@ index ed95c64..c45a93c 100644
    .lobby-toggle {
      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
      font-size: clamp(12px, 1.5cqi, 18px); font-weight: 700; color: var(--ad-accent-text);
-@@ -11313,8 +11439,10 @@ function createElements(Base) {
+@@ -7805,6 +7975,8 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+   .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .85em; color: var(--ad-muted-text); }
+   .lobby-start.own b { color: var(--ad-accent-text); }
+   .lobby-player .lobby-start button { min-width: 40px; }
++  .lobby-out { font-size: .85em; color: var(--ad-muted-text); white-space: nowrap; }
++  .lobby-out.own { color: var(--ad-accent-text); }
+   .lobby-from { font-size: .85em; font-weight: 400; color: var(--ad-muted-text); font-variant-numeric: tabular-nums; }
+   .lobby-player .bot-match { padding: 0 12px; }
+   .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+@@ -11270,8 +11442,12 @@ function createElements(Base) {
+       return bySeat(this._hass, this._index?.["number.practice_start"]);
+     }
+ 
++    _outIds() {
++      return bySeat(this._hass, this._index?.["select.practice_player_out_mode"]);
++    }
++
+     _watched() {
+-      return [...super._watched(), ...this._nameIds(), ...this._startIds()];
++      return [...super._watched(), ...this._nameIds(), ...this._startIds(), ...this._outIds()];
+     }
+ 
+     _build() {
+@@ -11313,8 +11489,10 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
@@ -650,7 +775,7 @@ index ed95c64..c45a93c 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11331,6 +11459,7 @@ function createElements(Base) {
+@@ -11331,6 +11509,7 @@ function createElements(Base) {
          meta: root.querySelector(".meta"),
          pill: root.querySelector(".pill"),
          banner: root.querySelector(".banner"),
@@ -658,7 +783,7 @@ index ed95c64..c45a93c 100644
          main: root.querySelector(".main"),
          visit: root.querySelector(".visit"),
          caller: root.querySelector(".caller-toggle"),
-@@ -11351,6 +11480,8 @@ function createElements(Base) {
+@@ -11351,6 +11530,8 @@ function createElements(Base) {
        this._callerState = null;
        this._followed = null;
        this._el.caller?.addEventListener("click", () => this._toggleCaller());
@@ -667,7 +792,44 @@ index ed95c64..c45a93c 100644
        this._el.lobby.addEventListener("click", () => this._lobbyAction("open"));
        this._el.fullscreen.addEventListener("click", () => this._toggleFullscreen());
        this._el.board.addEventListener("click", (event) => this._doubleTap(event));
-@@ -11452,7 +11583,14 @@ function createElements(Base) {
+@@ -11384,7 +11565,7 @@ function createElements(Base) {
+         if (!callerAudio.context && Context) callerAudio.context = new Context();
+         callerAudio.context?.resume?.();
+         // Speaking inside the tap keeps browsers from blocking later calls.
+-        this._speak(this._t("caller_on"));
++        if (this._config.caller_pack_only !== true) this._speak(this._t("caller_on"));
+         // Each time the caller is switched on, the pack is asked for anew, with the files
+         // copied there since.
+         this._voiceFor = undefined;
+@@ -11425,14 +11606,24 @@ function createElements(Base) {
+       const words = callerText(call, t);
+       const voice = this._voice;
+       const context = callerAudio.context;
++      // With the pack alone, only its recordings speak: a call or a name it lacks stays silent.
++      const packOnly = this._config.caller_pack_only === true;
+       if (!voice || !context) {
+-        this._speak(words);
++        if (!packOnly) this._speak(words);
+         return;
+       }
+-      const parts = callerSounds(call, (key) => voice.sounds.has(key), t) ?? [{ text: words }];
++      const found = callerSounds(call, (key) => voice.sounds.has(key), t);
++      if (!found && packOnly) return;
++      const parts = (found ?? [{ text: words }]).filter((part) => !packOnly || part.sound);
+       const plan = parts.map((part) => (part.sound ? { url: soundUrl(voice.sounds.get(part.sound)) } : part));
+       const hass = this._hass;
+-      const options = { round: callerVoice.round, lang: voiceLanguage(hass), fetch: (url) => hass.fetchWithAuth(url), context };
++      const options = {
++        round: callerVoice.round,
++        lang: voiceLanguage(hass),
++        fetch: (url) => hass.fetchWithAuth(url),
++        context,
++        packOnly,
++      };
+       callerVoice.queue = callerVoice.queue.then(() => playCall(plan, words, options));
+     }
+ 
+@@ -11452,7 +11643,14 @@ function createElements(Base) {
      }
  
      _speak(text) {
@@ -683,7 +845,7 @@ index ed95c64..c45a93c 100644
      }
  
      _announce(visit, view, tournament) {
-@@ -11500,6 +11638,7 @@ function createElements(Base) {
+@@ -11500,6 +11698,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -691,7 +853,15 @@ index ed95c64..c45a93c 100644
          double_out: !this._state("doubleOut") || on("doubleOut"),
          double_in: on("doubleIn"),
          bull_off: on("bullOff"),
-@@ -11905,6 +12044,13 @@ function createElements(Base) {
+@@ -11510,6 +11709,7 @@ function createElements(Base) {
+           const start = Number(this._hass.states[id]?.state);
+           return Number.isInteger(start) ? start : 0;
+         }),
++        outs: this._outIds().map((id) => this._hass.states[id]?.state),
+         format: this._state("tournamentFormat")?.state,
+         third_place: on("tournamentThird"),
+         random_draw: on("tournamentDraw"),
+@@ -11905,6 +12105,13 @@ function createElements(Base) {
        this.style.setProperty("--ad-accent", cssColor(c.accent_color, "var(--primary-color)"));
        if (overlay) this.style.setProperty("--ad-key", overlay.key);
        if (el.pill) this._showStatus(el.pill, statusText);
@@ -705,7 +875,7 @@ index ed95c64..c45a93c 100644
  
        const visit = this._state("visit");
        const view = gameView((name) => this._state(name));
-@@ -12711,7 +12857,7 @@ function createElements(Base) {
+@@ -12711,7 +12918,7 @@ function createElements(Base) {
          form.addEventListener("value-changed", (event) => {
            event.stopPropagation();
            const config = { ...event.detail.value };
@@ -715,7 +885,7 @@ index ed95c64..c45a93c 100644
            const scoreboard = scoreboardOptions(config);
            if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
 diff --git a/custom_components/homedarts/frontend/text/de.js b/custom_components/homedarts/frontend/text/de.js
-index f2816bd..f4e6ef4 100644
+index f2816bd..73afaf1 100644
 --- a/custom_components/homedarts/frontend/text/de.js
 +++ b/custom_components/homedarts/frontend/text/de.js
 @@ -34,7 +34,7 @@ export default {
@@ -736,7 +906,7 @@ index f2816bd..f4e6ef4 100644
    "practice_game_row": "Spiel",
    "practice_entity": "Übungsspiel {name}",
    "practice_legs_per_day": "Übungslegs pro Tag",
-@@ -226,6 +228,12 @@ export default {
+@@ -226,6 +228,14 @@ export default {
    "player_helper": "Optional. Wähle oder tippe einen Spielernamen für die Doubles dieses Spielers; leer zeigt die Doubles aller Spieler.",
    "full_height": "Bildschirm füllen",
    "show_visit": "Aktuelle Aufnahme anzeigen",
@@ -746,10 +916,21 @@ index f2816bd..f4e6ef4 100644
 +  "takeout_button_helper": "Erscheint, solange das Board auf die Entnahme wartet, und sagt ihm, dass die Scheibe leer ist. Spielstand und Punkte bleiben.",
 +  "caller_tts": "Sprachausgabe von Home Assistant",
 +  "caller_tts_helper": "Optional. Eine Text-to-Speech-Engine wie Piper spricht statt des Browsers, etwa auf Tablets, deren Browser keine Stimme hat.",
++  "caller_pack_only": "Nur das Voice-Pack",
++  "caller_pack_only_helper": "Ansagen und Namen, die das Pack nicht hat, bleiben stumm, statt von einer anderen Stimme gesprochen zu werden.",
    "show_status": "Board-Status anzeigen",
    "fullscreen_button": "Vollbild-Taste",
    "keep_awake": "Bildschirm im Vollbild eingeschaltet lassen",
-@@ -732,6 +740,8 @@ export default {
+@@ -391,6 +401,8 @@ export default {
+   "lobby_options": "Optionen",
+   "lobby_in_mode": "In",
+   "lobby_out_mode": "Out",
++  "lobby_out_game": "Out wie Spiel",
++  "lobby_out_change": "Out-Modus von {name}: {mode}, tippen zum Ändern",
+   "lobby_bull_mode": "Bull",
+   "lobby_straight": "Straight",
+   "lobby_double": "Double",
+@@ -732,6 +744,8 @@ export default {
    "board_settings": "Board-Einstellungen",
    "training_settings": "Trainingseinstellungen",
    "strategy_device_helper": "Optional. Ohne Auswahl zeigt das Dashboard jedes Board.",
@@ -759,7 +940,7 @@ index f2816bd..f4e6ef4 100644
    "strategy_scoreboard_helper": "Optionen der Anzeigetafel in ihrer Ansicht; was du nicht setzt, bleibt beim Standard der Karte.",
    "strategy_overlay": "Ansicht Stream-Overlay",
 diff --git a/custom_components/homedarts/frontend/text/en.js b/custom_components/homedarts/frontend/text/en.js
-index c856b76..f360135 100644
+index c856b76..a01e06c 100644
 --- a/custom_components/homedarts/frontend/text/en.js
 +++ b/custom_components/homedarts/frontend/text/en.js
 @@ -34,7 +34,7 @@ export default {
@@ -780,7 +961,7 @@ index c856b76..f360135 100644
    "practice_game_row": "Game",
    // How the names of practice entities read; the dashboard shows them without the section.
    "practice_entity": "Practice {name}",
-@@ -229,6 +231,12 @@ export default {
+@@ -229,6 +231,14 @@ export default {
    "player_helper": "Optional. Pick or type a player name for that player's doubles; empty shows everybody's.",
    "full_height": "Fill the screen",
    "show_visit": "Show the current visit",
@@ -790,10 +971,21 @@ index c856b76..f360135 100644
 +  "takeout_button_helper": "Shows while the board waits for the takeout and tells it the board is empty. The game and its scores stay.",
 +  "caller_tts": "Home Assistant voice",
 +  "caller_tts_helper": "Optional. A text-to-speech engine such as Piper speaks instead of the browser, as on tablets whose browser has no voice.",
++  "caller_pack_only": "Voice pack only",
++  "caller_pack_only_helper": "Calls and names the pack lacks stay silent instead of being spoken by another voice.",
    "show_status": "Show the board status",
    "fullscreen_button": "Full-screen button",
    "keep_awake": "Keep the screen on in full screen",
-@@ -745,6 +753,8 @@ export default {
+@@ -396,6 +406,8 @@ export default {
+   "lobby_options": "Options",
+   "lobby_in_mode": "In",
+   "lobby_out_mode": "Out",
++  "lobby_out_game": "Out as game",
++  "lobby_out_change": "Out mode of {name}: {mode}, tap to change",
+   "lobby_bull_mode": "Bull",
+   "lobby_straight": "Straight",
+   "lobby_double": "Double",
+@@ -745,6 +757,8 @@ export default {
    "board_settings": "Board settings",
    "training_settings": "Training settings",
    "strategy_device_helper": "Optional. Without a selection, the dashboard shows every board.",
@@ -803,7 +995,7 @@ index c856b76..f360135 100644
    "strategy_scoreboard_helper": "Options of the scoreboard in its view; options left unset keep the card's defaults.",
    "strategy_overlay": "Stream overlay view",
 diff --git a/custom_components/homedarts/frontend/text/es.js b/custom_components/homedarts/frontend/text/es.js
-index 5d8b61b..8a07ada 100644
+index 5d8b61b..326694c 100644
 --- a/custom_components/homedarts/frontend/text/es.js
 +++ b/custom_components/homedarts/frontend/text/es.js
 @@ -34,7 +34,7 @@ export default {
@@ -824,7 +1016,7 @@ index 5d8b61b..8a07ada 100644
    "practice_game_row": "Juego",
    "practice_entity": "{name} de la partida",
    "practice_legs_per_day": "Legs jugados por día",
-@@ -226,6 +228,12 @@ export default {
+@@ -226,6 +228,14 @@ export default {
    "player_helper": "Opcional. Elige o escribe el nombre de un jugador para ver sus dobles; si lo dejas vacío, se muestran los de todos.",
    "full_height": "Ocupar toda la pantalla",
    "show_visit": "Mostrar la tirada actual",
@@ -834,10 +1026,21 @@ index 5d8b61b..8a07ada 100644
 +  "takeout_button_helper": "Aparece mientras la diana espera la retirada y le indica que está vacía. La partida y los puntos se mantienen.",
 +  "caller_tts": "Voz de Home Assistant",
 +  "caller_tts_helper": "Opcional. Un motor de texto a voz como Piper habla en lugar del navegador, como en tabletas cuyo navegador no tiene voz.",
++  "caller_pack_only": "Solo el paquete de voz",
++  "caller_pack_only_helper": "Los anuncios y nombres que el paquete no tiene quedan en silencio en lugar de que los diga otra voz.",
    "show_status": "Mostrar el estado de la diana",
    "fullscreen_button": "Botón de pantalla completa",
    "keep_awake": "Mantener la pantalla encendida en pantalla completa",
-@@ -730,6 +738,8 @@ export default {
+@@ -390,6 +400,8 @@ export default {
+   "lobby_options": "Opciones",
+   "lobby_in_mode": "Entrada",
+   "lobby_out_mode": "Salida",
++  "lobby_out_game": "Salida como el juego",
++  "lobby_out_change": "Modo de salida de {name}: {mode}, toca para cambiar",
+   "lobby_bull_mode": "Bull",
+   "lobby_straight": "Straight",
+   "lobby_double": "Double",
+@@ -730,6 +742,8 @@ export default {
    "board_settings": "Configuración de la diana",
    "training_settings": "Configuración del entrenamiento",
    "strategy_device_helper": "Opcional. Sin selección, el panel de control muestra todas las dianas.",
@@ -847,7 +1050,7 @@ index 5d8b61b..8a07ada 100644
    "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
    "strategy_overlay": "Vista de superposición del stream",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index 6518972..086701a 100644
+index 6518972..c2a7035 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -34,7 +34,7 @@ export default {
@@ -868,7 +1071,7 @@ index 6518972..086701a 100644
    "practice_game_row": "Jeu",
    "practice_entity": "{name} de la partie",
    "practice_legs_per_day": "Manches jouées par jour",
-@@ -226,6 +228,12 @@ export default {
+@@ -226,6 +228,14 @@ export default {
    "player_helper": "Facultatif. Choisissez ou saisissez le nom d'un joueur pour afficher ses doubles\u00a0; si vide, ceux de tous les joueurs sont affichés.",
    "full_height": "Remplir l'écran",
    "show_visit": "Afficher la volée en cours",
@@ -878,10 +1081,21 @@ index 6518972..086701a 100644
 +  "takeout_button_helper": "S'affiche tant que la cible attend le retrait et lui indique qu'elle est vide. La partie et les points restent.",
 +  "caller_tts": "Voix de Home Assistant",
 +  "caller_tts_helper": "Facultatif. Un moteur de synthèse vocale comme Piper parle à la place du navigateur, par exemple sur les tablettes dont le navigateur n'a pas de voix.",
++  "caller_pack_only": "Pack de voix uniquement",
++  "caller_pack_only_helper": "Les annonces et les noms absents du pack restent muets au lieu d'être dits par une autre voix.",
    "show_status": "Afficher l'état de la cible",
    "fullscreen_button": "Bouton plein écran",
    "keep_awake": "Garder l'écran allumé en plein écran",
-@@ -730,6 +738,8 @@ export default {
+@@ -390,6 +400,8 @@ export default {
+   "lobby_options": "Options",
+   "lobby_in_mode": "Entrée",
+   "lobby_out_mode": "Sortie",
++  "lobby_out_game": "Sortie comme le jeu",
++  "lobby_out_change": "Mode de sortie de {name} : {mode}, touchez pour changer",
+   "lobby_bull_mode": "Bull",
+   "lobby_straight": "Straight",
+   "lobby_double": "Double",
+@@ -730,6 +742,8 @@ export default {
    "board_settings": "Paramètres de la cible",
    "training_settings": "Paramètres d'entraînement",
    "strategy_device_helper": "Facultatif. Sans sélection, le tableau de bord affiche toutes les cibles.",
@@ -891,7 +1105,7 @@ index 6518972..086701a 100644
    "strategy_scoreboard_helper": "Options du tableau des scores dans sa vue\u00a0; celles que vous ne définissez pas gardent les valeurs par défaut de la carte.",
    "strategy_overlay": "Vue d'incrustation du stream",
 diff --git a/custom_components/homedarts/frontend/text/nl.js b/custom_components/homedarts/frontend/text/nl.js
-index e32759f..972802f 100644
+index e32759f..dd7aa09 100644
 --- a/custom_components/homedarts/frontend/text/nl.js
 +++ b/custom_components/homedarts/frontend/text/nl.js
 @@ -34,7 +34,7 @@ export default {
@@ -912,7 +1126,7 @@ index e32759f..972802f 100644
    "practice_game_row": "Spel",
    "practice_entity": "Oefenspel {name}",
    "practice_legs_per_day": "Oefenlegs per dag",
-@@ -226,6 +228,12 @@ export default {
+@@ -226,6 +228,14 @@ export default {
    "player_helper": "Optioneel. Kies of typ een spelersnaam voor de dubbels van die speler; laat leeg om die van iedereen te tonen.",
    "full_height": "Scherm vullen",
    "show_visit": "Huidige beurt tonen",
@@ -922,10 +1136,21 @@ index e32759f..972802f 100644
 +  "takeout_button_helper": "Verschijnt zolang het bord op het uitnemen wacht en meldt dat het bord leeg is. Het spel en de punten blijven.",
 +  "caller_tts": "Stem van Home Assistant",
 +  "caller_tts_helper": "Optioneel. Een tekst-naar-spraak-engine zoals Piper spreekt in plaats van de browser, zoals op tablets waarvan de browser geen stem heeft.",
++  "caller_pack_only": "Alleen het stempakket",
++  "caller_pack_only_helper": "Aankondigingen en namen die het pakket niet heeft blijven stil in plaats van door een andere stem gesproken te worden.",
    "show_status": "Bordstatus tonen",
    "fullscreen_button": "Knop voor volledig scherm",
    "keep_awake": "Scherm aan laten bij volledig scherm",
-@@ -730,6 +738,8 @@ export default {
+@@ -390,6 +400,8 @@ export default {
+   "lobby_options": "Opties",
+   "lobby_in_mode": "In",
+   "lobby_out_mode": "Out",
++  "lobby_out_game": "Uit zoals spel",
++  "lobby_out_change": "Uitmodus van {name}: {mode}, tik om te wijzigen",
+   "lobby_bull_mode": "Bull",
+   "lobby_straight": "Straight",
+   "lobby_double": "Double",
+@@ -730,6 +742,8 @@ export default {
    "board_settings": "Bordinstellingen",
    "training_settings": "Trainingsinstellingen",
    "strategy_device_helper": "Optioneel. Zonder selectie toont het dashboard elk bord.",
@@ -2776,10 +3001,10 @@ index e001b21..082daa8 100644
    const pill = $(german, "style").textContent.match(/\.pill \{[^}]*\}/)[0];
    assert.match(pill, /flex-shrink: 0; max-width: 100%;/);
 diff --git a/tests/frontend/caller-voice.test.mjs b/tests/frontend/caller-voice.test.mjs
-index 755914c..303b7e9 100644
+index 755914c..93ada70 100644
 --- a/tests/frontend/caller-voice.test.mjs
 +++ b/tests/frontend/caller-voice.test.mjs
-@@ -436,3 +436,55 @@ test("for a blind player, the pack calls every dart and the route that is left,
+@@ -436,3 +436,99 @@ test("for a blind player, the pack calls every dart and the route that is left,
    tap(card);
    heard.length = 0;
  });
@@ -2835,8 +3060,52 @@ index 755914c..303b7e9 100644
 +  heard.length = 0;
 +  window.fetch = fetch;
 +});
++
++test("with the pack alone, only its recordings speak, and what it lacks stays silent", async () => {
++  // Turning the caller on or off still stops what the browser was saying.
++  const said = async () => (await played()).filter((item) => item !== "cancel");
++  const score = (hass, ...throws) =>
++    update(hass, {
++      ...visit(...throws),
++      ...x01(
++        501 - throws.reduce((sum, item) => sum + item.number * item.multiplier, 0),
++        throws.map((item) => `S${item.number}`)
++      ),
++    });
++  // Without a pack to play, the browser says nothing either, not even that the caller is on.
++  const silent = setup({}, { caller_pack_only: true });
++  tap(silent.card);
++  silent.card.hass = score(silent.hass, T20, T20, T20);
++  assert.deepEqual(await said(), []);
++  tap(silent.card);
++  const { hass, card } = setup(homeAssistant(), { caller_pack_only: true });
++  tap(card);
++  assert.deepEqual(await said(), []);
++  // A score the pack has no file for is left out.
++  let next = score(hass, dart(20, 1), dart(1, 1), dart(1, 1));
++  card.hass = next;
++  assert.deepEqual(await said(), []);
++  // A winner without a sound of their name hears only the pack's call.
++  next = update(next, { ...visit(dart(20, 2)), ...x01(0, ["D20"], { player: 1, name: "Alex", won: true, winner: 1 }) });
++  card.hass = next;
++  assert.deepEqual(await said(), ["matchshot.mp3"]);
++  // A file that cannot be loaded ends its call without the browser's voice, too.
++  next = score(next, dart(20, 3), dart(3, 1), dart(3, 1));
++  card.hass = next;
++  assert.deepEqual(await said(), []);
++  // A sound that cannot play ends its call without the browser's voice.
++  FakeAudioContext.broken = 1;
++  card.hass = update(next, {
++    ...visit(dart(20, 1), dart(20, 1), dart(5, 1)),
++    ...x01(321, ["S20", "S20", "S5"], { bust: true }),
++  });
++  assert.deepEqual(await said(), []);
++  FakeAudioContext.broken = 0;
++  tap(card);
++  heard.length = 0;
++});
 diff --git a/tests/frontend/editors.test.mjs b/tests/frontend/editors.test.mjs
-index 8b01f4a..a1c10df 100644
+index 8b01f4a..cd7f9a6 100644
 --- a/tests/frontend/editors.test.mjs
 +++ b/tests/frontend/editors.test.mjs
 @@ -173,6 +173,7 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
@@ -2847,11 +3116,12 @@ index 8b01f4a..a1c10df 100644
        "show_status",
        "caller",
        "show_summary",
-@@ -185,28 +186,32 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
+@@ -185,28 +186,33 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
        ["call_scores", "call_checkouts", "call_results", "call_sounds", "call_route", "call_target"],
        "call_darts",
        "caller_voice",
 +      "caller_tts",
++      ["caller_pack_only"],
      ],
      [["lobby"], "lobby_games"],
      [["idle"], ["idle_after", "idle_interval"], "idle_panels"],
@@ -2885,7 +3155,7 @@ index 8b01f4a..a1c10df 100644
    assert.equal(caller.schema[0].schema[0].default, true);
    // For blind and low-vision players: every dart, the route and the target, all off by default.
    assert.deepEqual(
-@@ -413,8 +418,12 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -413,8 +419,12 @@ test("the dashboard strategy has an editor with the board and the title", async
    assert.equal(loading.querySelector("ha-form"), null);
    loading.hass = hass;
    const form = loading.querySelector("ha-form");
@@ -2899,7 +3169,7 @@ index 8b01f4a..a1c10df 100644
    // The scoreboard view's options sit in a section of their own, stored under "scoreboard".
    assert.equal(scoreboard.type, "expandable");
    assert.equal(scoreboard.name, "scoreboard");
-@@ -428,20 +437,26 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -428,20 +438,27 @@ test("the dashboard strategy has an editor with the board and the title", async
        ["idle", true],
        ["fullscreen_button", true],
        ["keep_awake", true],
@@ -2912,12 +3182,13 @@ index 8b01f4a..a1c10df 100644
 +  assert.deepEqual(scoreboard.schema[2], { name: "caller_tts", selector: { entity: { filter: { domain: "tts" } } } });
 +  assert.equal(form.computeLabel(scoreboard.schema[2]), "Home Assistant voice");
 +  assert.match(form.computeHelper(scoreboard.schema[2]), /such as Piper/);
++  assert.deepEqual(scoreboard.schema[3].schema.map((field) => [field.name, field.default]), [["caller_pack_only", false]]);
    // The calls for blind and low-vision players, as on the scoreboard card.
 -  assert.equal(scoreboard.schema[2].name, "call_darts");
-+  assert.equal(scoreboard.schema[3].name, "call_darts");
++  assert.equal(scoreboard.schema[4].name, "call_darts");
    assert.deepEqual(
 -    scoreboard.schema[3].schema.map((field) => [field.name, field.default]),
-+    scoreboard.schema[4].schema.map((field) => [field.name, field.default]),
++    scoreboard.schema[5].schema.map((field) => [field.name, field.default]),
      [
        ["call_route", false],
        ["call_target", false],
@@ -2925,12 +3196,12 @@ index 8b01f4a..a1c10df 100644
    );
 -  assert.equal(scoreboard.schema[4].name, "lobby_games");
 -  assert.equal(scoreboard.schema[5].selector.select.options[0].label, "Tournament");
-+  assert.equal(scoreboard.schema[5].name, "lobby_games");
-+  assert.equal(scoreboard.schema[6].selector.select.options[0].label, "Tournament");
++  assert.equal(scoreboard.schema[6].name, "lobby_games");
++  assert.equal(scoreboard.schema[7].selector.select.options[0].label, "Tournament");
    assert.deepEqual(form.data, { type: "custom:homedarts", title: "Darts" });
    assert.equal(form.hass, hass);
    assert.equal(form.computeLabel({ name: "device_id" }), "Board");
-@@ -471,6 +486,16 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -471,6 +488,16 @@ test("the dashboard strategy has an editor with the board and the title", async
    );
    assert.deepEqual(changes, [{ type: "custom:homedarts", device_id: DEVICE }]);
    assert.deepEqual(outside, []);
@@ -2947,7 +3218,7 @@ index 8b01f4a..a1c10df 100644
    // Scoreboard options that are set stay; an empty list or a section without any goes.
    for (const [scoreboard, expected] of [
      [{ caller: true, lobby_games: [], idle_panels: ["clock"] }, { caller: true, idle_panels: ["clock"] }],
-@@ -492,7 +517,7 @@ test("the dashboard strategy has an editor with the board and the title", async
+@@ -492,7 +519,7 @@ test("the dashboard strategy has an editor with the board and the title", async
      assert.deepEqual(changes.at(-1), { type: "custom:homedarts", ...(expected ? { scoreboard: expected } : {}) });
    }
    // The overlay view's own section, stored under "overlay_view", with no choice to switch it off.
@@ -3033,17 +3304,83 @@ index 9c0c119..417f97c 100644
  
  test("accent and highlight colours accept only real colours", (t) => {
 diff --git a/tests/frontend/lobby.test.mjs b/tests/frontend/lobby.test.mjs
-index 8fbbf3b..126628c 100644
+index 8fbbf3b..54a168e 100644
 --- a/tests/frontend/lobby.test.mjs
 +++ b/tests/frontend/lobby.test.mjs
-@@ -169,6 +169,7 @@ test("the choice starts from what the board has set, with every name once", () =
+@@ -169,8 +169,11 @@ test("the choice starts from what the board has set, with every name once", () =
    };
    assert.deepEqual(lobbyChoice(board, ["501", "cricket"]), {
      game: "cricket",
 +    max_players: 4,
      players: ["Alex", "", "Sam"],
      starts: [0, 0, 0],
++    outs: ["game", "game", "game"],
++    own_outs: false,
      botStart: 0,
+     handicap: false,
+     fair_start: false,
+@@ -829,6 +832,8 @@ test("a renamed name or start score field keeps its seat, which its entity tells
+   field("number.dartboard_practice_start_score_player_2", "practice_start", "701", { seat: 2 });
+   // A field that does not tell its seat follows the others.
+   field("number.dartboard_practice_start_score_player_3", "practice_start", "0", {});
++  field("select.dartboard_out_2", "practice_player_out_mode", "straight", { seat: 2 });
++  field("select.dartboard_out_1", "practice_player_out_mode", "game", { seat: 1 });
+   const card = mount("homedarts-scoreboard-card", hass);
+   tap(card, ".lobby-toggle");
+   assert.deepEqual(players(card), ["Alex", "Sam", "Kim"]);
+@@ -836,9 +841,17 @@ test("a renamed name or start score field keeps its seat, which its entity tells
+     $$(card, ".lobby-start b").map((start) => start.textContent),
+     ["301", "701", "501"]
+   );
++  // The Out mode of a seat of its own shows beside its start score, and a tap changes it.
++  assert.deepEqual(
++    $$(card, ".lobby-out").map((out) => [out.textContent, out.classList.contains("own")]),
++    [["Out as game", false], ["Out Straight", true], ["Out as game", false]]
++  );
++  assert.equal($$(card, ".lobby-out")[1].getAttribute("aria-label"), "Out mode of Sam: Out Straight, tap to change");
++  tap(card, '.lobby-out[data-value="2"]');
+   tap(card, ".lobby .start");
+   const [[, , data]] = started(hass);
+   assert.deepEqual([data.players, data.start_scores], [["Alex", "Sam", "Kim"], [301, 701, 0]]);
++  assert.deepEqual(data.out_modes, ["game", "straight", "straight"]);
+ });
+ 
+ test("the new game screen speaks German and names newer games as Home Assistant does", () => {
+@@ -1546,3 +1559,34 @@ test("the new game screen with a fair start and the bot's level passes axe-core'
+   assert.deepEqual(Array.from(result.violations, (rule) => rule.id), []);
+   assert.ok(Array.from(result.passes, (rule) => rule.id).includes("button-name"));
+ });
++
++test("in a match, every player can finish in an Out mode of their own", () => {
++  const board = { game: "501", players: 3, names: ["Andy", "Joshua", "Kim"], outs: ["", "straight", "bogus"] };
++  let choice = lobbyChoice(board, ["501", "cricket"]);
++  assert.deepEqual([choice.outs, choice.own_outs], [["game", "straight", "game"], true]);
++  // A tap goes to the next mode, after master back to the game's.
++  for (const mode of ["double", "master", "game"]) {
++    choice = lobbyChange(choice, "out", 1);
++    assert.equal(choice.outs[1], mode);
++  }
++  choice = lobbyChange(choice, "out", 9);
++  assert.deepEqual(choice.outs, ["game", "game", "game"]);
++  // The mode stays with its player when the order changes, and goes with them.
++  choice = lobbyChange(lobbyChange(choice, "out", 2), "up", 2);
++  assert.deepEqual([choice.players, choice.outs], [["Andy", "Kim", "Joshua"], ["game", "straight", "game"]]);
++  choice = lobbyChange(lobbyChange(choice, "add", "Lea"), "guest");
++  assert.deepEqual(choice.outs, ["game", "straight", "game", "game"]);
++  choice = lobbyChange(choice, "remove", 0);
++  assert.deepEqual(choice.outs, ["straight", "game", "game"]);
++  // The start sends a mode for every seat; all back to the game's still goes, to undo the last.
++  assert.deepEqual(startGameData(choice).out_modes, ["straight", "game", "game"]);
++  assert.deepEqual(startGameData(lobbyChange(choice, "out", 0)).out_modes.slice(0, 1), ["double"]);
++  const plain = lobbyChange(lobbyChange(lobbyChange(choice, "out", 0), "out", 0), "out", 0);
++  assert.deepEqual(startGameData(plain).out_modes, ["game", "game", "game"]);
++  assert.equal("out_modes" in startGameData({ ...plain, own_outs: false }), false);
++  // Neither a tournament nor Cricket sends one; the tournament keeps each player's mode.
++  const tournament = lobbyChange(choice, "mode", "tournament");
++  assert.equal("out_modes" in startGameData(tournament), false);
++  assert.deepEqual(lobbyChange(tournament, "mode", "match").outs.slice(0, 1), ["straight"]);
++  assert.equal("out_modes" in startGameData({ ...choice, game: "cricket" }), false);
++});
 diff --git a/tests/frontend/more-players.test.mjs b/tests/frontend/more-players.test.mjs
 new file mode 100644
 index 0000000..dcb24bc
