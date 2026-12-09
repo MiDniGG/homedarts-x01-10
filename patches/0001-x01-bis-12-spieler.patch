@@ -1050,7 +1050,7 @@ index 5d8b61b..326694c 100644
    "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
    "strategy_overlay": "Vista de superposición del stream",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index 6518972..c2a7035 100644
+index 6518972..ef8f3ae 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -34,7 +34,7 @@ export default {
@@ -1091,7 +1091,7 @@ index 6518972..c2a7035 100644
    "lobby_in_mode": "Entrée",
    "lobby_out_mode": "Sortie",
 +  "lobby_out_game": "Sortie comme le jeu",
-+  "lobby_out_change": "Mode de sortie de {name} : {mode}, touchez pour changer",
++  "lobby_out_change": "Mode de sortie de {name}\u00a0: {mode}, touchez pour changer",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
