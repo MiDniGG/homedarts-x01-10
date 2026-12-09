@@ -538,6 +538,24 @@
           "50_50": "50/50"
         }
       },
+      "practice_player_in_mode": {
+        "name": "Practice in mode player {number}",
+        "state": {
+          "game": "As game",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_player_out_mode": {
+        "name": "Practice out mode player {number}",
+        "state": {
+          "game": "As game",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
       "weekly_report_day": {
         "name": "Weekly report day",
         "state": {
@@ -1058,6 +1076,12 @@
     "unwinnable_start": {
       "message": "A start score of 3 cannot be checked out with double or master in and double or master out, unless both are master: the only darts that open it, D1 and T1, leave 1 or end on a treble. Choose another start score, or other in and out modes."
     },
+    "invalid_seat_mode": {
+      "message": "An In or Out mode of a player is game, straight, double or master."
+    },
+    "too_many_seat_modes": {
+      "message": "The In or Out modes name {modes} values, but only {players} players have one of their own. Give at most one mode per player, in throwing order, for players 1 to 4."
+    },
     "export_limit": {
       "message": "{count} exports were written in the last hour, as many as the integration writes. Try again later."
     },
@@ -1531,6 +1555,14 @@
         "fair_start": {
           "name": "Fair start",
           "description": "X01: every player starts from the score that their average of the last 30 legs is worth against the strongest player, who keeps the game's score, as does a player without legs yet. The bot counts by its level, a team by the average of its partners. Not together with start scores."
+        },
+        "in_modes": {
+          "name": "In modes",
+          "description": "X01: an In mode of their own for players 1 to 4 in throwing order, game, straight, double or master, for example double and straight; game, or a missing mode, plays the game's In mode."
+        },
+        "out_modes": {
+          "name": "Out modes",
+          "description": "X01: an Out mode of their own for players 1 to 4 in throwing order, game, straight, double or master, for example double and straight, so that a child plays straight out; game, or a missing mode, plays the game's Out mode."
         },
         "holes": {
           "name": "Golf holes",

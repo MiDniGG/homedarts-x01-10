@@ -198,6 +198,18 @@ start_game:
       required: false
       selector:
         boolean: {}
+    in_modes:
+      required: false
+      example: "[double, straight]"
+      selector:
+        text:
+          multiple: true
+    out_modes:
+      required: false
+      example: "[double, straight]"
+      selector:
+        text:
+          multiple: true
     holes:
       required: false
       selector:

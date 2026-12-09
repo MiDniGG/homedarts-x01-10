@@ -92,6 +92,8 @@ export default {
   "score_sets": "Sätze",
   "practice_names": "Spielernamen",
   "practice_starts": "Startpunkte (Handicap)",
+  "practice_modes": "In- und Out-Modus pro Spieler",
+  "own_rule": "Eigene Regel",
   "practice_game_row": "Spiel",
   "practice_entity": "Übungsspiel {name}",
   "practice_legs_per_day": "Übungslegs pro Tag",

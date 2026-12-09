@@ -331,15 +331,27 @@ class X01Mode(MatchMode):
             if player.remaining > start or not left:
                 player.new_leg(start, self.slots())
 
-    def rules(self) -> dict[str, Any]:
-        """The X01 rules of the leg, for its events."""
+    def in_mode(self, index: int | None = None) -> str:
+        """The In mode of a seat, by default of the player at the board: the
+        seat's own or the game's, see PracticeGame.mode_of."""
         match = self.match
+        return match.mode_of(match.current if index is None else index, "in_mode")
+
+    def out_mode(self, index: int | None = None) -> str:
+        """The Out mode of a seat, by default of the player at the board."""
+        match = self.match
+        return match.mode_of(match.current if index is None else index, "out_mode")
+
+    def rules(self, index: int) -> dict[str, Any]:
+        """The X01 rules of the leg for the player in a seat, for its events:
+        statistics and records count a checkout with the player's Out mode."""
+        in_mode, out_mode = self.in_mode(index), self.out_mode(index)
         return {
-            "double_out": match.double_out,
-            "double_in": match.double_in,
-            "out_mode": match.out_mode,
-            "in_mode": match.in_mode,
-            "bull_mode": match.bull_mode,
+            "double_out": out_mode == DOUBLE,
+            "double_in": in_mode == DOUBLE,
+            "out_mode": out_mode,
+            "in_mode": in_mode,
+            "bull_mode": self.match.bull_mode,
         }
 
     def _opening(self) -> int:
@@ -348,10 +360,11 @@ class X01Mode(MatchMode):
         match = self.match
         player = match.players[match.current]
         thrown = match._scoring()
-        if match.in_mode == STRAIGHT or player.opened:
+        in_mode = self.in_mode()
+        if in_mode == STRAIGHT or player.opened:
             return 0
         return next(
-            (index for index, dart in enumerate(thrown) if fits(dart, match.in_mode)),
+            (index for index, dart in enumerate(thrown) if fits(dart, in_mode)),
             len(thrown),
         )
 
@@ -361,7 +374,7 @@ class X01Mode(MatchMode):
         start = match.players[match.current].remaining
         opening = self._opening()
         remaining, outcome, darts = evaluate_visit(
-            start, match._scoring()[opening:], match.out_mode, match.bull_mode
+            start, match._scoring()[opening:], self.out_mode(), match.bull_mode
         )
         return remaining, outcome, opening + darts
 
@@ -371,7 +384,7 @@ class X01Mode(MatchMode):
         match = self.match
         if (
             not match.personal_routes
-            or match.out_mode == STRAIGHT
+            or self.out_mode() == STRAIGHT
             or (match.current == match.bot_seat)
         ):
             return ()
@@ -384,7 +397,7 @@ class X01Mode(MatchMode):
         """The checkout route, over the player's strongest doubles if wanted."""
         match = self.match
         return checkout(
-            remaining, darts, match.out_mode, self._preferred(), match.bull_mode
+            remaining, darts, self.out_mode(), self._preferred(), match.bull_mode
         )
 
     def _setup(self, remaining: int, darts: int) -> dict[str, Any] | None:
@@ -392,7 +405,7 @@ class X01Mode(MatchMode):
         master out."""
         match = self.match
         plan = setup(
-            remaining, darts, self._preferred(), match.out_mode, match.bull_mode
+            remaining, darts, self._preferred(), self.out_mode(), match.bull_mode
         )
         return {"route": " ".join(plan.route), "leave": plan.leave} if plan else None
 
@@ -417,7 +430,7 @@ class X01Mode(MatchMode):
                 "average": _average(start, leg_darts),
                 "checkout": player.remaining,
                 "start": start,
-                **self.rules(),
+                **self.rules(current),
             },
             {
                 "average": _average(
@@ -443,15 +456,16 @@ class X01Mode(MatchMode):
         player = match.players[match.current]
         start = player.remaining
         count = VISIT_DARTS if darts is None else darts
+        out_mode = self.out_mode()
         made = visit_darts(
             start,
             points,
             count,
-            match.out_mode,
-            opening=STRAIGHT if player.opened else match.in_mode,
+            out_mode,
+            opening=STRAIGHT if player.opened else self.in_mode(),
             bull_mode=match.bull_mode,
         )
-        rules = (match.out_mode, match.bull_mode)
+        rules = (out_mode, match.bull_mode)
         # Asked for as a checkout, what is left without a finish is no bust.
         if checkout and (
             made is None or evaluate_visit(start, made, *rules)[1] != "won"
@@ -465,7 +479,7 @@ class X01Mode(MatchMode):
         won = outcome == "won"
         if at_double is None:
             at_double = int(won)
-        if not match.double_out:
+        if out_mode != DOUBLE:
             at_double = 0
         elif at_double > count or (won and not at_double):
             raise VisitRefused("visit_at_double", darts=str(count))
@@ -494,7 +508,7 @@ class X01Mode(MatchMode):
         player.points += scored
         player.match_darts += darts
         player.match_points += scored
-        if match.in_mode != STRAIGHT and opening < darts and outcome != "bust":
+        if self.in_mode() != STRAIGHT and opening < darts and outcome != "bust":
             player.opened = True
         match.profiles.visit(match._name(current), scored, now)
         match.tallies[current].visit(scored)
@@ -532,9 +546,10 @@ class X01Mode(MatchMode):
         match = self.match
         attempts: list[tuple[str, bool]] = []
         running = player.remaining
+        double_out = self.out_mode() == DOUBLE
         for index, dart in enumerate(match._thrown()[:darts]):
             points = score(dart, match.bull_mode) if index >= opening else 0
-            counts = match.double_out and index >= opening
+            counts = double_out and index >= opening
             if dart.get("total"):
                 # A visit entered as its score says itself which darts were
                 # thrown at a double, though not at which.
@@ -570,7 +585,7 @@ class X01Mode(MatchMode):
                 "first9_darts": sum(player.first9_darts for player in players),
                 "at_double": sum(player.at_double for player in players),
                 "checkouts": int(
-                    checked_out and match.double_out and match.current != seat
+                    checked_out and self.out_mode() == DOUBLE and match.current != seat
                 ),
             },
         )
@@ -619,7 +634,7 @@ class X01Mode(MatchMode):
                 "remaining": player.remaining,
                 "rounds": rounds,
                 "start": self.start(winner),
-                **self.rules(),
+                **self.rules(winner),
             },
             {
                 "average": _average(
@@ -637,7 +652,7 @@ class X01Mode(MatchMode):
         where to aim when none is in reach."""
         match = self.match
         up = match.players[match.current]
-        if not (up.opened or match.in_mode == STRAIGHT):
+        if not (up.opened or self.in_mode() == STRAIGHT):
             return {**super().turn_details(), "remaining": up.remaining}
         route = self._route(up.remaining, 3)
         return {
@@ -654,7 +669,7 @@ class X01Mode(MatchMode):
         side = match._side(match.current)
         # A bust takes an opening double of the visit back.
         opened = (
-            match.in_mode == STRAIGHT
+            self.in_mode() == STRAIGHT
             or player.opened
             or (self._opening() < thrown and outcome != "bust")
         )
@@ -697,8 +712,11 @@ class X01Mode(MatchMode):
                     "remaining": remaining if index in side else item.remaining,
                     "opened": opened
                     if index in side
-                    else item.opened or match.in_mode == STRAIGHT,
+                    else item.opened or self.in_mode(index) == STRAIGHT,
                     "start": self.start(index),
+                    # The player's own In and Out mode, or the game's.
+                    "in_mode": self.in_mode(index),
+                    "out_mode": self.out_mode(index),
                     "legs": item.legs,
                     "sets": item.sets,
                     "match_legs": item.match_legs,
@@ -727,8 +745,8 @@ class X01Mode(MatchMode):
             else _average(start, darts),
             "checkout": None if rounds else match.players[match.current].remaining,
             "start": start,
-            "double_out": match.double_out,
-            "double_in": match.double_in,
+            "double_out": self.out_mode() == DOUBLE,
+            "double_in": self.in_mode() == DOUBLE,
             **({"rounds": rounds} if rounds else {}),
         }
 
@@ -744,8 +762,8 @@ class X01Mode(MatchMode):
             "first9_points": player.first9_points,
             "first9_darts": player.first9_darts,
             "at_double": player.at_double,
-            "double_out": match.double_out,
-            "double_in": match.double_in,
+            "double_out": self.out_mode(index) == DOUBLE,
+            "double_in": self.in_mode(index) == DOUBLE,
             "start": self.start(index),
             "checkout": player.remaining
             if index == match.current and not rounds
@@ -776,12 +794,12 @@ class X01Mode(MatchMode):
         match = self.match
         player = match.players[match.current]
         opening = (
-            None if player.opened or match.in_mode == STRAIGHT else self._opening()
+            None if player.opened or self.in_mode() == STRAIGHT else self._opening()
         )
         aims = x01_aims(
             player.remaining,
             thrown,
-            match.out_mode,
+            self.out_mode(),
             opening,
             self._route,
             match.bull_mode,

@@ -538,6 +538,24 @@
           "50_50": "50/50"
         }
       },
+      "practice_player_in_mode": {
+        "name": "Mode d'entrée du joueur {number} de la partie",
+        "state": {
+          "game": "Comme le jeu",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_player_out_mode": {
+        "name": "Mode de sortie du joueur {number} de la partie",
+        "state": {
+          "game": "Comme le jeu",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
       "weekly_report_day": {
         "name": "Jour du rapport hebdomadaire",
         "state": {
@@ -1058,6 +1076,12 @@
     "unwinnable_start": {
       "message": "Un score de départ de 3 ne peut pas être fini avec une entrée et une sortie double ou master, sauf si les deux sont master\u00a0: les seules fléchettes qui l'ouvrent, D1 et T1, laissent 1 ou finissent sur un triple. Choisissez un autre score de départ, ou d'autres modes d'entrée et de sortie."
     },
+    "invalid_seat_mode": {
+      "message": "Le mode d'entrée ou de sortie d'un joueur est game, straight, double ou master."
+    },
+    "too_many_seat_modes": {
+      "message": "Les modes d'entrée ou de sortie comptent {modes} valeurs, mais seuls {players} joueurs en ont un propre. Indiquez au plus un mode par joueur, dans l'ordre de lancer, pour les joueurs 1 à 4."
+    },
     "export_limit": {
       "message": "{count} exports ont été écrits au cours de la dernière heure, le maximum pour l'intégration. Réessayez plus tard."
     },
@@ -1531,6 +1555,14 @@
         "fair_start": {
           "name": "Départ équitable",
           "description": "X01\u00a0: chaque joueur part du score que vaut sa moyenne des 30 dernières manches face au joueur le plus fort, qui garde le score de départ du jeu, tout comme un joueur sans manche. Le bot compte pour son niveau, une équipe pour la moyenne de ses deux joueurs. Pas en même temps que les scores de départ."
+        },
+        "in_modes": {
+          "name": "Modes d'entrée",
+          "description": "X01\u00a0: un mode d'entrée propre aux joueurs 1 à 4 dans l'ordre de lancer, game, straight, double ou master, par exemple double et straight\u00a0; avec game ou sans mode, le joueur suit le mode d'entrée du jeu."
+        },
+        "out_modes": {
+          "name": "Modes de sortie",
+          "description": "X01\u00a0: un mode de sortie propre aux joueurs 1 à 4 dans l'ordre de lancer, game, straight, double ou master, par exemple double et straight, pour qu'un enfant joue en sortie straight\u00a0; avec game ou sans mode, le joueur suit le mode de sortie du jeu."
         },
         "holes": {
           "name": "Trous de Golf",

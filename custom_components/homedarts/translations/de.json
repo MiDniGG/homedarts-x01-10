@@ -538,6 +538,24 @@
           "50_50": "50/50"
         }
       },
+      "practice_player_in_mode": {
+        "name": "Übungsspiel In-Modus Spieler {number}",
+        "state": {
+          "game": "Wie Spiel",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_player_out_mode": {
+        "name": "Übungsspiel Out-Modus Spieler {number}",
+        "state": {
+          "game": "Wie Spiel",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
       "weekly_report_day": {
         "name": "Tag des Wochenberichts",
         "state": {
@@ -1058,6 +1076,12 @@
     "unwinnable_start": {
       "message": "Startpunkte von 3 lassen sich mit Double- oder Master-In und Double- oder Master-Out nicht auschecken, außer beide sind Master: Die einzigen Darts, die eröffnen, D1 und T1, lassen 1 übrig oder enden auf einem Triple. Wähle andere Startpunkte oder andere In- und Out-Modi."
     },
+    "invalid_seat_mode": {
+      "message": "Der In- oder Out-Modus eines Spielers ist game, straight, double oder master."
+    },
+    "too_many_seat_modes": {
+      "message": "Die In- oder Out-Modi nennen {modes} Werte, aber nur {players} Spieler haben einen eigenen. Gib höchstens einen Modus pro Spieler an, in Wurfreihenfolge, für die Spieler 1 bis 4."
+    },
     "export_limit": {
       "message": "In der letzten Stunde wurden {count} Exporte geschrieben, mehr schreibt die Integration nicht. Versuche es später erneut."
     },
@@ -1531,6 +1555,14 @@
         "fair_start": {
           "name": "Fairer Start",
           "description": "X01: Jeder Spieler startet mit den Punkten, die sein Average der letzten 30 Legs gegen den stärksten Spieler wert ist. Der stärkste Spieler behält die Startpunkte des Spiels, ebenso ein Spieler ohne Legs. Der Bot zählt mit seiner Stärke, ein Team mit dem Average beider Partner. Nicht zusammen mit Startpunkten."
+        },
+        "in_modes": {
+          "name": "In-Modi",
+          "description": "X01: ein eigener In-Modus für die Spieler 1 bis 4 in Wurfreihenfolge, game, straight, double oder master, zum Beispiel double und straight; game oder ein fehlender Modus spielt den In-Modus des Spiels."
+        },
+        "out_modes": {
+          "name": "Out-Modi",
+          "description": "X01: ein eigener Out-Modus für die Spieler 1 bis 4 in Wurfreihenfolge, game, straight, double oder master, zum Beispiel double und straight, damit ein Kind Straight-Out spielt; game oder ein fehlender Modus spielt den Out-Modus des Spiels."
         },
         "holes": {
           "name": "Golf-Löcher",

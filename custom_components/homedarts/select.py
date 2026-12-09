@@ -1,5 +1,6 @@
-"""Camera standby of the Board Manager, the practice game, the X01 rules, Golf
-holes, the report day and the tournament."""
+"""Camera standby of the Board Manager, the practice game, the X01 rules and
+the players' own In and Out modes, Golf holes, the report day and the
+tournament."""
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
@@ -14,7 +15,7 @@ from .games_coordinator import AutodartsGamesCoordinator
 from .local_api import STANDBY_MINUTES
 from .local_coordinator import AutodartsLocalCoordinator
 from .party import GOLF_HOLES, WORLD_ORDERS
-from .practice import GAME_OPTIONS
+from .practice import GAME_OPTIONS, MAX_PLAYERS, SEAT_MODES, SEAT_RULES
 from .report import WEEKDAYS
 from .runtime import AutodartsConfigEntry
 from .scoring import BULL_MODES, MODES
@@ -42,6 +43,11 @@ async def async_setup_entry(
             *(
                 AutodartsX01Rule(coordinator, rule)
                 for rule in ("in_mode", "out_mode", "bull_mode")
+            ),
+            *(
+                AutodartsSeatRule(coordinator, rule, index)
+                for rule in SEAT_RULES
+                for index in range(MAX_PLAYERS)
             ),
             AutodartsGolfHoles(coordinator),
             AutodartsWorldOrder(coordinator),
@@ -138,6 +144,45 @@ class AutodartsX01Rule(AutodartsStoredEntity, SelectEntity):
                 translation_domain=DOMAIN, translation_key="unwinnable_start"
             )
         await self.coordinator.async_set_x01_rule(self._rule, option)
+
+
+class AutodartsSeatRule(AutodartsStoredEntity, SelectEntity):
+    """A player's own In or Out mode of X01, or game for the game's, as one
+    player plays double out and a child straight out; the first four seats
+    have one, like their start scores.
+
+    As the game's rule: the Out mode applies from the next leg once darts of a
+    leg count; another In mode starts the match anew.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+    # The seat never changes, so the history needs it not.
+    _unrecorded_attributes = frozenset({"seat"})
+
+    def __init__(
+        self, coordinator: AutodartsGamesCoordinator, rule: str, index: int
+    ) -> None:
+        super().__init__(coordinator, f"practice_{rule}_{index + 1}")
+        self._attr_options = list(SEAT_MODES)
+        self._attr_translation_key = f"practice_player_{rule}"
+        self._attr_translation_placeholders = {"number": str(index + 1)}
+        # The card finds the seat of a mode here, as of a start score.
+        self._attr_extra_state_attributes = {"seat": index + 1}
+        self._rule, self._index = rule, index
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.games.practice.seat_rule(self._index, self._rule)
+
+    async def async_select_option(self, option: str) -> None:
+        practice = self.coordinator.games.practice
+        modes = [practice.seat_rule(index, self._rule) for index in range(MAX_PLAYERS)]
+        modes[self._index] = option
+        if practice.unwinnable(seats={self._rule: modes}):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="unwinnable_start"
+            )
+        await self.coordinator.async_set_seat_rule(self._index, self._rule, option)
 
 
 class AutodartsGolfHoles(AutodartsStoredEntity, SelectEntity):

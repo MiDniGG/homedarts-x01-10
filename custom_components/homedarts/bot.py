@@ -432,14 +432,23 @@ def aim_dart(snapshot: dict[str, Any]) -> Aim:
                 snapshot["game"] == "cut_throat",
             )
         )
+    # The bot's seat may play an In and Out mode of its own, as its score says.
+    seat: dict[str, Any] = next(
+        (
+            score
+            for score in snapshot.get("scores") or []
+            if score.get("player") == snapshot.get("player")
+        ),
+        {},
+    )
     return Aim(
         x01_aim(
             snapshot["remaining"],
             BOT_DARTS - thrown,
-            snapshot.get("out_mode", DOUBLE),
+            seat.get("out_mode", snapshot.get("out_mode", DOUBLE)),
             STRAIGHT
             if snapshot.get("opened") is not False
-            else snapshot.get("in_mode", DOUBLE),
+            else seat.get("in_mode", snapshot.get("in_mode", DOUBLE)),
             snapshot.get("bull_mode", BULL_25_50),
         )
     )

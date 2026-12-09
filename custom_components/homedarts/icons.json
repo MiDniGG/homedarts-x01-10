@@ -162,6 +162,12 @@
       "practice_bull_mode": {
         "default": "mdi:bullseye-arrow"
       },
+      "practice_player_in_mode": {
+        "default": "mdi:account-arrow-right"
+      },
+      "practice_player_out_mode": {
+        "default": "mdi:account-arrow-left"
+      },
       "weekly_report_day": {
         "default": "mdi:calendar-week-begin"
       },

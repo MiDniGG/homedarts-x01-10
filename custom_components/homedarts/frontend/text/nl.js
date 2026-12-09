@@ -92,6 +92,8 @@ export default {
   "score_sets": "Sets",
   "practice_names": "Spelersnamen",
   "practice_starts": "Startscores (handicap)",
+  "practice_modes": "In- en out-modus per speler",
+  "own_rule": "Eigen regel",
   "practice_game_row": "Spel",
   "practice_entity": "Oefenspel {name}",
   "practice_legs_per_day": "Oefenlegs per dag",

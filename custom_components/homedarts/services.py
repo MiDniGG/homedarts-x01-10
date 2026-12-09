@@ -40,6 +40,7 @@ from .manual import parse_bed
 from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, PARTY_GAMES, WORLD_ORDERS
 from .positions import MAX_DISTANCE
 from .practice import (
+    FOLLOW_GAME,
     GAME_OPTIONS,
     MAX_LEGS,
     MAX_PLAYERS,
@@ -47,9 +48,12 @@ from .practice import (
     MODE_ALIASES,
     PARTY_PLAYERS,
     ROUND_LIMIT,
+    SEAT_MODES,
+    SEAT_RULES,
     TEAM_PLAYERS,
     UNWINNABLE_START,
     PracticeGame,
+    seat_mode,
     unwinnable_rules,
     valid_start,
 )
@@ -109,6 +113,7 @@ BED_ECHO = 20
 # Numbers and beds are checked in the handlers, which explain a wrong value in
 # the language of the user; the schemas only make them numbers and texts.
 START_SCORES = vol.All(cv.ensure_list, [vol.Coerce(int)])
+SEAT_MODE_LIST = vol.All(cv.ensure_list, [cv.string])
 BED = vol.All(cv.string, vol.Length(min=1, max=255))
 
 
@@ -141,6 +146,8 @@ START_GAME_SCHEMA = vol.Schema(
         vol.Optional("three_in_a_bed"): cv.boolean,
         vol.Exclusive("start_scores", "start_scores"): START_SCORES,
         vol.Exclusive("fair_start", "start_scores"): cv.boolean,
+        vol.Optional("in_modes"): SEAT_MODE_LIST,
+        vol.Optional("out_modes"): SEAT_MODE_LIST,
         vol.Optional("holes"): vol.All(vol.Coerce(int), vol.In(GOLF_HOLES)),
         vol.Optional("rounds"): vol.All(
             vol.Coerce(int), vol.Range(min=1, max=MAX_ROUNDS)
@@ -607,12 +614,13 @@ def _check_starts(
     seats: int,
     teams: bool = False,
     x01: bool = False,
-    unwinnable: bool = False,
+    unwinnable: bool | list[bool] = False,
     current: list[int] | None = None,
 ) -> None:
     """Start scores of 0 or 2 to 1001, one per seat or, for teams, one per team;
     with unwinnable In and Out modes, such as double in and double out, a start
-    score of 3 cannot be won."""
+    score of 3 cannot be won. `unwinnable` says it for every seat, or seat by
+    seat for those with modes of their own."""
     for start in starts or []:
         if not valid_start(start):
             raise _invalid("invalid_start_score")
@@ -627,8 +635,26 @@ def _check_starts(
     # Unset start scores stay as they are; a team plays from its first player's.
     playing = (current or []) if starts is None else starts
     used = playing[: TEAM_PLAYERS // 2 if teams else seats]
-    if x01 and unwinnable and UNWINNABLE_START in used:
+    lost = unwinnable if isinstance(unwinnable, list) else [unwinnable] * len(used)
+    if x01 and any(
+        start == UNWINNABLE_START and lost[index] for index, start in enumerate(used)
+    ):
         raise _invalid("unwinnable_start")
+
+
+def _check_seat_modes(call: ServiceCall, seats: int) -> None:
+    """The players' own In and Out modes: game, straight, double or master,
+    one per seat, for the first four seats, which have a start score of their
+    own."""
+    owned = min(seats, MAX_PLAYERS)
+    for key in SEAT_RULES.values():
+        modes: list[str] = call.data.get(key, [])
+        if not all(mode in SEAT_MODES for mode in modes):
+            raise _invalid("invalid_seat_mode")
+        if len(modes) > owned:
+            raise _invalid(
+                "too_many_seat_modes", modes=str(len(modes)), players=str(owned)
+            )
 
 
 def _check_players(
@@ -702,12 +728,28 @@ def _modes(call: ServiceCall) -> dict[str, str]:
     }
 
 
-def _unwinnable(call: ServiceCall, practice: PracticeGame) -> bool:
-    """Whether the In and Out mode, as the call sets them or as they are,
-    cannot win a start score of 3."""
+def _unwinnable(call: ServiceCall, practice: PracticeGame) -> list[bool]:
+    """Seat by seat, whether the In and Out mode, as the call sets them or as
+    they are, cannot win a start score of 3: the seat's own, or the game's.
+    A list of own modes leaves the seats after it to the game's, as the
+    action sets them."""
     modes = {"in_mode": practice.rule("in_mode"), "out_mode": practice.rule("out_mode")}
     modes.update(_modes(call))
-    return unwinnable_rules(modes["in_mode"], modes["out_mode"])
+    own: dict[str, list[str]] = {}
+    for rule, key in SEAT_RULES.items():
+        given: list[str] | None = call.data.get(key)
+        own[rule] = [
+            (given[index] if index < len(given) else FOLLOW_GAME)
+            if given is not None
+            else practice.seat_rule(index, rule)
+            for index in range(MAX_PLAYERS)
+        ]
+    return [
+        unwinnable_rules(
+            *(seat_mode(own[rule][index], modes[rule]) for rule in SEAT_RULES)
+        )
+        for index in range(MAX_PLAYERS)
+    ]
 
 
 @callback
@@ -754,6 +796,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         paired = game.isdigit() or game in CRICKET_GAMES
         # The bot's seat, after the players, has a start score, too.
         seats = (len(names) if names else practice.humans) + int(level > 0 and paired)
+        _check_seat_modes(call, seats)
         _check_starts(
             call.data.get("start_scores"),
             seats,
@@ -786,6 +829,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             halve_on_miss=call.data.get("halve_on_miss"),
             order=call.data.get("order"),
             target_score=call.data.get("target_score"),
+            in_modes=call.data.get("in_modes"),
+            out_modes=call.data.get("out_modes"),
         )
         return game
 

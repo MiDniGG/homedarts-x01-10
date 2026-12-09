@@ -538,6 +538,11 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.games.set_x01_rule(rule, value)
         await self._async_changed()
 
+    async def async_set_seat_rule(self, index: int, rule: str, value: str) -> None:
+        """See BoardGames.set_seat_rule."""
+        self.games.set_seat_rule(index, rule, value)
+        await self._async_changed()
+
     async def async_set_start_score(self, index: int, start: int) -> None:
         """A player's own X01 start score, 0 for the game's; a new match."""
         self.games.practice.set_start(index, start)

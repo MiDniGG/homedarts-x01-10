@@ -93,6 +93,8 @@ export default {
   "score_sets": "Sets",
   "practice_names": "Player names",
   "practice_starts": "Start scores (handicap)",
+  "practice_modes": "In and out modes per player",
+  "own_rule": "Own rule",
   "practice_game_row": "Game",
   // How the names of practice entities read; the dashboard shows them without the section.
   "practice_entity": "Practice {name}",

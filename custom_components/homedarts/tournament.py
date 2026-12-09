@@ -1366,6 +1366,9 @@ class TournamentDirector:
         # its matches count the outer bull 25 and have no round limit.
         practice.out_mode_next = None
         practice.bull_mode, practice.max_rounds = BULL_25_50, 0
+        # Every player plays the rules of the tournament: the seats' own In and
+        # Out modes wait with the other settings for the end of the tournament.
+        practice.follow_game()
         for slot in range(len(practice.names)):
             practice.set_name(slot, names[slot] if slot < len(names) else "")
             entrant = entrants[slot] if slot < len(entrants) else None

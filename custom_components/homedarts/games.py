@@ -26,7 +26,7 @@ from .manual import ManualDarts
 from .modes import VisitRefused
 from .moments import stamp
 from .plans import PlanRunner
-from .practice import MAX_PLAYERS, TEAM_PLAYERS, PracticeGame
+from .practice import FOLLOW_GAME, MAX_PLAYERS, TEAM_PLAYERS, PracticeGame
 from .profiles import clean_name, valid_name
 from .progress import Progress
 from .quality import DetectionQuality
@@ -728,6 +728,13 @@ class BoardGames:
         if self.practice.set_rule(rule, value) and rule != "out_mode":
             self.practice.new_match()
 
+    def set_seat_rule(self, index: int, rule: str, value: str) -> None:
+        """A seat's own In or Out mode of X01, as the game's rule: the Out mode
+        until the first dart of a leg, otherwise from the next leg; another In
+        mode starts the match anew."""
+        if self.practice.set_seat_rule(index, rule, value) and rule != "out_mode":
+            self.practice.new_match()
+
     def delete_player(self, name: str) -> bool:
         """Forget a player profile, and the name in the records, the player
         slots and the next tournament; False when there is no profile by that
@@ -798,10 +805,14 @@ class BoardGames:
         halve_on_miss: bool | None = None,
         order: str | None = None,
         target_score: int | None = None,
+        in_modes: list[str] | None = None,
+        out_modes: list[str] | None = None,
     ) -> None:
         """Set up a practice game in one step; unset values stay as they are.
         Double in and double out set the In and Out mode to double or straight.
-        A fair start sets the start scores of an X01 game from the averages."""
+        A fair start sets the start scores of an X01 game from the averages.
+        The seats' own In and Out modes, like the start scores, follow the
+        game's for every seat a list leaves out."""
         practice = self.practice
         if names and not all(valid_name(name) for name in names):
             raise ActionRefused("invalid_player_name")
@@ -844,6 +855,11 @@ class BoardGames:
             for index in range(len(practice.starts)):
                 own = start_scores[index] if index < len(start_scores) else 0
                 practice.set_start(index, own)
+        for rule, modes in (("in_mode", in_modes), ("out_mode", out_modes)):
+            if modes is not None:
+                for index in range(MAX_PLAYERS):
+                    mode = modes[index] if index < len(modes) else FOLLOW_GAME
+                    practice.set_seat_rule(index, rule, mode)
         practice.set_rounds(holes, rounds)
         practice.set_format(legs, sets)
         # The players besides the bot, counted before a new level of the bot

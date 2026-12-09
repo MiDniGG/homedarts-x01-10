@@ -92,6 +92,8 @@ export default {
   "score_sets": "Sets",
   "practice_names": "Noms des joueurs",
   "practice_starts": "Scores de départ (handicap)",
+  "practice_modes": "Modes d'entrée et de sortie par joueur",
+  "own_rule": "Règle propre",
   "practice_game_row": "Jeu",
   "practice_entity": "{name} de la partie",
   "practice_legs_per_day": "Manches jouées par jour",

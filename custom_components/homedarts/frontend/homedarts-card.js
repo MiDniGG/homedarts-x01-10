@@ -1161,6 +1161,9 @@ const inModeOf = (board) =>
 const outModeOf = (board) =>
   X01_MODES.includes(board.out_mode) ? board.out_mode : board.double_out === false ? "straight" : "double";
 
+// A player's own In or Out mode in X01, which the integration names beside the game's.
+const playerMode = (mode) => (X01_MODES.includes(mode) ? mode : null);
+
 // The practice leg of the remaining-score sensor, or null without a game.
 function practiceView(state) {
   if (!usable(state)) return null;
@@ -1180,6 +1183,8 @@ function practiceView(state) {
       legs: finite(score.legs) ?? 0,
       sets: finite(score.sets) ?? 0,
       average: finite(score.average),
+      inMode: playerMode(score.in_mode),
+      outMode: playerMode(score.out_mode),
     }));
   return {
     game: finite(attributes.game),
@@ -1217,7 +1222,22 @@ function practiceView(state) {
 
 // The highest score that ends a leg: two trebles 20 and the bull with double out, or
 // three trebles 20.
-const highestCheckout = (practice) => (practice.outMode === "double" ? 170 : 180);
+const highestCheckout = (outMode) => (outMode === "double" ? 170 : 180);
+
+// The In or Out mode of the player at the board: their own, or the game's.
+const modeAtBoard = (practice, key) =>
+  practice.scores.find((score) => score.player === practice.player)?.[key] ?? practice[key];
+
+// The In and Out mode of a player who plays other ones than the game, as darts players
+// write them, such as DI or SO; nothing for a player who plays the game's.
+const RULE_MARKS = { straight: "S", double: "D", master: "M" };
+const ownRule = (practice, score) =>
+  [
+    score.inMode && score.inMode !== practice.inMode ? `${RULE_MARKS[score.inMode]}I` : "",
+    score.outMode && score.outMode !== practice.outMode ? `${RULE_MARKS[score.outMode]}O` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 const DRILLS = [
   "around_the_clock",
@@ -1872,10 +1892,12 @@ function x01Note(practice, ui) {
   if (practice.won) return note(t("game_shot"), "won");
   if (practice.bust) return note(t("bust"), "bust");
   if (practice.route.length) return bedChips(ui, practice.route);
-  if (!practice.opened) return note(t(practice.inMode === "master" ? "master_in_needed" : "double_in_needed"));
+  if (!practice.opened) {
+    return note(t(modeAtBoard(practice, "inMode") === "master" ? "master_in_needed" : "double_in_needed"));
+  }
   if (practice.setup) return setupHtml(practice.setup, ui);
   // Single out finishes up to 180; double out only up to 170.
-  return practice.remaining <= highestCheckout(practice) ? note(t("no_checkout")) : "";
+  return practice.remaining <= highestCheckout(modeAtBoard(practice, "outMode")) ? note(t("no_checkout")) : "";
 }
 
 // The setup darts, and the score they leave for the next visit.
@@ -1905,6 +1927,8 @@ function x01Players(practice, ui) {
           : starts && score.start
             ? String(score.start)
             : "",
+      // An In and Out mode of the player's own.
+      rule: ownRule(practice, score) ? { text: ownRule(practice, score), title: t("own_rule") } : null,
       value: String(score.remaining),
       state: practice.winner === score.player ? "winner" : active && match ? "active" : "",
       note: active ? x01Note(practice, ui) : "",
@@ -1938,7 +1962,9 @@ function x01Teams(practice, ui) {
         members: members.map((score) => ({
           name: playerName(ui, score, true),
           up: up && score.player === practice.player,
-          detail: score.average === null ? "" : `Ø ${format(score.average, 1)}`,
+          detail: [ownRule(practice, score), score.average === null ? "" : `Ø ${format(score.average, 1)}`]
+            .filter(Boolean)
+            .join(" "),
         })),
         details: matchScore(practice, first, t),
       };
@@ -2014,8 +2040,11 @@ function bullOffPlayers(bullOff, ui) {
   }));
 }
 
-// A start score of the player's own, beside the name.
-const badge = (player) => (player.badge ? ` <span class="badge">${escapeHtml(player.badge)}</span>` : "");
+// A start score of the player's own, beside the name, and the In and Out mode of a
+// player who plays other ones than the game.
+const badge = (player) =>
+  (player.badge ? ` <span class="badge">${escapeHtml(player.badge)}</span>` : "") +
+  (player.rule ? ` <span class="badge" title="${escapeHtml(player.rule.title)}">${escapeHtml(player.rule.text)}</span>` : "");
 
 // The partners of a team, the one at the board in bold.
 const membersHtml = (members) =>
@@ -3655,8 +3684,8 @@ function scoreEntry(view) {
   if (!practice || practice.winner !== null) return null;
   return {
     from: practice.from,
-    out: practice.outMode,
-    opening: practice.opened ? null : practice.inMode,
+    out: modeAtBoard(practice, "outMode"),
+    opening: practice.opened ? null : modeAtBoard(practice, "inMode"),
     bull: practice.bullMode,
   };
 }
@@ -6096,11 +6125,19 @@ function gamesDashboardView(board) {
   const practice = board.rows(PRACTICE_KEYS, "practice");
   const names = board.seats("text.practice_player").map((entity) => board.row(entity, "practice"));
   const starts = board.seats("number.practice_start").map((entity) => board.row(entity, "practice"));
+  // The In and Out mode of every player, seat by seat, beside the start scores.
+  const ins = board.seats("select.practice_player_in_mode");
+  const outs = board.seats("select.practice_player_out_mode");
+  const modes = Array.from({ length: Math.max(ins.length, outs.length) }, (_, seat) => [ins[seat], outs[seat]])
+    .flat()
+    .filter(Boolean)
+    .map((entity) => board.row(entity, "practice"));
   const controls = [
     { type: "heading", heading: t("practice") },
     { type: "entities", entities: practice },
     ...(names.length ? [{ type: "entities", title: t("practice_names"), entities: names }] : []),
     ...(starts.length ? [{ type: "entities", title: t("practice_starts"), entities: starts }] : []),
+    ...(modes.length ? [{ type: "entities", title: t("practice_modes"), entities: modes }] : []),
   ];
   const tournament = board.rows(TOURNAMENT_KEYS, "tournament");
   const stage = board.id("sensor.tournament");

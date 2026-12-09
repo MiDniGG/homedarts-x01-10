@@ -538,6 +538,24 @@
           "50_50": "50/50"
         }
       },
+      "practice_player_in_mode": {
+        "name": "Oefenspel in-modus speler {number}",
+        "state": {
+          "game": "Zoals spel",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_player_out_mode": {
+        "name": "Oefenspel out-modus speler {number}",
+        "state": {
+          "game": "Zoals spel",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
       "weekly_report_day": {
         "name": "Dag van het weekrapport",
         "state": {
@@ -1058,6 +1076,12 @@
     "unwinnable_start": {
       "message": "Een startscore van 3 is met double- of master-in en double- of master-out niet uit te gooien, tenzij beide master zijn: de enige darts die openen, D1 en T1, laten 1 over of eindigen op een triple. Kies een andere startscore, of andere in- en out-modi."
     },
+    "invalid_seat_mode": {
+      "message": "De in- of out-modus van een speler is game, straight, double of master."
+    },
+    "too_many_seat_modes": {
+      "message": "De in- of out-modi bevatten {modes} waarden, maar slechts {players} spelers hebben een eigen modus. Geef hoogstens één modus per speler op, in gooivolgorde, voor speler 1 tot 4."
+    },
     "export_limit": {
       "message": "In het afgelopen uur zijn {count} exports geschreven, meer schrijft de integratie niet. Probeer het later opnieuw."
     },
@@ -1531,6 +1555,14 @@
         "fair_start": {
           "name": "Eerlijke start",
           "description": "X01: elke speler start met de score die zijn gemiddelde van de laatste 30 legs waard is tegen de sterkste speler, die de startscore van het spel houdt, net als een speler zonder legs. De bot telt met zijn niveau, een team met het gemiddelde van beide partners. Niet samen met startscores."
+        },
+        "in_modes": {
+          "name": "In-modi",
+          "description": "X01: een eigen in-modus voor speler 1 tot 4 in gooivolgorde, game, straight, double of master, bijvoorbeeld double en straight; bij game of een ontbrekende modus geldt de in-modus van het spel."
+        },
+        "out_modes": {
+          "name": "Out-modi",
+          "description": "X01: een eigen out-modus voor speler 1 tot 4 in gooivolgorde, game, straight, double of master, bijvoorbeeld double en straight, zodat een kind straight-out speelt; bij game of een ontbrekende modus geldt de out-modus van het spel."
         },
         "holes": {
           "name": "Golf-holes",

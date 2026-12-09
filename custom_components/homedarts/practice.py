@@ -113,6 +113,13 @@ DEFAULT_RULES: dict[str, str | int] = {
     "bull_mode": BULL_25_50,
     "max_rounds": 0,
 }
+# An In or Out mode of a seat's own in X01, for the first four seats like their
+# start scores: game follows the game's mode, the others replace it, as when one
+# player plays double out and a child straight out.
+FOLLOW_GAME = "game"
+SEAT_MODES = (FOLLOW_GAME, *MODES)
+# The In and Out mode, and the attribute with the mode of every seat.
+SEAT_RULES = {"in_mode": "in_modes", "out_mode": "out_modes"}
 # A leg with a round limit ends after this many rounds at most.
 ROUND_LIMIT = 50
 # A start score that no dart can win with double or master in and out, but for
@@ -132,6 +139,19 @@ def valid_rule(rule: str, value: object) -> bool:
         return type(value) is int and 0 <= value <= ROUND_LIMIT
     choices = BULL_MODES if rule == "bull_mode" else MODES
     return rule in X01_RULES and value in choices
+
+
+def valid_seat_modes(saved: object) -> list[str] | None:
+    """Stored modes of the seats, one per seat with a start score of its own;
+    a mode that is no mode follows the game's."""
+    if not (isinstance(saved, list) and len(saved) == MAX_PLAYERS):
+        return None
+    return [mode if mode in SEAT_MODES else FOLLOW_GAME for mode in saved]
+
+
+def seat_mode(own: str, game: str) -> str:
+    """The mode a seat plays: its own, or the game's where it follows the game."""
+    return game if own == FOLLOW_GAME else own
 
 
 def valid_party_rule(rule: str, value: object) -> bool:
@@ -216,6 +236,12 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
         "names": [clean_name(name) for name in names]
         + [""] * (PARTY_PLAYERS - len(names)),
         "starts": list(starts),
+        # The seats' own In and Out modes, where players set one.
+        **{
+            key: modes
+            for key in SEAT_RULES.values()
+            if (modes := valid_seat_modes(saved.get(key))) is not None
+        },
     }
 
 
@@ -324,6 +350,11 @@ class PracticeGame:
         self.bot_delay = DEFAULT_DELAY
         # A start score of their own per player; 0 plays the game's.
         self.starts = [0] * MAX_PLAYERS
+        # An In and Out mode of their own per player in X01, FOLLOW_GAME for
+        # the game's, and a seat's Out mode changed during a leg, for the next.
+        self.in_modes = [FOLLOW_GAME] * MAX_PLAYERS
+        self.out_modes = [FOLLOW_GAME] * MAX_PLAYERS
+        self.out_modes_next: list[str | None] = [None] * MAX_PLAYERS
         self.golf_holes = GOLF_HOLES[0]
         self.count_up_rounds = COUNT_UP_ROUNDS
         # Bermuda halves the score of a visit without a hit, as play.autodarts.io
@@ -411,6 +442,10 @@ class PracticeGame:
         starts = saved.get("starts")
         if isinstance(starts, list) and len(starts) == MAX_PLAYERS:
             self.starts = [start if valid_start(start) else 0 for start in starts]
+        # A store keeps the seats' own modes only where one is set.
+        for key in SEAT_RULES.values():
+            modes = valid_seat_modes(saved.get(key))
+            setattr(self, key, modes or [FOLLOW_GAME] * MAX_PLAYERS)
         if saved.get("golf_holes") in GOLF_HOLES:
             self.golf_holes = saved["golf_holes"]
         self.count_up_rounds = bounded_count(
@@ -521,6 +556,12 @@ class PracticeGame:
         if isinstance(pending, bool):
             pending = DOUBLE if pending else STRAIGHT
         self.out_mode_next = pending if valid_rule("out_mode", pending) else None
+        waiting = saved.get("out_modes_next")
+        self.out_modes_next = (
+            [mode if mode in SEAT_MODES else None for mode in waiting]
+            if isinstance(waiting, list) and len(waiting) == MAX_PLAYERS
+            else [None] * MAX_PLAYERS
+        )
         self.resume = valid_settings(saved.get("resume"))
         tallies = saved.get("tallies")
         self.tallies = (
@@ -551,6 +592,7 @@ class PracticeGame:
             "personal_routes": self.personal_routes,
             "teams": self.teams,
             "starts": list(self.starts),
+            **self._seat_modes_stored(),
             "manual_entry": self.manual_entry,
             "three_in_a_bed": self.three_in_a_bed,
             "bot_level": self.bot_level,
@@ -592,6 +634,18 @@ class PracticeGame:
             "match_started": self.match_started,
             "serial": self.serial,
         }
+
+    def _seat_modes_stored(self) -> dict[str, Any]:
+        """The seats' own In and Out modes and those waiting for the next leg,
+        kept only when one is set, so that a store without them stays as it was."""
+        stored: dict[str, Any] = {
+            key: list(getattr(self, key))
+            for key in SEAT_RULES.values()
+            if any(mode != FOLLOW_GAME for mode in getattr(self, key))
+        }
+        if any(mode is not None for mode in self.out_modes_next):
+            stored["out_modes_next"] = list(self.out_modes_next)
+        return stored
 
     # -- settings --------------------------------------------------------------
 
@@ -804,20 +858,94 @@ class PracticeGame:
             self.mode.out_mode_changed()
         return True
 
+    def set_seat_rule(self, index: int, rule: str, value: str) -> bool:
+        """A seat's own In or Out mode of X01, or FOLLOW_GAME for the game's;
+        whether it changed what players set.
+
+        The seat's Out mode follows the rule of the game's (see set_rule): it
+        changes a leg only before its first dart, and once darts count, it
+        applies from the next leg, so that no player is left on a score the
+        new mode cannot finish. The In mode applies at once.
+        """
+        self._resume()
+        if (
+            not 0 <= index < MAX_PLAYERS
+            or rule not in SEAT_RULES
+            or value not in SEAT_MODES
+            or value == self.seat_rule(index, rule)
+        ):
+            return False
+        modes: list[str] = getattr(self, SEAT_RULES[rule])
+        if rule == "out_mode" and self._leg_begun():
+            self.out_modes_next[index] = None if value == modes[index] else value
+            return True
+        modes[index] = value
+        if rule == "out_mode":
+            self.out_modes_next[index] = None
+        return True
+
+    def seat_rule(self, index: int, rule: str) -> str:
+        """A seat's own In or Out mode as players set it, FOLLOW_GAME for the
+        game's; the Out mode may wait for the next leg."""
+        waiting = self.out_modes_next[index] if rule == "out_mode" else None
+        own: list[str] = getattr(self, SEAT_RULES[rule])
+        return waiting or own[index]
+
+    def mode_of(self, index: int, rule: str) -> str:
+        """The In or Out mode the player in a seat plays the leg with: the
+        seat's own in X01, otherwise the game's. Seats beyond the fourth, and
+        every game but X01, such as Gotcha, follow the game."""
+        game: str = getattr(self, rule)
+        if index >= MAX_PLAYERS or not self.mode.game:
+            return game
+        own: list[str] = getattr(self, SEAT_RULES[rule])
+        return seat_mode(own[index], game)
+
+    def own_modes(self) -> bool:
+        """Whether a seat plays an In or Out mode of its own, as players set it."""
+        return any(
+            self.seat_rule(index, rule) != FOLLOW_GAME
+            for rule in SEAT_RULES
+            for index in range(MAX_PLAYERS)
+        )
+
+    def follow_game(self) -> None:
+        """Every seat plays the game's In and Out mode, as in a tournament."""
+        self.in_modes = [FOLLOW_GAME] * MAX_PLAYERS
+        self.out_modes = [FOLLOW_GAME] * MAX_PLAYERS
+        self.out_modes_next = [None] * MAX_PLAYERS
+
     def unwinnable(
-        self, starts: list[int] | None = None, rules: dict[str, Any] | None = None
+        self,
+        starts: list[int] | None = None,
+        rules: dict[str, Any] | None = None,
+        seats: dict[str, list[str]] | None = None,
     ) -> bool:
         """Whether a seat would start from 3 with In and Out modes that cannot
-        win it (see unwinnable_rules), with these start scores or rules instead
-        of the current ones. Double in and double out stand for the modes
+        win it (see unwinnable_rules), with these start scores, rules or own
+        modes of the seats instead of the current ones: each seat with its own
+        modes, or the game's. Double in and double out stand for the modes
         double or straight."""
         given = dict(rules or {})
         for alias, rule in MODE_ALIASES.items():
             if alias in given and rule not in given:
                 given[rule] = DOUBLE if given[alias] else STRAIGHT
-        modes = [given.get(rule, self.rule(rule)) for rule in ("in_mode", "out_mode")]
-        seats = (self.starts if starts is None else starts)[: len(self.players)]
-        return unwinnable_rules(*modes) and UNWINNABLE_START in seats
+        own = {
+            rule: (seats or {}).get(rule)
+            or [self.seat_rule(index, rule) for index in range(MAX_PLAYERS)]
+            for rule in SEAT_RULES
+        }
+        scores = (self.starts if starts is None else starts)[: len(self.players)]
+        return any(
+            start == UNWINNABLE_START
+            and unwinnable_rules(
+                *(
+                    seat_mode(own[rule][index], given.get(rule, self.rule(rule)))
+                    for rule in SEAT_RULES
+                )
+            )
+            for index, start in enumerate(scores)
+        )
 
     def setting(self, option: str) -> bool:
         """A rule as players set it; double out may wait for the next leg."""
@@ -841,11 +969,13 @@ class PracticeGame:
 
     def plain_rules(self) -> bool:
         """Whether X01 is played with the rules a tournament knows: straight or
-        double in and out, the outer bull 25 and no round limit."""
+        double in and out for every player alike, the outer bull 25 and no
+        round limit."""
         return (
             MASTER not in (self.in_mode, self.rule("out_mode"))
             and self.bull_mode == BULL_25_50
             and not self.max_rounds
+            and not self.own_modes()
         )
 
     def _leg_begun(self) -> bool:
@@ -917,11 +1047,20 @@ class PracticeGame:
     def settings(self) -> dict[str, Any]:
         """What players set up for a match, for a tournament to come back to:
         the players besides the bot, their names and start scores, the bot's
-        level, the format and the rules."""
+        level, the format and the rules, and the seats' own In and Out modes
+        where one is set."""
         return {
             "players": self.humans,
             "names": list(self.names),
             "starts": list(self.starts),
+            **(
+                {
+                    key: [self.seat_rule(index, rule) for index in range(MAX_PLAYERS)]
+                    for rule, key in SEAT_RULES.items()
+                }
+                if self.own_modes()
+                else {}
+            ),
             "bot_level": self.bot_level,
             "legs_to_win": self.legs_to_win,
             "sets_to_win": self.sets_to_win,
@@ -941,6 +1080,10 @@ class PracticeGame:
         for rule in (*MATCH_RULES, *X01_RULES):
             setattr(self, rule, saved[rule])
         self.out_mode_next = None
+        self.follow_game()
+        for key in SEAT_RULES.values():
+            if key in saved:
+                setattr(self, key, list(saved[key]))
         self.set_players(saved["players"])
 
     def new_match(self) -> None:
@@ -983,6 +1126,10 @@ class PracticeGame:
         if self.out_mode_next is not None:
             self.out_mode, self.out_mode_next = self.out_mode_next, None
             self.mode.out_mode_changed()
+        for index, waiting in enumerate(self.out_modes_next):
+            if waiting is not None:
+                self.out_modes[index] = waiting
+        self.out_modes_next = [None] * MAX_PLAYERS
         self.leg_visits = 0
         slots = self.mode.slots()
         for index, player in enumerate(self.players):
@@ -1508,7 +1655,8 @@ class PracticeGame:
         for index in self._side(self.current):
             # What the player who threw it had left, which only X01 keeps.
             checkout = self.players[index].remaining if index == self.current else 0
-            self.tallies[index].won(darts, checkout, self.double_out)
+            double_out = self.mode_of(self.current, "out_mode") == DOUBLE
+            self.tallies[index].won(darts, checkout, double_out)
 
     def _summary(self, winner: int, now: datetime) -> dict[str, Any]:
         """The match that just ended: its format, winner and every player."""

@@ -538,6 +538,24 @@
           "50_50": "50/50"
         }
       },
+      "practice_player_in_mode": {
+        "name": "Modo de entrada del jugador {number} de la partida",
+        "state": {
+          "game": "Como el juego",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
+      "practice_player_out_mode": {
+        "name": "Modo de salida del jugador {number} de la partida",
+        "state": {
+          "game": "Como el juego",
+          "straight": "Straight",
+          "double": "Double",
+          "master": "Master"
+        }
+      },
       "weekly_report_day": {
         "name": "Día del informe semanal",
         "state": {
@@ -1058,6 +1076,12 @@
     "unwinnable_start": {
       "message": "Una puntuación inicial de 3 no se puede cerrar con entrada y salida double o master, salvo que ambas sean master: los únicos dardos que abren, D1 y T1, dejan 1 o terminan en un triple. Elige otra puntuación inicial u otros modos de entrada y salida."
     },
+    "invalid_seat_mode": {
+      "message": "El modo de entrada o de salida de un jugador es game, straight, double o master."
+    },
+    "too_many_seat_modes": {
+      "message": "Los modos de entrada o de salida tienen {modes} valores, pero solo {players} jugadores tienen uno propio. Indica como máximo un modo por jugador, en orden de lanzamiento, para los jugadores 1 a 4."
+    },
     "export_limit": {
       "message": "En la última hora se escribieron {count} exportaciones, el máximo de la integración. Inténtalo de nuevo más tarde."
     },
@@ -1531,6 +1555,14 @@
         "fair_start": {
           "name": "Salida justa",
           "description": "X01: cada jugador empieza con la puntuación que vale su media de los últimos 30 legs frente al jugador más fuerte, que conserva la puntuación inicial del juego, igual que un jugador sin legs. El bot cuenta por su nivel y un equipo por la media de sus dos jugadores. No se combina con puntuaciones iniciales."
+        },
+        "in_modes": {
+          "name": "Modos de entrada",
+          "description": "X01: un modo de entrada propio para los jugadores 1 a 4 en orden de lanzamiento, game, straight, double o master, por ejemplo double y straight; con game o sin modo se juega con el modo de entrada del juego."
+        },
+        "out_modes": {
+          "name": "Modos de salida",
+          "description": "X01: un modo de salida propio para los jugadores 1 a 4 en orden de lanzamiento, game, straight, double o master, por ejemplo double y straight, para que un niño juegue con salida straight; con game o sin modo se juega con el modo de salida del juego."
         },
         "holes": {
           "name": "Hoyos de Golf",
