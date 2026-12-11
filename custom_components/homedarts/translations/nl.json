@@ -1952,6 +1952,20 @@
         }
       }
     },
+    "remove_dart": {
+      "name": "Dart verwijderen",
+      "description": "Haalt een dart uit de huidige beurt, alsof hij nooit gegooid is: een dart die het bord twee keer zag, of een misser die het las terwijl de darts eruit werden gehaald. Een dart in het bord blijft eruit zolang het bord hem zo leest. De darts van de bot blijven.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Bord",
+          "description": "Het bord. Alleen nodig bij meer dan één bord."
+        },
+        "dart": {
+          "name": "Dart",
+          "description": "De dart van de huidige beurt: 1, 2 of 3."
+        }
+      }
+    },
     "throw_dart": {
       "name": "Dart invoeren",
       "description": "Voegt een dart aan de huidige beurt toe alsof het bord hem had gedetecteerd, gemarkeerd als handmatig ingevoerd. Vereist Oefenspel handmatige invoer. Met x en y wordt de dart op die plek opgeslagen. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
@@ -2020,7 +2034,7 @@
     },
     "undo_visit": {
       "name": "Beurt ongedaan maken",
-      "description": "Neemt de laatste afgeronde beurt terug: het spel keert terug naar de stand van daarvoor, en de darts van die beurt worden weer de huidige beurt, zodat je ze kunt corrigeren en de beurt met Volgende speler kunt beëindigen. De beurten van de bot daarna worden ook ongedaan gemaakt. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
+      "description": "Neemt de laatste afgeronde beurt terug: het spel keert terug naar de stand van daarvoor, en de darts van die beurt worden weer de huidige beurt, zodat je ze kunt corrigeren en de beurt met Volgende speler kunt beëindigen. De beurten van de bot daarna worden ook ongedaan gemaakt. Opnieuw aangeroepen terwijl de huidige beurt alleen die darts bevat, neemt ze ook de beurt daarvoor terug, over spelers en rondes heen, tot 100 beurten. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
       "fields": {
         "config_entry_id": {
           "name": "Bord",

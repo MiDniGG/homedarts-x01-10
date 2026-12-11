@@ -319,8 +319,16 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if games.interrupts_bot(state):
             # The bot throws the rest of its visit at once.
             self._cancel_bot()
-        self._play(lambda: games.follow_visit(data, state, source, dt_util.now()))
+        misses = self._takeout_misses()
+        self._play(
+            lambda: games.follow_visit(data, state, source, dt_util.now(), misses)
+        )
         self._schedule_bot()
+
+    def _takeout_misses(self) -> str | None:
+        """Whether a miss the board reads now is a hand pulling a dart; only a
+        board that sees hands can tell, see AutodartsLocalCoordinator."""
+        return None
 
     def _refresh(self, source: str) -> None:
         """Follow the visit again after a change made in Home Assistant."""
@@ -854,6 +862,12 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         BoardGames.correct_dart."""
         with refusals():
             self.games.correct_dart(dart, segment, position)
+        self._refresh("manual")
+
+    async def async_remove_dart(self, dart: int) -> None:
+        """Take a dart out of the current visit, see BoardGames.remove_dart."""
+        with refusals():
+            self.games.remove_dart(dart)
         self._refresh("manual")
 
     async def async_throw_dart(

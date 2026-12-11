@@ -103,6 +103,7 @@ SERVICE_THROW_DART = "throw_dart"
 SERVICE_ENTER_VISIT = "enter_visit"
 SERVICE_NEXT_PLAYER = "next_player"
 SERVICE_UNDO_VISIT = "undo_visit"
+SERVICE_REMOVE_DART = "remove_dart"
 SERVICE_SAVE_HIGHLIGHT = "save_highlight"
 SERVICE_VOICE_SOUND = "voice_sound"
 SERVICE_GENERATE_VOICE_PACK = "generate_voice_pack"
@@ -173,6 +174,12 @@ CORRECT_DART_SCHEMA = vol.Schema(
         vol.Required("dart"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3)),
         vol.Optional("segment"): BED,
         **POSITION,
+    }
+)
+REMOVE_DART_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
+        vol.Required("dart"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3)),
     }
 )
 # The player an entry is for, as a voice assistant names them: the action refuses
@@ -1022,6 +1029,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         dart, position = _dart_at(call.data)
         await coordinator.async_correct_dart(call.data["dart"], dart, position)
 
+    async def remove_dart(call: ServiceCall) -> None:
+        coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        await coordinator.async_remove_dart(call.data["dart"])
+
     async def answered(
         call: ServiceCall, done: str, act: Callable[[bool], Awaitable[str | None]]
     ) -> ServiceResponse:
@@ -1149,6 +1160,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     hass.services.async_register(
         DOMAIN, SERVICE_CORRECT_DART, correct_dart, schema=CORRECT_DART_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_REMOVE_DART, remove_dart, schema=REMOVE_DART_SCHEMA
     )
     for name, handler, schema in (
         (SERVICE_THROW_DART, throw_dart, THROW_DART_SCHEMA),

@@ -13,6 +13,9 @@ from .moments import parse_moment, stamp
 # Finished sessions and completed visits kept for the cards.
 HISTORY_SIZE = 20
 RECENT_VISITS = 10
+# The completed visits that undo_visit can take back one after the other: a
+# leg of twelve players at the most. The games keep as many checkpoints.
+UNDO_VISITS = 100
 IDLE_MINUTES_MAX = 240
 
 # Totals that only grow during a session.
@@ -236,8 +239,12 @@ class TrainingSession:
         self._full = False
         # The board was out of sight; the next state shows whether the visit went on.
         self._resuming = False
-        # The last completed visit, as it was before it was booked, to undo it.
-        self._last: dict[str, Any] | None = None
+        # The completed visits, as they were before they were booked, newest
+        # last, to undo them one after the other.
+        self._undo: list[dict[str, Any]] = []
+        # The darts of the visit that undo_visit took back, while the current
+        # visit holds nothing else: the visit before it can be undone then too.
+        self._reopened: list[dict[str, Any]] = []
 
     def restore(self, saved: dict[str, Any] | None) -> None:
         if not isinstance(saved, dict):
@@ -395,7 +402,8 @@ class TrainingSession:
                     },
                 )
                 del self.recent_visits[RECENT_VISITS:]
-                self._last = last
+                self._undo.append(last)
+                del self._undo[:-UNDO_VISITS]
         self._rest([])
 
     def _before_commit(self) -> dict[str, Any]:
@@ -414,9 +422,13 @@ class TrainingSession:
         }
 
     def can_undo(self) -> bool:
-        """Whether undo_visit can take the last completed visit back now."""
-        last = self._last
-        return last is not None and last["session"] == self.started and not self._active
+        """Whether undo_visit can take the last completed visit back now: while
+        no dart is on the board, or only darts of the visit it took back last."""
+        return (
+            bool(self._undo)
+            and self._undo[-1]["session"] == self.started
+            and _contains(self._reopened, self._active)
+        )
 
     def undo_visit(self) -> list[dict[str, Any]] | None:
         """Take the last completed visit back as the current visit.
@@ -424,11 +436,13 @@ class TrainingSession:
         Its darts leave the session totals, the hits and the recent visits
         again, and come back as the darts of the current visit, so they can
         be corrected and booked anew. Only while no dart is on the board and
-        the session that counted them still runs; None otherwise.
+        the session that counted them still runs; None otherwise. The darts
+        of a visit taken back before, while nothing else came, give way: the
+        visits go back one after the other.
         """
-        last = self._last
-        if last is None or not self.can_undo():
+        if not self.can_undo():
             return None
+        last = self._undo.pop()
         for key in COUNTERS:
             self._committed[key] -= last["contribution"][key]
         self._hits -= last["hits"]
@@ -441,8 +455,16 @@ class TrainingSession:
         self._tracked = [True] * len(darts)
         self._counting = list(last["counting"])
         self._full = last["full"]
-        self._last = None
+        self._reopened = [dict(dart) for dart in darts]
         return [dict(dart) for dart in darts]
+
+    def remove_dart(self, slot: int) -> None:
+        """Take the dart at this place on the board out of the current visit,
+        as if it was never thrown: a dart the board saw twice, or a miss it
+        read while the darts were pulled."""
+        del self._active[slot], self._tracked[slot], self._counting[slot]
+        # The visit's third dart is announced anew once it lands.
+        self._full = self._full and len(self.visit()) >= 3
 
     def _rest(self, observed: list[dict[str, Any]]) -> None:
         """Darts on the board that are neither announced nor counted again."""
@@ -450,6 +472,7 @@ class TrainingSession:
         self._tracked = [False] * len(observed)
         self._counting = [False] * len(observed)
         self._full = False
+        self._reopened = []
 
     def _withdraw(self, observed: list[dict[str, Any]]) -> None:
         """Drop darts the board no longer reports, keeping the others' flags."""
@@ -488,7 +511,7 @@ class TrainingSession:
         self._manual = 0
         self._total = 0
         self._hits = Counter()
-        self._last = None
+        self._undo = []
         # Darts already on the board belong to no session.
         self._counting = [False] * len(self._active)
         self.started, self.ended, self.active = started, None, True
@@ -507,7 +530,7 @@ class TrainingSession:
             return None
         # Darts still on the board belong to this session, not to the next one.
         self._fold()
-        self._last = None
+        self._undo = []
         self.active = False
         self.ended = at or stamp(now)
         summary = _summarize(self.started, self.ended, self.snapshot())
@@ -606,6 +629,8 @@ class TrainingSession:
                 kind = "dart_corrected"
                 details["previous"] = previous["name"] or hit_key(previous)
             if kind:
+                # A dart of its own: the visit before it stays booked.
+                self._reopened = []
                 events.append(
                     (
                         kind,

@@ -487,6 +487,9 @@
     "correct_dart": {
       "service": "mdi:pencil-outline"
     },
+    "remove_dart": {
+      "service": "mdi:close-circle-outline"
+    },
     "throw_dart": {
       "service": "mdi:keyboard-outline"
     },

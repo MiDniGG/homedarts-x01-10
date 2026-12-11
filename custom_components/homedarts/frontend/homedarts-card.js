@@ -2852,7 +2852,7 @@ const START_LIMITS = [101, 1001];
 const FAIR_STEP = 10;
 // The changes of a choice after which a fair start works out the scores again; other
 // changes leave them, with what − and + did to them.
-const LINEUP_ACTIONS = ["game", "mode", "add", "guest", "remove", "up", "down", "bot"];
+const LINEUP_ACTIONS = ["game", "mode", "add", "guest", "remove", "up", "down", "shuffle", "bot"];
 const FAIR_TOGGLES = ["fair_start", "teams"];
 
 function gameGroup(game) {
@@ -3101,6 +3101,20 @@ function lobbyChange(choice, action, value) {
       [next.starts[index], next.starts[other]] = [next.starts[other] ?? 0, next.starts[index] ?? 0];
       [next.outs[index], next.outs[other]] = [next.outs[other], next.outs[index]];
     }
+  } else if (action === "shuffle" && next.players.length > 1) {
+    // The seats at random, never as they were; the players take their start scores and
+    // Out modes along.
+    const order = next.players.map((_, seat) => seat);
+    while (order.every((seat, place) => seat === place)) {
+      for (let place = order.length - 1; place > 0; place -= 1) {
+        const other = Math.floor(Math.random() * (place + 1));
+        [order[place], order[other]] = [order[other], order[place]];
+      }
+    }
+    const { players, starts, outs } = next;
+    next.players = order.map((seat) => players[seat]);
+    next.starts = order.map((seat) => starts[seat]);
+    next.outs = order.map((seat) => outs[seat]);
   } else if (action === "out" && index in next.players) {
     // The next Out mode of the player's own, back to the game's after master.
     next.outs[index] = SEAT_MODES[(SEAT_MODES.indexOf(next.outs[index]) + 1) % SEAT_MODES.length];
@@ -3471,6 +3485,10 @@ function lobbyHtml(choice, ui) {
       (players || botRow
         ? `<ol class="lobby-players">${players}${botRow}</ol>`
         : `<p class="lobby-nobody muted">${text("lobby_nobody")}</p>`) +
+        // Before a match, who throws first can be left to chance.
+        (!choice.tournament && choice.players.length > 1
+          ? button("shuffle", undefined, `<span aria-hidden="true">🔀</span> ${text("lobby_shuffle")}`, ' class="lobby-shuffle"')
+          : "") +
         `<div class="suggestions">${suggestions}</div>${entry}`,
       "players-block"
     )}` +
@@ -3847,8 +3865,10 @@ function padHtml(pad, ui) {
   ].join("");
   const confirm = (action, key) => escapeHtml(t(pad.confirm === action ? "confirm" : key));
   const confirming = (action) => (pad.confirm === action ? " confirm" : "");
+  // A dart the board saw twice, or a miss it read at the takeout, comes out with a second tap.
   const actions = pad.dart
-    ? button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`)
+    ? button("remove", undefined, confirm("remove", "remove_dart"), ` class="secondary${confirming("remove")}"`) +
+      button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`)
     : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
       (pad.undo === undefined
         ? ""
@@ -6126,6 +6146,9 @@ function boardContext(hass, t, deviceId, number, count) {
     seats: (key) => bySeat(hass, index[key]),
     // The state of an entity of the board by its key.
     state: (key) => hass.states?.[id(key)],
+    // The board's cameras with their entities, and the address of its Board Manager.
+    cameras: () => cameraEntities(hass, index),
+    url: device?.configuration_url,
     row,
     rows: (keys, section) => keys.map(id).filter(Boolean).map((entity) => row(entity, section)),
     // Several boards get their own set of views.
@@ -6364,6 +6387,57 @@ function boardDashboardView(board) {
   };
 }
 
+// The settings of the cameras and the detection the board takes from Home Assistant; the
+// Board Manager's own pages hold the rest, such as the resolution and the frame rate.
+const CAMERA_SETTING_KEYS = [
+  "switch.auto_calibrate_on_start",
+  "switch.auto_calibrate",
+  "switch.auto_distortion",
+  "button.calibrate",
+  "button.restart",
+  "button.start_streams",
+  "button.stop_streams",
+];
+
+// The live picture of every camera beside its settings, for a board with cameras. The
+// camera entities start disabled: until one is enabled, the view says where.
+function camerasDashboardView(board) {
+  const cameras = board.cameras();
+  if (board.state("sensor.local_status")?.state === "manual" || !cameras.length) return null;
+  const { t } = board;
+  const pictures = cameras
+    .filter((camera) => camera.image)
+    .map((camera) => ({
+      type: "picture-entity",
+      entity: camera.image,
+      name: `${t("camera")} ${camera.number}`,
+      camera_view: "live",
+      show_state: false,
+    }));
+  // A switch the board doesn't have stays out, as in the board view; the buttons, and each
+  // camera's frame rate and calibration, follow.
+  const switches = boardSettings(board).filter((key) => CAMERA_SETTING_KEYS.includes(key));
+  const buttons = CAMERA_SETTING_KEYS.filter((key) => key.startsWith("button."));
+  const own = cameras.flatMap((camera) => [camera.fps, camera.calibrate].filter(Boolean)).map((entity) => board.row(entity));
+  const open = { action: "url", url_path: board.url };
+  const settings = [
+    { type: "heading", heading: t("camera_settings") },
+    { type: "entities", entities: [...board.rows(switches), ...board.rows(buttons), ...own] },
+    ...(board.url ? [{ type: "button", ...FULL, name: t("board_manager_open"), icon: "mdi:open-in-new", tap_action: open }] : []),
+  ];
+  return {
+    title: `${t("view_cameras")}${board.suffix}`,
+    path: `cameras${board.slug}`,
+    icon: "mdi:cctv",
+    type: "sections",
+    max_columns: 2,
+    sections: [
+      { type: "grid", column_span: 2, cards: pictures.length ? pictures : [{ type: "markdown", content: t("cameras_disabled") }] },
+      { type: "grid", column_span: 2, cards: settings },
+    ],
+  };
+}
+
 // A complete dashboard for every board: live play, the scoreboard, training, players and maintenance.
 function dashboardStrategy(hass, config = {}) {
   const t = (key) => translate(hass, key);
@@ -6390,6 +6464,7 @@ function dashboardStrategy(hass, config = {}) {
       playersDashboardView(board),
       gamesDashboardView(board),
       boardDashboardView(board),
+      camerasDashboardView(board),
       overlayDashboardView(board, overlay),
     ].filter(Boolean);
   });
@@ -7977,6 +8052,7 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
   .lobby-player .lobby-start button { min-width: 40px; }
   .lobby-out { font-size: .85em; color: var(--ad-muted-text); white-space: nowrap; }
   .lobby-out.own { color: var(--ad-accent-text); }
+  .lobby .lobby-shuffle { margin-bottom: 10px; padding: 0 14px; }
   .lobby-from { font-size: .85em; font-weight: 400; color: var(--ad-muted-text); font-variant-numeric: tabular-nums; }
   .lobby-player .bot-match { padding: 0 12px; }
   .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
@@ -9537,6 +9613,12 @@ function createElements(Base) {
         this._padZoom = this._padBoard ? this._openZoom() : null;
       } else if (action === "zoom") {
         this._padZoom = padViewBox(this._padZoom).size < PAD_VIEW ? null : this._zoomAt(pick?.dart);
+      } else if (action === "remove") {
+        // Only the pad of a dart has the key.
+        if (this._confirmed(action)) {
+          this._call("homedarts", "remove_dart", data({ dart: pick.dart }));
+          this._pick = null;
+        }
       } else if (action === "cancel") {
         // The question after a score goes, and the score stays to be changed.
         if (this._asking) this._asking = null;
@@ -9822,10 +9904,12 @@ function createElements(Base) {
       const disabled = botAtBoard(view);
       let pad = null;
       if (pick) {
-        pad = { dart: pick.dart, multiplier: pick.multiplier, disabled, ...base };
+        const confirm = this._confirm === "remove" ? "remove" : null;
+        pad = { dart: pick.dart, multiplier: pick.multiplier, disabled, confirm, ...base };
       } else if (this._keypad() && !this.preview) {
-        // The last visit can be undone while no dart of the next one is in.
-        const undo = this._state("practice")?.attributes?.undo === true && !known.length;
+        // The last visit can be undone while no dart of the next one is in, and again and
+        // again while the visit holds only the darts that came back.
+        const undo = this._state("practice")?.attributes?.undo === true;
         const confirm = ["next", "undo"].includes(this._confirm) ? this._confirm : null;
         pad = this._keypadPad(view, disabled, base, { undo, confirm });
       }
@@ -11789,6 +11873,10 @@ function createElements(Base) {
         const name = choice.players[index] || `${this._t("score_player")} ${index + 1}`;
         return `${name} ${choice.starts[index] || choice.game}`;
       }
+      if (action === "shuffle") {
+        const names = choice.players.map((name, seat) => name || `${this._t("score_player")} ${seat + 1}`);
+        return fill(this._t("lobby_shuffled"), { names: names.join(", ") });
+      }
       return action === "bot" && choice.bot ? `${this._t("bot")} ${choice.bot}` : "";
     }
 
@@ -11881,7 +11969,10 @@ function createElements(Base) {
     _pad(view, darts) {
       const disabled = botAtBoard(view);
       const base = this._padBase(darts);
-      if (this._pick) return { dart: this._pick.dart, multiplier: this._pick.multiplier, disabled, ...base };
+      if (this._pick) {
+        const confirm = this._confirm === "remove" ? "remove" : null;
+        return { dart: this._pick.dart, multiplier: this._pick.multiplier, disabled, confirm, ...base };
+      }
       if (this._keypad()) {
         const confirm = this._confirm === "next" ? "next" : null;
         return this._keypadPad(view, disabled, base, { confirm });
@@ -11889,9 +11980,10 @@ function createElements(Base) {
       return null;
     }
 
-    // The last visit can be undone while the board is empty.
-    _undoable(darts) {
-      return this._state("practice")?.attributes?.undo === true && !darts.length;
+    // The last visit can be undone while the board is empty, and the one before it while
+    // the visit holds only the darts that came back.
+    _undoable() {
+      return this._state("practice")?.attributes?.undo === true;
     }
 
     // The tile beside the darts: the score of the visit being thrown, or, while the board
@@ -11900,6 +11992,17 @@ function createElements(Base) {
     _visitTile(view, visit, darts, undo) {
       const t = (key) => this._t(key);
       const last = recentVisits(visit?.attributes?.recent_visits, 1)[0];
+      if (view.mode !== "idle" && darts.length && undo) {
+        // The darts of an undone visit: a tap goes back one more visit.
+        const confirm = this._confirm === "undo";
+        const sum = usable(visit) ? visit.state : "–";
+        const spoken = confirm ? t("confirm") : `${t("undo_visit")}: ${sum}`;
+        return (
+          `<button type="button" class="sum last tappable${confirm ? " confirm" : ""}" data-pad="undo" data-focus="undo:"` +
+          ` aria-label="${escapeHtml(spoken)}"><span class="muted">${escapeHtml(t(confirm ? "undo_short" : "visit_short"))}</span>` +
+          `<span class="value">${escapeHtml(sum)}</span>${UNDO_CUE}</button>`
+        );
+      }
       if (view.mode !== "idle" && darts.length) {
         return (
           `<div class="sum"><span class="muted">${escapeHtml(t("visit_short"))}</span>` +
@@ -12222,7 +12325,7 @@ function createElements(Base) {
       if (!this._keepPad(pad)) this._setHtml(el.pad, pad ? padHtml(pad, { t }) : "");
       if (!el.visit) return;
       el.visit.hidden = away;
-      const undo = Boolean(c.corrections && !this.preview && !away && this._undoable(darts));
+      const undo = Boolean(c.corrections && !this.preview && !away && this._undoable());
       // A dart that counted nothing in a Cricket game is struck through.
       const dead = deadDarts(view, darts);
       // On a dartboard without Autodarts every dart is entered by hand; only corrections stand out.

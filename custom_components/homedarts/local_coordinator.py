@@ -86,6 +86,10 @@ STUCK_TAKEOUT_SECONDS = 10
 # Resets in a row, a period apart, before a board that stays stuck is left to
 # its player; a dart on the board allows them again.
 STUCK_TAKEOUT_RESETS = 3
+# A miss the board reads while a hand is at it, or this soon after the hand or the
+# takeout, is a dart being pulled: the board saw the hand move and found no dart.
+# Back at the oche, a player throws later than that; a hand at the board throws none.
+TAKEOUT_MISS_SECONDS = 3
 # A stop of a real board took 0.1 seconds. A start before its end could get lost and
 # leave the detection off, so a restart reads the board this often and this far apart.
 STOP_READS = 10
@@ -265,6 +269,11 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         self._observed_state: dict[str, Any] | None = None
         self._observed_motion: dict[str, Any] | None = None
         self._taking_out = False
+        # When a hand was last at the board, or a takeout ran: a miss read soon
+        # after is no throw, see _takeout_misses.
+        self._hand_at: float | None = None
+        # The board is reset because each dart it shows is out of the visit.
+        self._clearing = False
         # A restart of the detection ends a takeout, and says so.
         self._restarting_detection = False
         # Reset the board when it keeps a takeout without darts; a stored setting.
@@ -610,14 +619,68 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
 
     # -- the board's state and takeouts ------------------------------------------
 
+    def _takeout_misses(self) -> str | None:
+        """Which misses the board reads now are a hand pulling a dart: every one
+        while a hand is at the board, and the first dart of a visit a few seconds
+        after the hand went or a takeout started or ended. Later darts of a visit
+        came after a throw, and a takeout the board never ends doesn't count, so
+        a board that stays in it misses no real miss."""
+        if self._hand_seen(self.readings.get("motion")):
+            return "any"
+        at = self._hand_at
+        recent = at is not None and time.monotonic() - at < TAKEOUT_MISS_SECONDS
+        return "first" if recent else None
+
+    @staticmethod
+    def _hand_seen(motion: dict[str, Any] | None) -> bool:
+        return any(
+            (motion or {}).get(key) is True for key in ("isHand", "isTakeoutPartial")
+        )
+
+    def _note_hand(self, motion: dict[str, Any] | None) -> None:
+        """Remember when a hand was last at the board: while one is there, and
+        as it goes."""
+        if self._hand_seen(motion) or self._hand_seen(self._observed_motion):
+            self._hand_at = time.monotonic()
+
+    def _clear_removed(self) -> None:
+        """Reset the board when each dart it shows is out of the visit, such as a
+        miss read while a dart was pulled: it counts the next darts from the
+        first again."""
+        if self._clearing or not self.games.manual.only_removed():
+            return
+        self._clearing = True
+        self._entry.async_create_task(
+            self.hass, self._async_clear_removed(), f"{DOMAIN} clear removed darts"
+        )
+
+    async def _async_clear_removed(self) -> None:
+        try:
+            await self.client.command("reset")
+        except AutodartsApiError as err:
+            _LOGGER.debug(
+                "The board did not take the reset after a removed dart: %s",
+                _error_name(err),
+            )
+        else:
+            _LOGGER.info(
+                "Reset the board: each dart it showed was out of the visit, "
+                "such as a miss read while a dart was pulled"
+            )
+            await self.async_request_refresh()
+        finally:
+            self._clearing = False
+
     def _start_takeout(self, source: str) -> None:
         if not self._taking_out:
             self._taking_out = True
+            self._hand_at = time.monotonic()
             self._emit("takeout_started", {}, source)
 
     def _finish_takeout(self, source: str) -> None:
         if self._taking_out:
             self._taking_out = False
+            self._hand_at = time.monotonic()
             self._emit("takeout_finished", {}, source)
 
     def _process(self, data: dict[str, Any], fields: set[str], source: str) -> None:
@@ -628,7 +691,11 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
                 self._observe_status(self._observed_state, state, source)
             self._observed_state = state
         if "motion" in fields:
-            self._observe_motion(self.readings.get("motion", {}), state, source)
+            motion = self.readings.get("motion", {})
+            self._note_hand(motion)
+            self._observe_motion(motion, state, source)
+        if "local" in fields:
+            self._clear_removed()
         self._watch_takeout(data)
         self._watch_hand(data)
         self._watch_calibration(data)

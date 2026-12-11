@@ -1952,6 +1952,20 @@
         }
       }
     },
+    "remove_dart": {
+      "name": "Remove dart",
+      "description": "Takes a dart out of the current visit, as if it was never thrown: a dart the board detected twice, or a miss it read while the darts were pulled. A dart in the board stays out while the board keeps its reading. The bot's darts stay.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "The board. Needed only with more than one board."
+        },
+        "dart": {
+          "name": "Dart",
+          "description": "The dart of the current visit: 1, 2 or 3."
+        }
+      }
+    },
     "throw_dart": {
       "name": "Enter dart",
       "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
@@ -2020,7 +2034,7 @@
     },
     "undo_visit": {
       "name": "Undo visit",
-      "description": "Takes the last completed visit back: the game returns to where it was before, and the darts of the visit become the current visit again, to correct them and end the visit with Next player. The visits of the bot after it are undone, too. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+      "description": "Takes the last completed visit back: the game returns to where it was before, and the darts of the visit become the current visit again, to correct them and end the visit with Next player. The visits of the bot after it are undone, too. Called again while the current visit holds only those darts, it takes the visit before it back too, over the players and the rounds, up to 100 visits. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
       "fields": {
         "config_entry_id": {
           "name": "Board",

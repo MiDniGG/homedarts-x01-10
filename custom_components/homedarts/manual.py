@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .const import LIFECYCLE_STATUSES
-from .training import DART_FLAGS, is_takeout, segments
+from .training import DART_FLAGS, hit_key, is_takeout, segments
 
 # Beds as the actions name them: S1 to T20, 25 for the outer bull, BULL and MISS.
 BEDS: dict[str, tuple[int, int]] = {
@@ -50,6 +50,15 @@ def parse_bed(name: object) -> dict[str, Any] | None:
     return {"number": number, "multiplier": multiplier, "name": key}
 
 
+def _unplaced(throw: dict[str, Any]) -> bool:
+    """Whether the board found no dart for this throw: it gives no place, or
+    the middle of the bull, where no miss lands."""
+    coords = throw.get("coords")
+    if not isinstance(coords, dict):
+        return True
+    return coords.get("x") in (0, None) and coords.get("y") in (0, None)
+
+
 def _key(dart: dict[str, Any]) -> tuple[int, int, str | None]:
     return dart["number"], dart["multiplier"], dart["name"]
 
@@ -70,11 +79,13 @@ class Extra:
 
 @dataclass
 class Fix:
-    """A board dart put into another bed in Home Assistant."""
+    """A board dart put into another bed in Home Assistant, or taken out of
+    the visit."""
 
     # What the board saw, to tell when the board changes its mind.
     reading: dict[str, Any]
-    dart: dict[str, Any]
+    # None for a dart taken out of the visit, see remove.
+    dart: dict[str, Any] | None
     # Where the correction says the dart is. The board's position is left
     # behind: where the board misread the bed, it misread the spot as well.
     position: tuple[float, float] | None
@@ -140,8 +151,12 @@ class ManualDarts:
         ]
         return {**state, "numThrows": len(throws), "throws": throws}
 
-    def apply(self, state: dict[str, Any]) -> dict[str, Any]:
-        """The board's state with the visit as Home Assistant knows it."""
+    def apply(self, state: dict[str, Any], misses: str | None = None) -> dict[str, Any]:
+        """The board's state with the visit as Home Assistant knows it. With
+        misses, a miss the board reads anew and places nowhere stays out of the
+        visit: a hand at the board pulls a dart, and nobody throws. "any" takes
+        every such miss out, "first" only one as the first dart of the visit.
+        A dart in the surround has its place, and counts."""
         board = segments(state)
         if board is None:
             return state
@@ -171,6 +186,14 @@ class ManualDarts:
         self._follow(state, board)
         places = self._places(board)
         visible = [board[place] for place in places]
+        if misses:
+            throws = state.get("throws", [])
+            first = 0 if misses == "first" else len(visible)
+            for place in range(len(self._readings), min(first + 1, len(visible))):
+                if hit_key(visible[place]) == "MISS" and _unplaced(
+                    throws[places[place]]
+                ):
+                    self.fixes[place] = Fix(visible[place], None, None)
         self._board, self._readings = board, visible
         self.fixes = {
             place: fix
@@ -211,6 +234,8 @@ class ManualDarts:
                     sources.append(("extra", index))
             if not last:
                 fix = self.fixes.get(place)
+                if fix is not None and fix.dart is None:
+                    continue
                 throws.append(self._fixed(raw[place], fix) if fix else raw[place])
                 sources.append(("board", place))
         self.sources = sources
@@ -236,6 +261,7 @@ class ManualDarts:
         throw = {key: value for key, value in raw.items() if key != "coords"}
         if fix.position is not None:
             throw["coords"] = {"x": fix.position[0], "y": fix.position[1]}
+        assert fix.dart is not None  # _effective skips the removed darts.
         return {**throw, "segment": _segment(fix.dart), "corrected": True}
 
     # -- changes -------------------------------------------------------------------
@@ -271,6 +297,29 @@ class ManualDarts:
             self.fixes.pop(index, None)
         else:
             self.fixes[index] = Fix(reading, dict(dart), position)
+
+    def remove(self, place: int) -> None:
+        """Take the dart at this place of the last visit out of it: a dart of
+        Home Assistant's goes, and a board dart stays out while the board keeps
+        its reading."""
+        kind, index = self.sources[place]
+        if kind == "extra":
+            del self.extras[index]
+        else:
+            self.fixes[index] = Fix(self._readings[index], None, None)
+
+    def only_removed(self) -> bool:
+        """Whether the board shows darts and each of them is out of the visit,
+        with nothing else in it: the board can start the visit afresh."""
+        return (
+            bool(self._readings)
+            and not self.hidden
+            and not self.extras
+            and all(
+                place in self.fixes and self.fixes[place].dart is None
+                for place in range(len(self._readings))
+            )
+        )
 
     def end_visit(self) -> None:
         """The visit ends in Home Assistant; its darts on the board stay hidden."""

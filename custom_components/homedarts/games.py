@@ -33,7 +33,7 @@ from .quality import DetectionQuality
 from .rating import fair_starts, team_averages
 from .records import PersonalRecords
 from .tournament import FINISHED, MAX_BOARDS, TournamentDirector
-from .training import TrainingSession, hit_key, segments
+from .training import UNDO_VISITS, TrainingSession, hit_key, segments
 
 # What a part of the games reports: the type of a board event and its attributes.
 Event = tuple[str, dict[str, Any]]
@@ -154,9 +154,9 @@ class BoardGames:
         self.fixtures = 0
         # Board positions of the darts in the last state the training took.
         self._positions: list[tuple[float, float] | None] = []
-        # The game and the statistics before the last visit of a player was
-        # booked, to undo the visit.
-        self._undo: Checkpoint | None = None
+        # The game and the statistics before each of the last visits of the
+        # players was booked, newest last, to undo them one after the other.
+        self._undo: list[Checkpoint] = []
         # The events of the step being taken, in order; a step returns them,
         # and they stay here for drain should the step fail halfway.
         self._announced: list[Announcement] = []
@@ -203,10 +203,17 @@ class BoardGames:
         return self.practice.bot_up and bool(self.manual.board_darts(state))
 
     def follow_visit(
-        self, data: dict[str, Any], state: dict[str, Any], source: str, now: datetime
+        self,
+        data: dict[str, Any],
+        state: dict[str, Any],
+        source: str,
+        now: datetime,
+        misses: str | None = None,
     ) -> list[Announcement]:
         """Follow the visit as Home Assistant knows it: the board's darts with
-        the corrections, the darts entered by hand and the bot's darts.
+        the corrections, the darts entered by hand and the bot's darts. With
+        misses, a miss the board reads anew is a hand pulling a dart, see
+        ManualDarts.apply.
 
         Writes them into data["throws"] with the snapshots of the games for
         the entities, and returns the events they bring.
@@ -215,7 +222,7 @@ class BoardGames:
         data.pop("throws", None)
         if self.interrupts_bot(state):
             self._finish_bot(data, state, now)
-        effective = self.manual.apply(state)
+        effective = self.manual.apply(state, misses)
         self._track(data, effective, source, now)
         data["throws"] = self._visit_throws(effective)
         return self.drain()
@@ -345,15 +352,18 @@ class BoardGames:
         bot's visits are undone together with the visit before them."""
         if visit.get("bot"):
             return
-        self._undo = Checkpoint(
-            practice=self.practice.checkpoint(),
-            positions=_aligned(self._positions, visit["darts"]),
-            # The visit, a leg it ends and training games book for these players.
-            progress=self.progress.checkpoint(self.practice.names),
-            reports=reports,
-            records=records,
-            plan=self.plans.checkpoint(),
+        self._undo.append(
+            Checkpoint(
+                practice=self.practice.checkpoint(),
+                positions=_aligned(self._positions, visit["darts"]),
+                # The visit, a leg it ends and training games book for these players.
+                progress=self.progress.checkpoint(self.practice.names),
+                reports=reports,
+                records=records,
+                plan=self.plans.checkpoint(),
+            )
         )
+        del self._undo[:-UNDO_VISITS]
 
     def _publish(self, data: dict[str, Any], announced: bool) -> None:
         """Snapshots for the entities; a change raises the revision."""
@@ -387,7 +397,7 @@ class BoardGames:
     def practice_snapshot(self) -> dict[str, Any]:
         """The practice game for the entities, and whether the last visit of a
         player can be undone now."""
-        undo = self._undo is not None and self.training.can_undo()
+        undo = bool(self._undo) and self.training.can_undo()
         return {
             **self.practice.snapshot(),
             "undo": undo,
@@ -414,7 +424,7 @@ class BoardGames:
             for kind, attributes in events
         )
         self.plans.day = now.date()
-        self._undo = None
+        self._undo = []
         self.revision += 1
         return recorded + self._game_events(now, idle=idle)
 
@@ -427,7 +437,7 @@ class BoardGames:
         director, board = self._seat()
         replaced = self.plans.follow(self.practice, now)
         if replaced:
-            self._undo = None
+            self._undo = []
         return [
             *(self._recorded(replaced, now) if replaced else []),
             *self.life.follow(
@@ -488,7 +498,7 @@ class BoardGames:
         plan that this finished. The game of the next step is on the board, so
         the last visit cannot be undone."""
         if events:
-            self._undo = None
+            self._undo = []
         moved = list(events)
         for kind, attributes in events:
             if kind == "plan_finished" and attributes["completed"]:
@@ -540,7 +550,7 @@ class BoardGames:
             director.next_match(self.practice, utc, board)
         if events or due:
             # A result the tournament took, or its next match, cannot be undone.
-            self._undo = None
+            self._undo = []
             self.fixtures += 1
         return events
 
@@ -605,7 +615,7 @@ class BoardGames:
     def moved(self) -> None:
         """A change of the games made on another board of a tournament on several
         boards, which cannot be undone visit by visit."""
-        self._undo = None
+        self._undo = []
         self.revision += 1
 
     def stop_tournament(self) -> list[BoardGames]:
@@ -957,13 +967,31 @@ class BoardGames:
             return self.drain()
         raise ActionRefused("empty_visit")
 
+    def remove_dart(self, dart: int) -> None:
+        """Take a dart out of the current visit, as if it was never thrown: a
+        dart the board saw twice, or a miss it read while the darts were
+        pulled. The bot's darts stay."""
+        slots = self.training.visit_slots()
+        if not 1 <= dart <= len(slots):
+            raise ActionRefused("no_dart", dart=str(dart))
+        place = slots[dart - 1]
+        kind, index = self.manual.sources[place]
+        if kind == "extra" and self.manual.extras[index].dart.get("bot"):
+            raise ActionRefused("bot_dart")
+        self.manual.remove(place)
+        self.training.remove_dart(place)
+
     def undo_visit(self, now: datetime) -> list[Announcement]:
         """Take the last visit of a player back as the current visit, with the
-        game as it was before; the bot's visits after it are undone, too."""
+        game as it was before; the bot's visits after it are undone, too.
+
+        Again and again, while the current visit holds only the darts of the
+        visit taken back last: the visits go back one after the other, over the
+        players and the rounds, as far as the checkpoints reach."""
         darts = self.training.undo_visit() if self._undo else None
-        if self._undo is None or darts is None:
+        if darts is None:
             raise ActionRefused("undo_unavailable")
-        checkpoint, self._undo = self._undo, None
+        checkpoint = self._undo.pop()
         # Booked again once it ends, the visit must not count twice.
         self.progress.rewind(checkpoint.progress)
         self.plans.rewind(checkpoint.plan)

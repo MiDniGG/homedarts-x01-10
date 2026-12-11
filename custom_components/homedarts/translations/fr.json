@@ -1952,6 +1952,20 @@
         }
       }
     },
+    "remove_dart": {
+      "name": "Retirer une fléchette",
+      "description": "Retire une fléchette de la volée en cours, comme si elle n'avait jamais été lancée\u00a0: une fléchette que la cible a détectée deux fois, ou un raté lu pendant le retrait des fléchettes. Une fléchette dans la cible reste retirée tant que la cible garde sa lecture. Les fléchettes du bot restent.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "dart": {
+          "name": "Fléchette",
+          "description": "La fléchette de la volée en cours\u00a0: 1, 2 ou 3."
+        }
+      }
+    },
     "throw_dart": {
       "name": "Saisir une fléchette",
       "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Nécessite Saisie manuelle de la partie. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
@@ -2020,7 +2034,7 @@
     },
     "undo_visit": {
       "name": "Annuler la volée",
-      "description": "Reprend la dernière volée terminée\u00a0: la partie revient à son état précédent, et les fléchettes de cette volée redeviennent la volée en cours, pour les corriger et terminer la volée avec Joueur suivant. Les volées du bot qui ont suivi sont également annulées. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+      "description": "Reprend la dernière volée terminée\u00a0: la partie revient à son état précédent, et les fléchettes de cette volée redeviennent la volée en cours, pour les corriger et terminer la volée avec Joueur suivant. Les volées du bot qui ont suivi sont également annulées. Appelée à nouveau tant que la volée en cours ne contient que ces fléchettes, elle reprend aussi la volée précédente, d'un joueur et d'une manche à l'autre, jusqu'à 100 volées. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
       "fields": {
         "config_entry_id": {
           "name": "Cible",

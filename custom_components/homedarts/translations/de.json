@@ -1952,6 +1952,20 @@
         }
       }
     },
+    "remove_dart": {
+      "name": "Dart entfernen",
+      "description": "Nimmt einen Dart aus der aktuellen Aufnahme, als wäre er nie geworfen worden: einen Dart, den das Board doppelt erkannt hat, oder ein Miss, das es beim Herausziehen gelesen hat. Ein Dart im Board bleibt draußen, solange das Board ihn so liest. Die Darts des Bots bleiben.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "dart": {
+          "name": "Dart",
+          "description": "Der Dart der aktuellen Aufnahme: 1, 2 oder 3."
+        }
+      }
+    },
     "throw_dart": {
       "name": "Dart eingeben",
       "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Braucht Übungsspiel manuelle Eingabe. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
@@ -2020,7 +2034,7 @@
     },
     "undo_visit": {
       "name": "Aufnahme zurücknehmen",
-      "description": "Nimmt die letzte abgeschlossene Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, und die Darts der Aufnahme werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit Nächster Spieler zu beenden. Die Aufnahmen des Bots danach werden ebenfalls zurückgenommen. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+      "description": "Nimmt die letzte abgeschlossene Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, und die Darts der Aufnahme werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit Nächster Spieler zu beenden. Die Aufnahmen des Bots danach werden ebenfalls zurückgenommen. Erneut aufgerufen, solange die aktuelle Aufnahme nur diese Darts enthält, nimmt sie auch die Aufnahme davor zurück, über Spieler und Runden hinweg, bis zu 100 Aufnahmen. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
       "fields": {
         "config_entry_id": {
           "name": "Board",

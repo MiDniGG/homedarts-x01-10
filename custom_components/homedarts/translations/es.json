@@ -1952,6 +1952,20 @@
         }
       }
     },
+    "remove_dart": {
+      "name": "Quitar dardo",
+      "description": "Quita un dardo de la tirada actual, como si nunca se hubiera lanzado: un dardo que la diana detectó dos veces, o un fallo que leyó mientras se sacaban los dardos. Un dardo en la diana sigue fuera mientras la diana mantenga su lectura. Los dardos del bot se quedan.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "dart": {
+          "name": "Dardo",
+          "description": "El dardo de la tirada actual: 1, 2 o 3."
+        }
+      }
+    },
     "throw_dart": {
       "name": "Introducir dardo",
       "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Requiere Entrada manual de la partida. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
@@ -2020,7 +2034,7 @@
     },
     "undo_visit": {
       "name": "Deshacer tirada",
-      "description": "Recupera la última tirada completada: la partida vuelve a como estaba antes, y los dardos de esa tirada vuelven a ser la tirada actual, para corregirlos y terminar la tirada con Siguiente jugador. También se deshacen las tiradas posteriores del bot. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+      "description": "Recupera la última tirada completada: la partida vuelve a como estaba antes, y los dardos de esa tirada vuelven a ser la tirada actual, para corregirlos y terminar la tirada con Siguiente jugador. También se deshacen las tiradas posteriores del bot. Si se vuelve a llamar mientras la tirada actual solo tiene esos dardos, recupera también la tirada anterior, entre jugadores y rondas, hasta 100 tiradas. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
       "fields": {
         "config_entry_id": {
           "name": "Diana",
