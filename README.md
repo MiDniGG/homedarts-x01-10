@@ -21,6 +21,10 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | In-/Out-Modus pro Spieler | - | Plätze 1-4 je „Übungsspiel In-Modus/Out-Modus Spieler N“, Standard „Wie Spiel“ |
 | Out-Modus in der Spielerliste | - | Knopf „Out wie Spiel“ neben den Startpunkten, Tippen wechselt Straight, Double, Master |
 | Nur das Voice-Pack | `caller_pack_only` | Nur die Aufnahmen des Packs sprechen, fehlende Ansagen bleiben stumm |
+| Rückgängig über mehrere Aufnahmen | eine Aufnahme | Aufnahme für Aufnahme zurück, auch zu früheren Spielern; einzelnen Dart antippen und entfernen (`homedarts.remove_dart`) |
+| Fehlwurf beim Herausziehen | zählt | „Miss“ ohne Position bei Hand am Board oder bis 3 s nach dem Herausziehen (als erster Dart) wird verworfen |
+| Reihenfolge mischen | - | Knopf in der Spielerliste, Modi wandern mit |
+| Ansicht „Kameras“ | - | Live-Bild je Kamera, Kalibrierung und Erkennungs-Schalter im HomeDarts-Dashboard |
 | Statusanzeige | „Bereit - wirf!“ | „Bereit“ (alle Sprachen) |
 
 Unverändert: Trainingsspiele (eine Person spielt), Turniere, Teams nur 2 gegen 2.

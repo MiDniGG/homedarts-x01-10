@@ -19,30 +19,39 @@ Content-Transfer-Encoding: 8bit
 ---
  custom_components/homedarts/bot.py            |  13 +-
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/homedarts-card.js      | 277 ++++++++--
- .../homedarts/frontend/text/de.js             |  16 +-
- .../homedarts/frontend/text/en.js             |  16 +-
- .../homedarts/frontend/text/es.js             |  16 +-
- .../homedarts/frontend/text/fr.js             |  16 +-
- .../homedarts/frontend/text/nl.js             |  16 +-
- custom_components/homedarts/games.py          |  28 +-
- .../homedarts/games_coordinator.py            |  10 +
- custom_components/homedarts/icons.json        |   9 +
+ .../homedarts/frontend/homedarts-card.js      | 400 +++++++++++++--
+ .../homedarts/frontend/text/de.js             |  25 +-
+ .../homedarts/frontend/text/en.js             |  25 +-
+ .../homedarts/frontend/text/es.js             |  25 +-
+ .../homedarts/frontend/text/fr.js             |  25 +-
+ .../homedarts/frontend/text/nl.js             |  25 +-
+ custom_components/homedarts/games.py          | 104 +++-
+ .../homedarts/games_coordinator.py            |  26 +-
+ custom_components/homedarts/icons.json        |  12 +
  custom_components/homedarts/journal.py        |   6 +-
+ .../homedarts/local_coordinator.py            |  69 ++-
+ custom_components/homedarts/manual.py         |  59 ++-
  custom_components/homedarts/modes.py          |  84 +--
  custom_components/homedarts/number.py         |  34 +-
  custom_components/homedarts/practice.py       | 228 ++++++++-
  custom_components/homedarts/select.py         |  55 +-
- custom_components/homedarts/services.py       |  88 +++-
- custom_components/homedarts/services.yaml     |  12 +
- custom_components/homedarts/strings.json      |  37 +-
+ custom_components/homedarts/services.py       | 102 +++-
+ custom_components/homedarts/services.yaml     |  28 +
+ custom_components/homedarts/strings.json      |  53 +-
  custom_components/homedarts/text.py           |  10 +-
  custom_components/homedarts/tournament.py     |   3 +
- .../homedarts/translations/de.json            |  37 +-
- .../homedarts/translations/en.json            |  37 +-
- .../homedarts/translations/es.json            |  37 +-
- .../homedarts/translations/fr.json            |  37 +-
- .../homedarts/translations/nl.json            |  37 +-
+ custom_components/homedarts/training.py       |  49 +-
+ .../homedarts/translations/de.json            |  53 +-
+ .../homedarts/translations/en.json            |  53 +-
+ .../homedarts/translations/es.json            |  53 +-
+ .../homedarts/translations/fr.json            |  53 +-
+ .../homedarts/translations/nl.json            |  53 +-
+ docs/cards.de.md                              |   3 +-
+ docs/cards.md                                 |   3 +-
+ docs/entities.de.md                           |  17 +-
+ docs/entities.md                              |  17 +-
+ docs/security.de.md                           |   2 +-
+ docs/security.md                              |   2 +-
  tests/__snapshots__/test_diagnostics.ambr     |   4 +
  tests/__snapshots__/test_local_setup.ambr     |  13 +
  tests/__snapshots__/test_manual_board.ambr    |  13 +
@@ -51,27 +60,36 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/editors.test.mjs               |  49 +-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
- tests/frontend/lobby.test.mjs                 |  44 ++
+ tests/frontend/live-correct.test.mjs          |   7 +
+ tests/frontend/lobby.test.mjs                 |  89 ++++
+ tests/frontend/manual-board.test.mjs          |   5 +-
  tests/frontend/more-players.test.mjs          |  93 ++++
+ tests/frontend/play-comfort.test.mjs          |  37 +-
  tests/frontend/player-modes.test.mjs          | 188 +++++++
  tests/frontend/practice.test.mjs              |  26 +-
  tests/frontend/scoreboard-card.test.mjs       |   4 +-
  tests/frontend/status-card.test.mjs           |   6 +-
- tests/frontend/strategy.test.mjs              |  29 ++
+ tests/frontend/strategy.test.mjs              |  83 +++
  tests/frontend/takeout-button.test.mjs        |  39 ++
+ tests/test_board_manager_2_1.py               |   7 +-
+ tests/test_games.py                           |  70 +++
  tests/test_journal.py                         |   4 +-
  tests/test_more_players.py                    | 238 +++++++++
  tests/test_party_players.py                   |   6 +-
+ tests/test_play_comfort.py                    |  31 ++
  tests/test_player_modes.py                    | 481 ++++++++++++++++++
  tests/test_practice.py                        |   2 +-
  tests/test_practice_rules.py                  |   9 +-
+ tests/test_takeout_miss.py                    | 190 +++++++
  tests/test_tournament.py                      |   2 +-
- 49 files changed, 2359 insertions(+), 180 deletions(-)
+ tests/test_training_undo.py                   |  50 +-
+ 66 files changed, 3386 insertions(+), 259 deletions(-)
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/frontend/player-modes.test.mjs
  create mode 100644 tests/frontend/takeout-button.test.mjs
  create mode 100644 tests/test_more_players.py
  create mode 100644 tests/test_player_modes.py
+ create mode 100644 tests/test_takeout_miss.py
 
 diff --git a/custom_components/homedarts/bot.py b/custom_components/homedarts/bot.py
 index 5d0fc9d..7f37601 100644
@@ -148,7 +166,7 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..5e5f5bb 100644
+index ed95c64..fcbfb3f 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
 @@ -229,12 +229,20 @@ const LEADERBOARD_DEFAULTS = {
@@ -283,6 +301,15 @@ index ed95c64..5e5f5bb 100644
  // Every game of the practice select this card knows, for the editor before a board is seen.
  const KNOWN_GAMES = ["101", "301", "501", "701", "901", "1001", ...CRICKET_GAMES, ...PARTY_GAMES, ...DRILLS];
  // A game that ended opens the new game screen after this pause, so the result shows first.
+@@ -2810,7 +2852,7 @@ const START_LIMITS = [101, 1001];
+ const FAIR_STEP = 10;
+ // The changes of a choice after which a fair start works out the scores again; other
+ // changes leave them, with what − and + did to them.
+-const LINEUP_ACTIONS = ["game", "mode", "add", "guest", "remove", "up", "down", "bot"];
++const LINEUP_ACTIONS = ["game", "mode", "add", "guest", "remove", "up", "down", "shuffle", "bot"];
+ const FAIR_TOGGLES = ["fair_start", "teams"];
+ 
+ function gameGroup(game) {
 @@ -2821,7 +2863,7 @@ function gameGroup(game) {
  }
  
@@ -390,7 +417,7 @@ index ed95c64..5e5f5bb 100644
    } else if (action === "format" && TOURNAMENT_FORMATS.includes(value)) {
      next.format = value;
    } else if (action === "groups") {
-@@ -3016,20 +3083,27 @@ function lobbyChange(choice, action, value) {
+@@ -3016,20 +3083,41 @@ function lobbyChange(choice, action, value) {
      if (room && name && !next.players.some((player) => nameKey(player) === nameKey(name))) {
        next.players.push(name);
        next.starts.push(0);
@@ -411,14 +438,28 @@ index ed95c64..5e5f5bb 100644
        [next.players[index], next.players[other]] = [next.players[other], next.players[index]];
        [next.starts[index], next.starts[other]] = [next.starts[other] ?? 0, next.starts[index] ?? 0];
 +      [next.outs[index], next.outs[other]] = [next.outs[other], next.outs[index]];
++    }
++  } else if (action === "shuffle" && next.players.length > 1) {
++    // The seats at random, never as they were; the players take their start scores and
++    // Out modes along.
++    const order = next.players.map((_, seat) => seat);
++    while (order.every((seat, place) => seat === place)) {
++      for (let place = order.length - 1; place > 0; place -= 1) {
++        const other = Math.floor(Math.random() * (place + 1));
++        [order[place], order[other]] = [order[other], order[place]];
++      }
      }
++    const { players, starts, outs } = next;
++    next.players = order.map((seat) => players[seat]);
++    next.starts = order.map((seat) => starts[seat]);
++    next.outs = order.map((seat) => outs[seat]);
 +  } else if (action === "out" && index in next.players) {
 +    // The next Out mode of the player's own, back to the game's after master.
 +    next.outs[index] = SEAT_MODES[(SEAT_MODES.indexOf(next.outs[index]) + 1) % SEAT_MODES.length];
    } else if ((action === "lower" || action === "raise") && gameGroup(next.game) === "x01" && index in next.players) {
      // A start score of the player's own in steps of 100; the game's start is 0.
      const game = Number(next.game);
-@@ -3095,7 +3169,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
+@@ -3095,7 +3183,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
  
  // The start_game action for a choice; rules the game or the board does not have stay out.
  function startGameData(choice, { entry = null, distance = false, bed = false } = {}) {
@@ -427,7 +468,7 @@ index ed95c64..5e5f5bb 100644
    const players = choice.players.slice(0, rules.maxPlayers - Number(botSeat(choice)));
    const data = { game: choice.game, players: players.length ? players : [""] };
    if (entry) data.config_entry_id = entry;
-@@ -3118,7 +3192,14 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
+@@ -3118,7 +3206,14 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
    const starts = players.map((_, index) => choice.starts?.[index] ?? 0);
    if (bot && choice.botStart) starts.push(choice.botStart);
    if (rules.x01 && (choice.handicap || starts.some(Boolean))) {
@@ -443,7 +484,7 @@ index ed95c64..5e5f5bb 100644
    }
    // The bot plays its games once chosen, and leaves them with level 0.
    if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
-@@ -3157,7 +3238,7 @@ function lobbyRulesHtml(game, ui) {
+@@ -3157,7 +3252,7 @@ function lobbyRulesHtml(game, ui) {
  // The new game screen: the games by group, the players, the format, the rules and the start.
  function lobbyHtml(choice, ui) {
    const { t } = ui;
@@ -452,7 +493,7 @@ index ed95c64..5e5f5bb 100644
    const text = (key, values) => escapeHtml(values ? fill(t(key), values) : t(key));
    // Every button keeps the focus through the next render, for keyboards and screen readers.
    const button = (action, value, content, extra = "") =>
-@@ -3195,14 +3276,28 @@ function lobbyHtml(choice, ui) {
+@@ -3195,14 +3290,28 @@ function lobbyHtml(choice, ui) {
    const last = choice.players.length - 1;
    // In X01, every player can start from a score of their own.
    const startHtml = (index, who) => {
@@ -483,7 +524,18 @@ index ed95c64..5e5f5bb 100644
      );
    };
    const bot = botSeat(choice);
-@@ -3415,7 +3510,7 @@ const lobbyBlocked = (choice) => {
+@@ -3376,6 +3485,10 @@ function lobbyHtml(choice, ui) {
+       (players || botRow
+         ? `<ol class="lobby-players">${players}${botRow}</ol>`
+         : `<p class="lobby-nobody muted">${text("lobby_nobody")}</p>`) +
++        // Before a match, who throws first can be left to chance.
++        (!choice.tournament && choice.players.length > 1
++          ? button("shuffle", undefined, `<span aria-hidden="true">🔀</span> ${text("lobby_shuffle")}`, ' class="lobby-shuffle"')
++          : "") +
+         `<div class="suggestions">${suggestions}</div>${entry}`,
+       "players-block"
+     )}` +
+@@ -3415,7 +3528,7 @@ const lobbyBlocked = (choice) => {
  function lobbyHints(choice, ui) {
    const { t } = ui;
    const hints = [];
@@ -492,7 +544,7 @@ index ed95c64..5e5f5bb 100644
    // The seats of a match: the bot takes one; players beyond them sit out.
    const seats = rules.maxPlayers - Number(botSeat(choice));
    const limit = playerLimit(choice);
-@@ -3628,8 +3723,8 @@ function scoreEntry(view) {
+@@ -3628,8 +3741,8 @@ function scoreEntry(view) {
    if (!practice || practice.winner !== null) return null;
    return {
      from: practice.from,
@@ -503,7 +555,19 @@ index ed95c64..5e5f5bb 100644
      bull: practice.bullMode,
    };
  }
-@@ -5791,15 +5886,32 @@ function sayWords(text, lang) {
+@@ -3752,8 +3865,10 @@ function padHtml(pad, ui) {
+   ].join("");
+   const confirm = (action, key) => escapeHtml(t(pad.confirm === action ? "confirm" : key));
+   const confirming = (action) => (pad.confirm === action ? " confirm" : "");
++  // A dart the board saw twice, or a miss it read at the takeout, comes out with a second tap.
+   const actions = pad.dart
+-    ? button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`)
++    ? button("remove", undefined, confirm("remove", "remove_dart"), ` class="secondary${confirming("remove")}"`) +
++      button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`)
+     : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
+       (pad.undo === undefined
+         ? ""
+@@ -5791,15 +5906,32 @@ function sayWords(text, lang) {
    return utterance ? ended(utterance, ["onend", "onerror"], SPEECH_GRACE + text.length * SPEECH_PER_CHARACTER) : null;
  }
  
@@ -537,7 +601,7 @@ index ed95c64..5e5f5bb 100644
      plan = [{ text: words }];
    }
    try {
-@@ -5937,6 +6049,7 @@ const PRACTICE_KEYS = [
+@@ -5937,6 +6069,7 @@ const PRACTICE_KEYS = [
    "select.practice_out_mode",
    "select.practice_bull_mode",
    "number.practice_max_rounds",
@@ -545,7 +609,17 @@ index ed95c64..5e5f5bb 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6027,15 +6140,21 @@ const FULL = { grid_options: { columns: "full" } };
+@@ -6013,6 +6146,9 @@ function boardContext(hass, t, deviceId, number, count) {
+     seats: (key) => bySeat(hass, index[key]),
+     // The state of an entity of the board by its key.
+     state: (key) => hass.states?.[id(key)],
++    // The board's cameras with their entities, and the address of its Board Manager.
++    cameras: () => cameraEntities(hass, index),
++    url: device?.configuration_url,
+     row,
+     rows: (keys, section) => keys.map(id).filter(Boolean).map((entity) => row(entity, section)),
+     // Several boards get their own set of views.
+@@ -6027,15 +6163,21 @@ const FULL = { grid_options: { columns: "full" } };
  // rate stay whole on every screen.
  const tile = (row) => ({ type: "tile", ...FULL, ...(typeof row === "string" ? { entity: row } : row) });
  
@@ -570,7 +644,7 @@ index ed95c64..5e5f5bb 100644
    };
  }
  
-@@ -6046,11 +6165,19 @@ function gamesDashboardView(board) {
+@@ -6046,11 +6188,19 @@ function gamesDashboardView(board) {
    const practice = board.rows(PRACTICE_KEYS, "practice");
    const names = board.seats("text.practice_player").map((entity) => board.row(entity, "practice"));
    const starts = board.seats("number.practice_start").map((entity) => board.row(entity, "practice"));
@@ -590,7 +664,7 @@ index ed95c64..5e5f5bb 100644
    ];
    const tournament = board.rows(TOURNAMENT_KEYS, "tournament");
    const stage = board.id("sensor.tournament");
-@@ -6088,6 +6215,10 @@ const STRATEGY_SCOREBOARD = [
+@@ -6088,6 +6238,10 @@ const STRATEGY_SCOREBOARD = [
    "idle_panels",
    "fullscreen_button",
    "keep_awake",
@@ -601,7 +675,65 @@ index ed95c64..5e5f5bb 100644
  ];
  
  // The options set in the dashboard's settings, without the empty ones.
-@@ -6247,10 +6378,13 @@ function dashboardStrategy(hass, config = {}) {
+@@ -6233,6 +6387,57 @@ function boardDashboardView(board) {
+   };
+ }
+ 
++// The settings of the cameras and the detection the board takes from Home Assistant; the
++// Board Manager's own pages hold the rest, such as the resolution and the frame rate.
++const CAMERA_SETTING_KEYS = [
++  "switch.auto_calibrate_on_start",
++  "switch.auto_calibrate",
++  "switch.auto_distortion",
++  "button.calibrate",
++  "button.restart",
++  "button.start_streams",
++  "button.stop_streams",
++];
++
++// The live picture of every camera beside its settings, for a board with cameras. The
++// camera entities start disabled: until one is enabled, the view says where.
++function camerasDashboardView(board) {
++  const cameras = board.cameras();
++  if (board.state("sensor.local_status")?.state === "manual" || !cameras.length) return null;
++  const { t } = board;
++  const pictures = cameras
++    .filter((camera) => camera.image)
++    .map((camera) => ({
++      type: "picture-entity",
++      entity: camera.image,
++      name: `${t("camera")} ${camera.number}`,
++      camera_view: "live",
++      show_state: false,
++    }));
++  // A switch the board doesn't have stays out, as in the board view; the buttons, and each
++  // camera's frame rate and calibration, follow.
++  const switches = boardSettings(board).filter((key) => CAMERA_SETTING_KEYS.includes(key));
++  const buttons = CAMERA_SETTING_KEYS.filter((key) => key.startsWith("button."));
++  const own = cameras.flatMap((camera) => [camera.fps, camera.calibrate].filter(Boolean)).map((entity) => board.row(entity));
++  const open = { action: "url", url_path: board.url };
++  const settings = [
++    { type: "heading", heading: t("camera_settings") },
++    { type: "entities", entities: [...board.rows(switches), ...board.rows(buttons), ...own] },
++    ...(board.url ? [{ type: "button", ...FULL, name: t("board_manager_open"), icon: "mdi:open-in-new", tap_action: open }] : []),
++  ];
++  return {
++    title: `${t("view_cameras")}${board.suffix}`,
++    path: `cameras${board.slug}`,
++    icon: "mdi:cctv",
++    type: "sections",
++    max_columns: 2,
++    sections: [
++      { type: "grid", column_span: 2, cards: pictures.length ? pictures : [{ type: "markdown", content: t("cameras_disabled") }] },
++      { type: "grid", column_span: 2, cards: settings },
++    ],
++  };
++}
++
+ // A complete dashboard for every board: live play, the scoreboard, training, players and maintenance.
+ function dashboardStrategy(hass, config = {}) {
+   const t = (key) => translate(hass, key);
+@@ -6247,15 +6452,19 @@ function dashboardStrategy(hass, config = {}) {
    }
    const options = scoreboardOptions(config);
    const overlay = overlayOptions(config);
@@ -616,7 +748,13 @@ index ed95c64..5e5f5bb 100644
        scoreboardDashboardView(board, options),
        trainingDashboardView(board),
        playersDashboardView(board),
-@@ -6285,6 +6419,7 @@ const colorField = (name, defaultColor) => ({
+       gamesDashboardView(board),
+       boardDashboardView(board),
++      camerasDashboardView(board),
+       overlayDashboardView(board, overlay),
+     ].filter(Boolean);
+   });
+@@ -6285,6 +6494,7 @@ const colorField = (name, defaultColor) => ({
  const accentField = colorField("accent_color", "primary");
  // The voice pack of the caller, a folder of the media folder.
  const voiceField = { name: "caller_voice", selector: { text: {} } };
@@ -624,7 +762,7 @@ index ed95c64..5e5f5bb 100644
  // Every dart called by its points or its bed, for players who cannot see the board well.
  const dartCallsField = () => dropdown("call_darts", "call_darts", DART_CALLS);
  // Where the overlay of a stream lies in the picture, and the colour that a chroma key takes out.
-@@ -6310,6 +6445,9 @@ const FORM_HELPERS = {
+@@ -6310,6 +6520,9 @@ const FORM_HELPERS = {
    highlight_color: "highlight_color_helper",
    caller_options: "caller_options_helper",
    caller_voice: "caller_voice_helper",
@@ -634,7 +772,7 @@ index ed95c64..5e5f5bb 100644
    call_darts: "call_darts_helper",
    lobby_section: "lobby_section_helper",
    lobby_games: "lobby_games_helper",
-@@ -6463,6 +6601,7 @@ const FORMS = {
+@@ -6463,6 +6676,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -642,7 +780,7 @@ index ed95c64..5e5f5bb 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -6485,6 +6624,8 @@ const FORMS = {
+@@ -6485,6 +6699,8 @@ const FORMS = {
          ),
          dartCallsField(),
          voiceField,
@@ -651,7 +789,7 @@ index ed95c64..5e5f5bb 100644
        ],
      },
      {
-@@ -6520,7 +6661,7 @@ const FORMS = {
+@@ -6520,7 +6736,7 @@ const FORMS = {
        type: "expandable",
        name: "input_section",
        flatten: true,
@@ -660,7 +798,7 @@ index ed95c64..5e5f5bb 100644
      },
      // The overlay of a stream is for a browser source of OBS, not for the screen at the board.
      {
-@@ -6575,12 +6716,18 @@ const FORMS = {
+@@ -6575,12 +6791,18 @@ const FORMS = {
  const strategyForm = (hass) => [
    deviceField,
    titleField,
@@ -680,7 +818,7 @@ index ed95c64..5e5f5bb 100644
        dartCallsField(),
        toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
        { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
-@@ -6630,10 +6777,15 @@ const strategyForm = (hass) => [
+@@ -6630,10 +6852,15 @@ const strategyForm = (hass) => [
  ];
  
  // Labels and help of the dashboard's settings that differ from those of the cards.
@@ -697,7 +835,7 @@ index ed95c64..5e5f5bb 100644
    scoreboard: "strategy_scoreboard_helper",
    overlay_view: "strategy_overlay_helper",
  };
-@@ -7540,6 +7692,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7540,6 +7767,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -712,7 +850,7 @@ index ed95c64..5e5f5bb 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7753,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7593,10 +7828,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -727,7 +865,7 @@ index ed95c64..5e5f5bb 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -7729,6 +7893,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7729,6 +7968,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .sum .value { font-size: clamp(22px, 4.2cqi, 56px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
    /* The new game screen: large targets for a finger, readable from the oche. */
    .lobby-toggle, .lobby-cta, .lobby button { font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -740,16 +878,46 @@ index ed95c64..5e5f5bb 100644
    .lobby-toggle {
      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
      font-size: clamp(12px, 1.5cqi, 18px); font-weight: 700; color: var(--ad-accent-text);
-@@ -7805,6 +7975,8 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7805,6 +8050,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .85em; color: var(--ad-muted-text); }
    .lobby-start.own b { color: var(--ad-accent-text); }
    .lobby-player .lobby-start button { min-width: 40px; }
 +  .lobby-out { font-size: .85em; color: var(--ad-muted-text); white-space: nowrap; }
 +  .lobby-out.own { color: var(--ad-accent-text); }
++  .lobby .lobby-shuffle { margin-bottom: 10px; padding: 0 14px; }
    .lobby-from { font-size: .85em; font-weight: 400; color: var(--ad-muted-text); font-variant-numeric: tabular-nums; }
    .lobby-player .bot-match { padding: 0 12px; }
    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-@@ -11270,8 +11442,12 @@ function createElements(Base) {
+@@ -9365,6 +9613,12 @@ function createElements(Base) {
+         this._padZoom = this._padBoard ? this._openZoom() : null;
+       } else if (action === "zoom") {
+         this._padZoom = padViewBox(this._padZoom).size < PAD_VIEW ? null : this._zoomAt(pick?.dart);
++      } else if (action === "remove") {
++        // Only the pad of a dart has the key.
++        if (this._confirmed(action)) {
++          this._call("homedarts", "remove_dart", data({ dart: pick.dart }));
++          this._pick = null;
++        }
+       } else if (action === "cancel") {
+         // The question after a score goes, and the score stays to be changed.
+         if (this._asking) this._asking = null;
+@@ -9650,10 +9904,12 @@ function createElements(Base) {
+       const disabled = botAtBoard(view);
+       let pad = null;
+       if (pick) {
+-        pad = { dart: pick.dart, multiplier: pick.multiplier, disabled, ...base };
++        const confirm = this._confirm === "remove" ? "remove" : null;
++        pad = { dart: pick.dart, multiplier: pick.multiplier, disabled, confirm, ...base };
+       } else if (this._keypad() && !this.preview) {
+-        // The last visit can be undone while no dart of the next one is in.
+-        const undo = this._state("practice")?.attributes?.undo === true && !known.length;
++        // The last visit can be undone while no dart of the next one is in, and again and
++        // again while the visit holds only the darts that came back.
++        const undo = this._state("practice")?.attributes?.undo === true;
+         const confirm = ["next", "undo"].includes(this._confirm) ? this._confirm : null;
+         pad = this._keypadPad(view, disabled, base, { undo, confirm });
+       }
+@@ -11270,8 +11526,12 @@ function createElements(Base) {
        return bySeat(this._hass, this._index?.["number.practice_start"]);
      }
  
@@ -763,7 +931,7 @@ index ed95c64..5e5f5bb 100644
      }
  
      _build() {
-@@ -11313,8 +11489,10 @@ function createElements(Base) {
+@@ -11313,8 +11573,10 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
@@ -775,7 +943,7 @@ index ed95c64..5e5f5bb 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11331,6 +11509,7 @@ function createElements(Base) {
+@@ -11331,6 +11593,7 @@ function createElements(Base) {
          meta: root.querySelector(".meta"),
          pill: root.querySelector(".pill"),
          banner: root.querySelector(".banner"),
@@ -783,7 +951,7 @@ index ed95c64..5e5f5bb 100644
          main: root.querySelector(".main"),
          visit: root.querySelector(".visit"),
          caller: root.querySelector(".caller-toggle"),
-@@ -11351,6 +11530,8 @@ function createElements(Base) {
+@@ -11351,6 +11614,8 @@ function createElements(Base) {
        this._callerState = null;
        this._followed = null;
        this._el.caller?.addEventListener("click", () => this._toggleCaller());
@@ -792,7 +960,7 @@ index ed95c64..5e5f5bb 100644
        this._el.lobby.addEventListener("click", () => this._lobbyAction("open"));
        this._el.fullscreen.addEventListener("click", () => this._toggleFullscreen());
        this._el.board.addEventListener("click", (event) => this._doubleTap(event));
-@@ -11384,7 +11565,7 @@ function createElements(Base) {
+@@ -11384,7 +11649,7 @@ function createElements(Base) {
          if (!callerAudio.context && Context) callerAudio.context = new Context();
          callerAudio.context?.resume?.();
          // Speaking inside the tap keeps browsers from blocking later calls.
@@ -801,7 +969,7 @@ index ed95c64..5e5f5bb 100644
          // Each time the caller is switched on, the pack is asked for anew, with the files
          // copied there since.
          this._voiceFor = undefined;
-@@ -11425,14 +11606,24 @@ function createElements(Base) {
+@@ -11425,14 +11690,24 @@ function createElements(Base) {
        const words = callerText(call, t);
        const voice = this._voice;
        const context = callerAudio.context;
@@ -829,7 +997,7 @@ index ed95c64..5e5f5bb 100644
        callerVoice.queue = callerVoice.queue.then(() => playCall(plan, words, options));
      }
  
-@@ -11452,7 +11643,14 @@ function createElements(Base) {
+@@ -11452,7 +11727,14 @@ function createElements(Base) {
      }
  
      _speak(text) {
@@ -845,7 +1013,7 @@ index ed95c64..5e5f5bb 100644
      }
  
      _announce(visit, view, tournament) {
-@@ -11500,6 +11698,7 @@ function createElements(Base) {
+@@ -11500,6 +11782,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -853,7 +1021,7 @@ index ed95c64..5e5f5bb 100644
          double_out: !this._state("doubleOut") || on("doubleOut"),
          double_in: on("doubleIn"),
          bull_off: on("bullOff"),
-@@ -11510,6 +11709,7 @@ function createElements(Base) {
+@@ -11510,6 +11793,7 @@ function createElements(Base) {
            const start = Number(this._hass.states[id]?.state);
            return Number.isInteger(start) ? start : 0;
          }),
@@ -861,7 +1029,62 @@ index ed95c64..5e5f5bb 100644
          format: this._state("tournamentFormat")?.state,
          third_place: on("tournamentThird"),
          random_draw: on("tournamentDraw"),
-@@ -11905,6 +12105,13 @@ function createElements(Base) {
+@@ -11589,6 +11873,10 @@ function createElements(Base) {
+         const name = choice.players[index] || `${this._t("score_player")} ${index + 1}`;
+         return `${name} ${choice.starts[index] || choice.game}`;
+       }
++      if (action === "shuffle") {
++        const names = choice.players.map((name, seat) => name || `${this._t("score_player")} ${seat + 1}`);
++        return fill(this._t("lobby_shuffled"), { names: names.join(", ") });
++      }
+       return action === "bot" && choice.bot ? `${this._t("bot")} ${choice.bot}` : "";
+     }
+ 
+@@ -11681,7 +11969,10 @@ function createElements(Base) {
+     _pad(view, darts) {
+       const disabled = botAtBoard(view);
+       const base = this._padBase(darts);
+-      if (this._pick) return { dart: this._pick.dart, multiplier: this._pick.multiplier, disabled, ...base };
++      if (this._pick) {
++        const confirm = this._confirm === "remove" ? "remove" : null;
++        return { dart: this._pick.dart, multiplier: this._pick.multiplier, disabled, confirm, ...base };
++      }
+       if (this._keypad()) {
+         const confirm = this._confirm === "next" ? "next" : null;
+         return this._keypadPad(view, disabled, base, { confirm });
+@@ -11689,9 +11980,10 @@ function createElements(Base) {
+       return null;
+     }
+ 
+-    // The last visit can be undone while the board is empty.
+-    _undoable(darts) {
+-      return this._state("practice")?.attributes?.undo === true && !darts.length;
++    // The last visit can be undone while the board is empty, and the one before it while
++    // the visit holds only the darts that came back.
++    _undoable() {
++      return this._state("practice")?.attributes?.undo === true;
+     }
+ 
+     // The tile beside the darts: the score of the visit being thrown, or, while the board
+@@ -11700,6 +11992,17 @@ function createElements(Base) {
+     _visitTile(view, visit, darts, undo) {
+       const t = (key) => this._t(key);
+       const last = recentVisits(visit?.attributes?.recent_visits, 1)[0];
++      if (view.mode !== "idle" && darts.length && undo) {
++        // The darts of an undone visit: a tap goes back one more visit.
++        const confirm = this._confirm === "undo";
++        const sum = usable(visit) ? visit.state : "–";
++        const spoken = confirm ? t("confirm") : `${t("undo_visit")}: ${sum}`;
++        return (
++          `<button type="button" class="sum last tappable${confirm ? " confirm" : ""}" data-pad="undo" data-focus="undo:"` +
++          ` aria-label="${escapeHtml(spoken)}"><span class="muted">${escapeHtml(t(confirm ? "undo_short" : "visit_short"))}</span>` +
++          `<span class="value">${escapeHtml(sum)}</span>${UNDO_CUE}</button>`
++        );
++      }
+       if (view.mode !== "idle" && darts.length) {
+         return (
+           `<div class="sum"><span class="muted">${escapeHtml(t("visit_short"))}</span>` +
+@@ -11905,6 +12208,13 @@ function createElements(Base) {
        this.style.setProperty("--ad-accent", cssColor(c.accent_color, "var(--primary-color)"));
        if (overlay) this.style.setProperty("--ad-key", overlay.key);
        if (el.pill) this._showStatus(el.pill, statusText);
@@ -875,7 +1098,16 @@ index ed95c64..5e5f5bb 100644
  
        const visit = this._state("visit");
        const view = gameView((name) => this._state(name));
-@@ -12711,7 +12918,7 @@ function createElements(Base) {
+@@ -12015,7 +12325,7 @@ function createElements(Base) {
+       if (!this._keepPad(pad)) this._setHtml(el.pad, pad ? padHtml(pad, { t }) : "");
+       if (!el.visit) return;
+       el.visit.hidden = away;
+-      const undo = Boolean(c.corrections && !this.preview && !away && this._undoable(darts));
++      const undo = Boolean(c.corrections && !this.preview && !away && this._undoable());
+       // A dart that counted nothing in a Cricket game is struck through.
+       const dead = deadDarts(view, darts);
+       // On a dartboard without Autodarts every dart is entered by hand; only corrections stand out.
+@@ -12711,7 +13021,7 @@ function createElements(Base) {
          form.addEventListener("value-changed", (event) => {
            event.stopPropagation();
            const config = { ...event.detail.value };
@@ -885,7 +1117,7 @@ index ed95c64..5e5f5bb 100644
            const scoreboard = scoreboardOptions(config);
            if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
 diff --git a/custom_components/homedarts/frontend/text/de.js b/custom_components/homedarts/frontend/text/de.js
-index f2816bd..73afaf1 100644
+index f2816bd..b51aea4 100644
 --- a/custom_components/homedarts/frontend/text/de.js
 +++ b/custom_components/homedarts/frontend/text/de.js
 @@ -34,7 +34,7 @@ export default {
@@ -921,16 +1153,45 @@ index f2816bd..73afaf1 100644
    "show_status": "Board-Status anzeigen",
    "fullscreen_button": "Vollbild-Taste",
    "keep_awake": "Bildschirm im Vollbild eingeschaltet lassen",
-@@ -391,6 +401,8 @@ export default {
+@@ -297,6 +307,7 @@ export default {
+   "pad_double": "Double",
+   "pad_treble": "Triple",
+   "pad_cancel": "Abbrechen",
++  "remove_dart": "Dart entfernen",
+   "pad_board": "Scheibe",
+   "pad_score": "Punkte",
+   "pad_spot": "Tippe an, wo der Dart steckt",
+@@ -309,7 +320,7 @@ export default {
+   "pad_seen": "Wo das Board ihn erkannt hat",
+   "next_player": "Nächster Spieler",
+   "undo_visit": "Letzte Aufnahme zurück",
+-  "undo_hint": "Nimmt die letzte Aufnahme zurück, bis ein Dart der nächsten eingegeben ist",
++  "undo_hint": "Nimmt die letzte Aufnahme zurück, mit jedem weiteren Tippen die davor, bis ein neuer Dart drin ist",
+   "corrections": "Darts per Tipp korrigieren",
+   "keypad": "Tastenfeld für von Hand eingegebene Darts",
+   "keypad_helper": "Erscheint, solange Übungsspiel manuelle Eingabe an ist, und immer an einer Dartscheibe ohne Autodarts.",
+@@ -391,6 +402,10 @@ export default {
    "lobby_options": "Optionen",
    "lobby_in_mode": "In",
    "lobby_out_mode": "Out",
 +  "lobby_out_game": "Out wie Spiel",
 +  "lobby_out_change": "Out-Modus von {name}: {mode}, tippen zum Ändern",
++  "lobby_shuffle": "Reihenfolge mischen",
++  "lobby_shuffled": "Neue Reihenfolge: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -732,6 +744,8 @@ export default {
+@@ -726,12 +741,18 @@ export default {
+   "view_live": "Live",
+   "view_training": "Training",
+   "view_board": "Board",
++  "view_cameras": "Kameras",
++  "camera_settings": "Kamera und Erkennung",
++  "cameras_disabled": "Die Kamera-Entitäten des Boards sind deaktiviert. Auf der Geräteseite des Boards aktiviert, zeigen sie hier ihr Live-Bild.",
++  "board_manager_open": "Einstellungen im Board Manager",
+   "view_games": "Spieleinstellungen",
+   "darts_per_day": "Darts pro Tag",
+   "average_trend": "3-Dart-Average, letzte 7 Tage",
    "board_settings": "Board-Einstellungen",
    "training_settings": "Trainingseinstellungen",
    "strategy_device_helper": "Optional. Ohne Auswahl zeigt das Dashboard jedes Board.",
@@ -940,7 +1201,7 @@ index f2816bd..73afaf1 100644
    "strategy_scoreboard_helper": "Optionen der Anzeigetafel in ihrer Ansicht; was du nicht setzt, bleibt beim Standard der Karte.",
    "strategy_overlay": "Ansicht Stream-Overlay",
 diff --git a/custom_components/homedarts/frontend/text/en.js b/custom_components/homedarts/frontend/text/en.js
-index c856b76..a01e06c 100644
+index c856b76..af7125a 100644
 --- a/custom_components/homedarts/frontend/text/en.js
 +++ b/custom_components/homedarts/frontend/text/en.js
 @@ -34,7 +34,7 @@ export default {
@@ -976,16 +1237,45 @@ index c856b76..a01e06c 100644
    "show_status": "Show the board status",
    "fullscreen_button": "Full-screen button",
    "keep_awake": "Keep the screen on in full screen",
-@@ -396,6 +406,8 @@ export default {
+@@ -300,6 +310,7 @@ export default {
+   "pad_double": "Double",
+   "pad_treble": "Treble",
+   "pad_cancel": "Cancel",
++  "remove_dart": "Remove dart",
+   "pad_board": "Board",
+   "pad_score": "Score",
+   "pad_spot": "Tap where the dart is",
+@@ -312,7 +323,7 @@ export default {
+   "pad_seen": "Where the board saw it",
+   "next_player": "Next player",
+   "undo_visit": "Undo last visit",
+-  "undo_hint": "Takes back the last visit until a dart of the next one is entered",
++  "undo_hint": "Takes back the last visit, and with each further tap the one before it, until a new dart is in",
+   "corrections": "Correct darts with a tap",
+   "keypad": "Keypad for darts entered by hand",
+   "keypad_helper": "Shows while Practice manual entry is on, and always on a dartboard without Autodarts.",
+@@ -396,6 +407,10 @@ export default {
    "lobby_options": "Options",
    "lobby_in_mode": "In",
    "lobby_out_mode": "Out",
 +  "lobby_out_game": "Out as game",
 +  "lobby_out_change": "Out mode of {name}: {mode}, tap to change",
++  "lobby_shuffle": "Shuffle order",
++  "lobby_shuffled": "New order: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -745,6 +757,8 @@ export default {
+@@ -739,12 +754,18 @@ export default {
+   "view_live": "Live",
+   "view_training": "Training",
+   "view_board": "Board",
++  "view_cameras": "Cameras",
++  "camera_settings": "Camera and detection",
++  "cameras_disabled": "The board's camera entities are disabled. Enabled on the board's device page, they show their live picture here.",
++  "board_manager_open": "Board Manager settings",
+   "view_games": "Game settings",
+   "darts_per_day": "Darts per day",
+   "average_trend": "3-dart average, last 7 days",
    "board_settings": "Board settings",
    "training_settings": "Training settings",
    "strategy_device_helper": "Optional. Without a selection, the dashboard shows every board.",
@@ -995,7 +1285,7 @@ index c856b76..a01e06c 100644
    "strategy_scoreboard_helper": "Options of the scoreboard in its view; options left unset keep the card's defaults.",
    "strategy_overlay": "Stream overlay view",
 diff --git a/custom_components/homedarts/frontend/text/es.js b/custom_components/homedarts/frontend/text/es.js
-index 5d8b61b..326694c 100644
+index 5d8b61b..e22a8fd 100644
 --- a/custom_components/homedarts/frontend/text/es.js
 +++ b/custom_components/homedarts/frontend/text/es.js
 @@ -34,7 +34,7 @@ export default {
@@ -1031,16 +1321,45 @@ index 5d8b61b..326694c 100644
    "show_status": "Mostrar el estado de la diana",
    "fullscreen_button": "Botón de pantalla completa",
    "keep_awake": "Mantener la pantalla encendida en pantalla completa",
-@@ -390,6 +400,8 @@ export default {
+@@ -296,6 +306,7 @@ export default {
+   "pad_double": "Doble",
+   "pad_treble": "Triple",
+   "pad_cancel": "Cancelar",
++  "remove_dart": "Quitar dardo",
+   "pad_board": "Diana",
+   "pad_score": "Puntos",
+   "pad_spot": "Toca donde está el dardo",
+@@ -308,7 +319,7 @@ export default {
+   "pad_seen": "Donde lo vio la diana",
+   "next_player": "Siguiente jugador",
+   "undo_visit": "Deshacer la última tirada",
+-  "undo_hint": "Deshace la última tirada hasta que se introduce un dardo de la siguiente",
++  "undo_hint": "Deshace la última tirada, y con cada toque más la anterior, hasta que entra un dardo nuevo",
+   "corrections": "Corregir dardos con un toque",
+   "keypad": "Teclado para dardos introducidos a mano",
+   "keypad_helper": "Se muestra mientras Entrada manual de la partida está activada, y siempre en una diana sin Autodarts.",
+@@ -390,6 +401,10 @@ export default {
    "lobby_options": "Opciones",
    "lobby_in_mode": "Entrada",
    "lobby_out_mode": "Salida",
 +  "lobby_out_game": "Salida como el juego",
 +  "lobby_out_change": "Modo de salida de {name}: {mode}, toca para cambiar",
++  "lobby_shuffle": "Mezclar el orden",
++  "lobby_shuffled": "Nuevo orden: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -730,6 +742,8 @@ export default {
+@@ -724,12 +739,18 @@ export default {
+   "view_live": "En directo",
+   "view_training": "Entrenamiento",
+   "view_board": "Diana",
++  "view_cameras": "Cámaras",
++  "camera_settings": "Cámara y detección",
++  "cameras_disabled": "Las entidades de cámara de la diana están desactivadas. Activadas en la página del dispositivo de la diana, muestran aquí su imagen en directo.",
++  "board_manager_open": "Ajustes del Board Manager",
+   "view_games": "Ajustes de juego",
+   "darts_per_day": "Dardos por día",
+   "average_trend": "Media de 3 dardos, últimos 7 días",
    "board_settings": "Configuración de la diana",
    "training_settings": "Configuración del entrenamiento",
    "strategy_device_helper": "Opcional. Sin selección, el panel de control muestra todas las dianas.",
@@ -1050,7 +1369,7 @@ index 5d8b61b..326694c 100644
    "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
    "strategy_overlay": "Vista de superposición del stream",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index 6518972..ef8f3ae 100644
+index 6518972..7cdbe9e 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -34,7 +34,7 @@ export default {
@@ -1086,16 +1405,45 @@ index 6518972..ef8f3ae 100644
    "show_status": "Afficher l'état de la cible",
    "fullscreen_button": "Bouton plein écran",
    "keep_awake": "Garder l'écran allumé en plein écran",
-@@ -390,6 +400,8 @@ export default {
+@@ -296,6 +306,7 @@ export default {
+   "pad_double": "Double",
+   "pad_treble": "Triple",
+   "pad_cancel": "Annuler",
++  "remove_dart": "Retirer la fléchette",
+   "pad_board": "Cible",
+   "pad_score": "Points",
+   "pad_spot": "Touchez l'endroit où se trouve la fléchette",
+@@ -308,7 +319,7 @@ export default {
+   "pad_seen": "Là où la cible l'a vue",
+   "next_player": "Joueur suivant",
+   "undo_visit": "Annuler la dernière volée",
+-  "undo_hint": "Annule la dernière volée jusqu'à la saisie d'une fléchette de la suivante",
++  "undo_hint": "Annule la dernière volée, et à chaque nouvelle touche la précédente, jusqu'à l'arrivée d'une nouvelle fléchette",
+   "corrections": "Corriger les fléchettes d'un toucher",
+   "keypad": "Pavé pour les fléchettes saisies à la main",
+   "keypad_helper": "Affiché tant que Saisie manuelle de la partie est activée, et toujours sur une cible sans Autodarts.",
+@@ -390,6 +401,10 @@ export default {
    "lobby_options": "Options",
    "lobby_in_mode": "Entrée",
    "lobby_out_mode": "Sortie",
 +  "lobby_out_game": "Sortie comme le jeu",
 +  "lobby_out_change": "Mode de sortie de {name}\u00a0: {mode}, touchez pour changer",
++  "lobby_shuffle": "Mélanger l'ordre",
++  "lobby_shuffled": "Nouvel ordre\u00a0: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -730,6 +742,8 @@ export default {
+@@ -724,12 +739,18 @@ export default {
+   "view_live": "En direct",
+   "view_training": "Entraînement",
+   "view_board": "Cible",
++  "view_cameras": "Caméras",
++  "camera_settings": "Caméra et détection",
++  "cameras_disabled": "Les entités caméra de la cible sont désactivées. Activées sur la page de l'appareil de la cible, elles affichent ici leur image en direct.",
++  "board_manager_open": "Réglages du Board Manager",
+   "view_games": "Réglages des parties",
+   "darts_per_day": "Fléchettes par jour",
+   "average_trend": "Moyenne 3 fléchettes, 7 derniers jours",
    "board_settings": "Paramètres de la cible",
    "training_settings": "Paramètres d'entraînement",
    "strategy_device_helper": "Facultatif. Sans sélection, le tableau de bord affiche toutes les cibles.",
@@ -1105,7 +1453,7 @@ index 6518972..ef8f3ae 100644
    "strategy_scoreboard_helper": "Options du tableau des scores dans sa vue\u00a0; celles que vous ne définissez pas gardent les valeurs par défaut de la carte.",
    "strategy_overlay": "Vue d'incrustation du stream",
 diff --git a/custom_components/homedarts/frontend/text/nl.js b/custom_components/homedarts/frontend/text/nl.js
-index e32759f..dd7aa09 100644
+index e32759f..c979cde 100644
 --- a/custom_components/homedarts/frontend/text/nl.js
 +++ b/custom_components/homedarts/frontend/text/nl.js
 @@ -34,7 +34,7 @@ export default {
@@ -1141,16 +1489,45 @@ index e32759f..dd7aa09 100644
    "show_status": "Bordstatus tonen",
    "fullscreen_button": "Knop voor volledig scherm",
    "keep_awake": "Scherm aan laten bij volledig scherm",
-@@ -390,6 +400,8 @@ export default {
+@@ -296,6 +306,7 @@ export default {
+   "pad_double": "Dubbel",
+   "pad_treble": "Triple",
+   "pad_cancel": "Annuleren",
++  "remove_dart": "Dart verwijderen",
+   "pad_board": "Bord",
+   "pad_score": "Score",
+   "pad_spot": "Tik aan waar de dart zit",
+@@ -308,7 +319,7 @@ export default {
+   "pad_seen": "Waar het bord hem zag",
+   "next_player": "Volgende speler",
+   "undo_visit": "Laatste beurt ongedaan maken",
+-  "undo_hint": "Neemt de laatste beurt terug tot er een dart van de volgende is ingevoerd",
++  "undo_hint": "Neemt de laatste beurt terug, en bij elke volgende tik de beurt daarvoor, tot er een nieuwe dart in zit",
+   "corrections": "Darts corrigeren met een tik",
+   "keypad": "Toetsenblok voor handmatig ingevoerde darts",
+   "keypad_helper": "Zichtbaar zolang Oefenspel handmatige invoer aanstaat, en altijd bij een dartbord zonder Autodarts.",
+@@ -390,6 +401,10 @@ export default {
    "lobby_options": "Opties",
    "lobby_in_mode": "In",
    "lobby_out_mode": "Out",
 +  "lobby_out_game": "Uit zoals spel",
 +  "lobby_out_change": "Uitmodus van {name}: {mode}, tik om te wijzigen",
++  "lobby_shuffle": "Volgorde husselen",
++  "lobby_shuffled": "Nieuwe volgorde: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -730,6 +742,8 @@ export default {
+@@ -724,12 +739,18 @@ export default {
+   "view_live": "Live",
+   "view_training": "Training",
+   "view_board": "Bord",
++  "view_cameras": "Camera's",
++  "camera_settings": "Camera en detectie",
++  "cameras_disabled": "De camera-entiteiten van het bord zijn uitgeschakeld. Ingeschakeld op de apparaatpagina van het bord, tonen ze hier hun livebeeld.",
++  "board_manager_open": "Instellingen in Board Manager",
+   "view_games": "Spelinstellingen",
+   "darts_per_day": "Darts per dag",
+   "average_trend": "3-dart-gemiddelde, laatste 7 dagen",
    "board_settings": "Bordinstellingen",
    "training_settings": "Trainingsinstellingen",
    "strategy_device_helper": "Optioneel. Zonder selectie toont het dashboard elk bord.",
@@ -1160,10 +1537,10 @@ index e32759f..dd7aa09 100644
    "strategy_scoreboard_helper": "Opties van het scorebord in zijn weergave; wat je niet instelt, houdt de standaard van de kaart.",
    "strategy_overlay": "Weergave stream-overlay",
 diff --git a/custom_components/homedarts/games.py b/custom_components/homedarts/games.py
-index 79d00f4..db8940c 100644
+index 79d00f4..472a922 100644
 --- a/custom_components/homedarts/games.py
 +++ b/custom_components/homedarts/games.py
-@@ -26,7 +26,7 @@ from .manual import ManualDarts
+@@ -26,14 +26,14 @@ from .manual import ManualDarts
  from .modes import VisitRefused
  from .moments import stamp
  from .plans import PlanRunner
@@ -1172,7 +1549,138 @@ index 79d00f4..db8940c 100644
  from .profiles import clean_name, valid_name
  from .progress import Progress
  from .quality import DetectionQuality
-@@ -728,6 +728,13 @@ class BoardGames:
+ from .rating import fair_starts, team_averages
+ from .records import PersonalRecords
+ from .tournament import FINISHED, MAX_BOARDS, TournamentDirector
+-from .training import TrainingSession, hit_key, segments
++from .training import UNDO_VISITS, TrainingSession, hit_key, segments
+ 
+ # What a part of the games reports: the type of a board event and its attributes.
+ Event = tuple[str, dict[str, Any]]
+@@ -154,9 +154,9 @@ class BoardGames:
+         self.fixtures = 0
+         # Board positions of the darts in the last state the training took.
+         self._positions: list[tuple[float, float] | None] = []
+-        # The game and the statistics before the last visit of a player was
+-        # booked, to undo the visit.
+-        self._undo: Checkpoint | None = None
++        # The game and the statistics before each of the last visits of the
++        # players was booked, newest last, to undo them one after the other.
++        self._undo: list[Checkpoint] = []
+         # The events of the step being taken, in order; a step returns them,
+         # and they stay here for drain should the step fail halfway.
+         self._announced: list[Announcement] = []
+@@ -203,10 +203,17 @@ class BoardGames:
+         return self.practice.bot_up and bool(self.manual.board_darts(state))
+ 
+     def follow_visit(
+-        self, data: dict[str, Any], state: dict[str, Any], source: str, now: datetime
++        self,
++        data: dict[str, Any],
++        state: dict[str, Any],
++        source: str,
++        now: datetime,
++        misses: str | None = None,
+     ) -> list[Announcement]:
+         """Follow the visit as Home Assistant knows it: the board's darts with
+-        the corrections, the darts entered by hand and the bot's darts.
++        the corrections, the darts entered by hand and the bot's darts. With
++        misses, a miss the board reads anew is a hand pulling a dart, see
++        ManualDarts.apply.
+ 
+         Writes them into data["throws"] with the snapshots of the games for
+         the entities, and returns the events they bring.
+@@ -215,7 +222,7 @@ class BoardGames:
+         data.pop("throws", None)
+         if self.interrupts_bot(state):
+             self._finish_bot(data, state, now)
+-        effective = self.manual.apply(state)
++        effective = self.manual.apply(state, misses)
+         self._track(data, effective, source, now)
+         data["throws"] = self._visit_throws(effective)
+         return self.drain()
+@@ -345,15 +352,18 @@ class BoardGames:
+         bot's visits are undone together with the visit before them."""
+         if visit.get("bot"):
+             return
+-        self._undo = Checkpoint(
+-            practice=self.practice.checkpoint(),
+-            positions=_aligned(self._positions, visit["darts"]),
+-            # The visit, a leg it ends and training games book for these players.
+-            progress=self.progress.checkpoint(self.practice.names),
+-            reports=reports,
+-            records=records,
+-            plan=self.plans.checkpoint(),
++        self._undo.append(
++            Checkpoint(
++                practice=self.practice.checkpoint(),
++                positions=_aligned(self._positions, visit["darts"]),
++                # The visit, a leg it ends and training games book for these players.
++                progress=self.progress.checkpoint(self.practice.names),
++                reports=reports,
++                records=records,
++                plan=self.plans.checkpoint(),
++            )
+         )
++        del self._undo[:-UNDO_VISITS]
+ 
+     def _publish(self, data: dict[str, Any], announced: bool) -> None:
+         """Snapshots for the entities; a change raises the revision."""
+@@ -387,7 +397,7 @@ class BoardGames:
+     def practice_snapshot(self) -> dict[str, Any]:
+         """The practice game for the entities, and whether the last visit of a
+         player can be undone now."""
+-        undo = self._undo is not None and self.training.can_undo()
++        undo = bool(self._undo) and self.training.can_undo()
+         return {
+             **self.practice.snapshot(),
+             "undo": undo,
+@@ -414,7 +424,7 @@ class BoardGames:
+             for kind, attributes in events
+         )
+         self.plans.day = now.date()
+-        self._undo = None
++        self._undo = []
+         self.revision += 1
+         return recorded + self._game_events(now, idle=idle)
+ 
+@@ -427,7 +437,7 @@ class BoardGames:
+         director, board = self._seat()
+         replaced = self.plans.follow(self.practice, now)
+         if replaced:
+-            self._undo = None
++            self._undo = []
+         return [
+             *(self._recorded(replaced, now) if replaced else []),
+             *self.life.follow(
+@@ -488,7 +498,7 @@ class BoardGames:
+         plan that this finished. The game of the next step is on the board, so
+         the last visit cannot be undone."""
+         if events:
+-            self._undo = None
++            self._undo = []
+         moved = list(events)
+         for kind, attributes in events:
+             if kind == "plan_finished" and attributes["completed"]:
+@@ -540,7 +550,7 @@ class BoardGames:
+             director.next_match(self.practice, utc, board)
+         if events or due:
+             # A result the tournament took, or its next match, cannot be undone.
+-            self._undo = None
++            self._undo = []
+             self.fixtures += 1
+         return events
+ 
+@@ -605,7 +615,7 @@ class BoardGames:
+     def moved(self) -> None:
+         """A change of the games made on another board of a tournament on several
+         boards, which cannot be undone visit by visit."""
+-        self._undo = None
++        self._undo = []
+         self.revision += 1
+ 
+     def stop_tournament(self) -> list[BoardGames]:
+@@ -728,6 +738,13 @@ class BoardGames:
          if self.practice.set_rule(rule, value) and rule != "out_mode":
              self.practice.new_match()
  
@@ -1186,7 +1694,7 @@ index 79d00f4..db8940c 100644
      def delete_player(self, name: str) -> bool:
          """Forget a player profile, and the name in the records, the player
          slots and the next tournament; False when there is no profile by that
-@@ -798,10 +805,14 @@ class BoardGames:
+@@ -798,10 +815,14 @@ class BoardGames:
          halve_on_miss: bool | None = None,
          order: str | None = None,
          target_score: int | None = None,
@@ -1202,7 +1710,7 @@ index 79d00f4..db8940c 100644
          practice = self.practice
          if names and not all(valid_name(name) for name in names):
              raise ActionRefused("invalid_player_name")
-@@ -831,7 +842,7 @@ class BoardGames:
+@@ -831,7 +852,7 @@ class BoardGames:
              if setting is not None:
                  practice.set_rule(rule, setting)
          if names:
@@ -1211,7 +1719,7 @@ index 79d00f4..db8940c 100644
                  practice.set_name(index, names[index] if index < len(names) else "")
          if fair_start and isinstance(game, int):
              start_scores = self._fair_starts(
-@@ -844,6 +855,11 @@ class BoardGames:
+@@ -844,6 +865,11 @@ class BoardGames:
              for index in range(len(practice.starts)):
                  own = start_scores[index] if index < len(start_scores) else 0
                  practice.set_start(index, own)
@@ -1223,7 +1731,7 @@ index 79d00f4..db8940c 100644
          practice.set_rounds(holes, rounds)
          practice.set_format(legs, sets)
          # The players besides the bot, counted before a new level of the bot
-@@ -858,7 +874,7 @@ class BoardGames:
+@@ -858,7 +884,7 @@ class BoardGames:
          their recent average, and the bot by its level, which is its average."""
          practice = self.practice
          # Players of a party game who get no seat here count for nobody.
@@ -1232,7 +1740,7 @@ index 79d00f4..db8940c 100644
          averages: list[float | None] = [
              practice.profiles.recent_average(name) for name in practice.names[:humans]
          ]
-@@ -866,6 +882,10 @@ class BoardGames:
+@@ -866,6 +892,10 @@ class BoardGames:
              averages.append(float(bot_level))
          if practice.teams and len(averages) == TEAM_PLAYERS:
              averages = team_averages(averages)
@@ -1243,11 +1751,65 @@ index 79d00f4..db8940c 100644
          return fair_starts(game, averages)
  
      # -- corrections and darts entered by hand -----------------------------------
+@@ -937,13 +967,31 @@ class BoardGames:
+             return self.drain()
+         raise ActionRefused("empty_visit")
+ 
++    def remove_dart(self, dart: int) -> None:
++        """Take a dart out of the current visit, as if it was never thrown: a
++        dart the board saw twice, or a miss it read while the darts were
++        pulled. The bot's darts stay."""
++        slots = self.training.visit_slots()
++        if not 1 <= dart <= len(slots):
++            raise ActionRefused("no_dart", dart=str(dart))
++        place = slots[dart - 1]
++        kind, index = self.manual.sources[place]
++        if kind == "extra" and self.manual.extras[index].dart.get("bot"):
++            raise ActionRefused("bot_dart")
++        self.manual.remove(place)
++        self.training.remove_dart(place)
++
+     def undo_visit(self, now: datetime) -> list[Announcement]:
+         """Take the last visit of a player back as the current visit, with the
+-        game as it was before; the bot's visits after it are undone, too."""
++        game as it was before; the bot's visits after it are undone, too.
++
++        Again and again, while the current visit holds only the darts of the
++        visit taken back last: the visits go back one after the other, over the
++        players and the rounds, as far as the checkpoints reach."""
+         darts = self.training.undo_visit() if self._undo else None
+-        if self._undo is None or darts is None:
++        if darts is None:
+             raise ActionRefused("undo_unavailable")
+-        checkpoint, self._undo = self._undo, None
++        checkpoint = self._undo.pop()
+         # Booked again once it ends, the visit must not count twice.
+         self.progress.rewind(checkpoint.progress)
+         self.plans.rewind(checkpoint.plan)
 diff --git a/custom_components/homedarts/games_coordinator.py b/custom_components/homedarts/games_coordinator.py
-index 8a9af87..a0ad85e 100644
+index 8a9af87..d8cb004 100644
 --- a/custom_components/homedarts/games_coordinator.py
 +++ b/custom_components/homedarts/games_coordinator.py
-@@ -538,6 +538,11 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+@@ -319,9 +319,17 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+         if games.interrupts_bot(state):
+             # The bot throws the rest of its visit at once.
+             self._cancel_bot()
+-        self._play(lambda: games.follow_visit(data, state, source, dt_util.now()))
++        misses = self._takeout_misses()
++        self._play(
++            lambda: games.follow_visit(data, state, source, dt_util.now(), misses)
++        )
+         self._schedule_bot()
+ 
++    def _takeout_misses(self) -> str | None:
++        """Whether a miss the board reads now is a hand pulling a dart; only a
++        board that sees hands can tell, see AutodartsLocalCoordinator."""
++        return None
++
+     def _refresh(self, source: str) -> None:
+         """Follow the visit again after a change made in Home Assistant."""
+         data = dict(self.data or {})
+@@ -538,6 +546,11 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
          self.games.set_x01_rule(rule, value)
          await self._async_changed()
  
@@ -1259,7 +1821,7 @@ index 8a9af87..a0ad85e 100644
      async def async_set_start_score(self, index: int, start: int) -> None:
          """A player's own X01 start score, 0 for the game's; a new match."""
          self.games.practice.set_start(index, start)
-@@ -571,6 +576,11 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+@@ -571,6 +584,11 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
          self.games.practice.set_players(count)
          await self._async_changed()
  
@@ -1271,8 +1833,21 @@ index 8a9af87..a0ad85e 100644
      async def async_set_match_format(
          self, legs: int | None = None, sets: int | None = None
      ) -> None:
+@@ -846,6 +864,12 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+             self.games.correct_dart(dart, segment, position)
+         self._refresh("manual")
+ 
++    async def async_remove_dart(self, dart: int) -> None:
++        """Take a dart out of the current visit, see BoardGames.remove_dart."""
++        with refusals():
++            self.games.remove_dart(dart)
++        self._refresh("manual")
++
+     async def async_throw_dart(
+         self, segment: dict[str, Any], position: tuple[float, float] | None = None
+     ) -> None:
 diff --git a/custom_components/homedarts/icons.json b/custom_components/homedarts/icons.json
-index e2e161d..f31a521 100644
+index e2e161d..3e5dcd5 100644
 --- a/custom_components/homedarts/icons.json
 +++ b/custom_components/homedarts/icons.json
 @@ -118,6 +118,9 @@
@@ -1298,6 +1873,16 @@ index e2e161d..f31a521 100644
        "weekly_report_day": {
          "default": "mdi:calendar-week-begin"
        },
+@@ -478,6 +487,9 @@
+     "correct_dart": {
+       "service": "mdi:pencil-outline"
+     },
++    "remove_dart": {
++      "service": "mdi:close-circle-outline"
++    },
+     "throw_dart": {
+       "service": "mdi:keyboard-outline"
+     },
 diff --git a/custom_components/homedarts/journal.py b/custom_components/homedarts/journal.py
 index 5fb9f7e..afa225a 100644
 --- a/custom_components/homedarts/journal.py
@@ -1322,6 +1907,237 @@ index 5fb9f7e..afa225a 100644
          return None
      started = _moment(saved.get("started"))
      winner = saved.get("winner")
+diff --git a/custom_components/homedarts/local_coordinator.py b/custom_components/homedarts/local_coordinator.py
+index 15f163e..a6d993c 100644
+--- a/custom_components/homedarts/local_coordinator.py
++++ b/custom_components/homedarts/local_coordinator.py
+@@ -86,6 +86,10 @@ STUCK_TAKEOUT_SECONDS = 10
+ # Resets in a row, a period apart, before a board that stays stuck is left to
+ # its player; a dart on the board allows them again.
+ STUCK_TAKEOUT_RESETS = 3
++# A miss the board reads while a hand is at it, or this soon after the hand or the
++# takeout, is a dart being pulled: the board saw the hand move and found no dart.
++# Back at the oche, a player throws later than that; a hand at the board throws none.
++TAKEOUT_MISS_SECONDS = 3
+ # A stop of a real board took 0.1 seconds. A start before its end could get lost and
+ # leave the detection off, so a restart reads the board this often and this far apart.
+ STOP_READS = 10
+@@ -265,6 +269,11 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+         self._observed_state: dict[str, Any] | None = None
+         self._observed_motion: dict[str, Any] | None = None
+         self._taking_out = False
++        # When a hand was last at the board, or a takeout ran: a miss read soon
++        # after is no throw, see _takeout_misses.
++        self._hand_at: float | None = None
++        # The board is reset because each dart it shows is out of the visit.
++        self._clearing = False
+         # A restart of the detection ends a takeout, and says so.
+         self._restarting_detection = False
+         # Reset the board when it keeps a takeout without darts; a stored setting.
+@@ -610,14 +619,68 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+ 
+     # -- the board's state and takeouts ------------------------------------------
+ 
++    def _takeout_misses(self) -> str | None:
++        """Which misses the board reads now are a hand pulling a dart: every one
++        while a hand is at the board, and the first dart of a visit a few seconds
++        after the hand went or a takeout started or ended. Later darts of a visit
++        came after a throw, and a takeout the board never ends doesn't count, so
++        a board that stays in it misses no real miss."""
++        if self._hand_seen(self.readings.get("motion")):
++            return "any"
++        at = self._hand_at
++        recent = at is not None and time.monotonic() - at < TAKEOUT_MISS_SECONDS
++        return "first" if recent else None
++
++    @staticmethod
++    def _hand_seen(motion: dict[str, Any] | None) -> bool:
++        return any(
++            (motion or {}).get(key) is True for key in ("isHand", "isTakeoutPartial")
++        )
++
++    def _note_hand(self, motion: dict[str, Any] | None) -> None:
++        """Remember when a hand was last at the board: while one is there, and
++        as it goes."""
++        if self._hand_seen(motion) or self._hand_seen(self._observed_motion):
++            self._hand_at = time.monotonic()
++
++    def _clear_removed(self) -> None:
++        """Reset the board when each dart it shows is out of the visit, such as a
++        miss read while a dart was pulled: it counts the next darts from the
++        first again."""
++        if self._clearing or not self.games.manual.only_removed():
++            return
++        self._clearing = True
++        self._entry.async_create_task(
++            self.hass, self._async_clear_removed(), f"{DOMAIN} clear removed darts"
++        )
++
++    async def _async_clear_removed(self) -> None:
++        try:
++            await self.client.command("reset")
++        except AutodartsApiError as err:
++            _LOGGER.debug(
++                "The board did not take the reset after a removed dart: %s",
++                _error_name(err),
++            )
++        else:
++            _LOGGER.info(
++                "Reset the board: each dart it showed was out of the visit, "
++                "such as a miss read while a dart was pulled"
++            )
++            await self.async_request_refresh()
++        finally:
++            self._clearing = False
++
+     def _start_takeout(self, source: str) -> None:
+         if not self._taking_out:
+             self._taking_out = True
++            self._hand_at = time.monotonic()
+             self._emit("takeout_started", {}, source)
+ 
+     def _finish_takeout(self, source: str) -> None:
+         if self._taking_out:
+             self._taking_out = False
++            self._hand_at = time.monotonic()
+             self._emit("takeout_finished", {}, source)
+ 
+     def _process(self, data: dict[str, Any], fields: set[str], source: str) -> None:
+@@ -628,7 +691,11 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+                 self._observe_status(self._observed_state, state, source)
+             self._observed_state = state
+         if "motion" in fields:
+-            self._observe_motion(self.readings.get("motion", {}), state, source)
++            motion = self.readings.get("motion", {})
++            self._note_hand(motion)
++            self._observe_motion(motion, state, source)
++        if "local" in fields:
++            self._clear_removed()
+         self._watch_takeout(data)
+         self._watch_hand(data)
+         self._watch_calibration(data)
+diff --git a/custom_components/homedarts/manual.py b/custom_components/homedarts/manual.py
+index cb3c581..edae7b3 100644
+--- a/custom_components/homedarts/manual.py
++++ b/custom_components/homedarts/manual.py
+@@ -15,7 +15,7 @@ from dataclasses import dataclass
+ from typing import Any
+ 
+ from .const import LIFECYCLE_STATUSES
+-from .training import DART_FLAGS, is_takeout, segments
++from .training import DART_FLAGS, hit_key, is_takeout, segments
+ 
+ # Beds as the actions name them: S1 to T20, 25 for the outer bull, BULL and MISS.
+ BEDS: dict[str, tuple[int, int]] = {
+@@ -50,6 +50,15 @@ def parse_bed(name: object) -> dict[str, Any] | None:
+     return {"number": number, "multiplier": multiplier, "name": key}
+ 
+ 
++def _unplaced(throw: dict[str, Any]) -> bool:
++    """Whether the board found no dart for this throw: it gives no place, or
++    the middle of the bull, where no miss lands."""
++    coords = throw.get("coords")
++    if not isinstance(coords, dict):
++        return True
++    return coords.get("x") in (0, None) and coords.get("y") in (0, None)
++
++
+ def _key(dart: dict[str, Any]) -> tuple[int, int, str | None]:
+     return dart["number"], dart["multiplier"], dart["name"]
+ 
+@@ -70,11 +79,13 @@ class Extra:
+ 
+ @dataclass
+ class Fix:
+-    """A board dart put into another bed in Home Assistant."""
++    """A board dart put into another bed in Home Assistant, or taken out of
++    the visit."""
+ 
+     # What the board saw, to tell when the board changes its mind.
+     reading: dict[str, Any]
+-    dart: dict[str, Any]
++    # None for a dart taken out of the visit, see remove.
++    dart: dict[str, Any] | None
+     # Where the correction says the dart is. The board's position is left
+     # behind: where the board misread the bed, it misread the spot as well.
+     position: tuple[float, float] | None
+@@ -140,8 +151,12 @@ class ManualDarts:
+         ]
+         return {**state, "numThrows": len(throws), "throws": throws}
+ 
+-    def apply(self, state: dict[str, Any]) -> dict[str, Any]:
+-        """The board's state with the visit as Home Assistant knows it."""
++    def apply(self, state: dict[str, Any], misses: str | None = None) -> dict[str, Any]:
++        """The board's state with the visit as Home Assistant knows it. With
++        misses, a miss the board reads anew and places nowhere stays out of the
++        visit: a hand at the board pulls a dart, and nobody throws. "any" takes
++        every such miss out, "first" only one as the first dart of the visit.
++        A dart in the surround has its place, and counts."""
+         board = segments(state)
+         if board is None:
+             return state
+@@ -171,6 +186,14 @@ class ManualDarts:
+         self._follow(state, board)
+         places = self._places(board)
+         visible = [board[place] for place in places]
++        if misses:
++            throws = state.get("throws", [])
++            first = 0 if misses == "first" else len(visible)
++            for place in range(len(self._readings), min(first + 1, len(visible))):
++                if hit_key(visible[place]) == "MISS" and _unplaced(
++                    throws[places[place]]
++                ):
++                    self.fixes[place] = Fix(visible[place], None, None)
+         self._board, self._readings = board, visible
+         self.fixes = {
+             place: fix
+@@ -211,6 +234,8 @@ class ManualDarts:
+                     sources.append(("extra", index))
+             if not last:
+                 fix = self.fixes.get(place)
++                if fix is not None and fix.dart is None:
++                    continue
+                 throws.append(self._fixed(raw[place], fix) if fix else raw[place])
+                 sources.append(("board", place))
+         self.sources = sources
+@@ -236,6 +261,7 @@ class ManualDarts:
+         throw = {key: value for key, value in raw.items() if key != "coords"}
+         if fix.position is not None:
+             throw["coords"] = {"x": fix.position[0], "y": fix.position[1]}
++        assert fix.dart is not None  # _effective skips the removed darts.
+         return {**throw, "segment": _segment(fix.dart), "corrected": True}
+ 
+     # -- changes -------------------------------------------------------------------
+@@ -272,6 +298,29 @@ class ManualDarts:
+         else:
+             self.fixes[index] = Fix(reading, dict(dart), position)
+ 
++    def remove(self, place: int) -> None:
++        """Take the dart at this place of the last visit out of it: a dart of
++        Home Assistant's goes, and a board dart stays out while the board keeps
++        its reading."""
++        kind, index = self.sources[place]
++        if kind == "extra":
++            del self.extras[index]
++        else:
++            self.fixes[index] = Fix(self._readings[index], None, None)
++
++    def only_removed(self) -> bool:
++        """Whether the board shows darts and each of them is out of the visit,
++        with nothing else in it: the board can start the visit afresh."""
++        return (
++            bool(self._readings)
++            and not self.hidden
++            and not self.extras
++            and all(
++                place in self.fixes and self.fixes[place].dart is None
++                for place in range(len(self._readings))
++            )
++        )
++
+     def end_visit(self) -> None:
+         """The visit ends in Home Assistant; its darts on the board stay hidden."""
+         self.hidden = list(self._board)
 diff --git a/custom_components/homedarts/modes.py b/custom_components/homedarts/modes.py
 index 882b367..5cb1049 100644
 --- a/custom_components/homedarts/modes.py
@@ -2151,7 +2967,7 @@ index 51386f5..1d5de1b 100644
      """Nine or 18 holes of Golf; a change starts a game of Golf anew."""
  
 diff --git a/custom_components/homedarts/services.py b/custom_components/homedarts/services.py
-index d9066e9..537ff91 100644
+index d9066e9..43ae58e 100644
 --- a/custom_components/homedarts/services.py
 +++ b/custom_components/homedarts/services.py
 @@ -40,6 +40,7 @@ from .manual import parse_bed
@@ -2175,7 +2991,15 @@ index d9066e9..537ff91 100644
      unwinnable_rules,
      valid_start,
  )
-@@ -109,6 +113,7 @@ BED_ECHO = 20
+@@ -99,6 +103,7 @@ SERVICE_THROW_DART = "throw_dart"
+ SERVICE_ENTER_VISIT = "enter_visit"
+ SERVICE_NEXT_PLAYER = "next_player"
+ SERVICE_UNDO_VISIT = "undo_visit"
++SERVICE_REMOVE_DART = "remove_dart"
+ SERVICE_SAVE_HIGHLIGHT = "save_highlight"
+ SERVICE_VOICE_SOUND = "voice_sound"
+ SERVICE_GENERATE_VOICE_PACK = "generate_voice_pack"
+@@ -109,6 +114,7 @@ BED_ECHO = 20
  # Numbers and beds are checked in the handlers, which explain a wrong value in
  # the language of the user; the schemas only make them numbers and texts.
  START_SCORES = vol.All(cv.ensure_list, [vol.Coerce(int)])
@@ -2183,7 +3007,7 @@ index d9066e9..537ff91 100644
  BED = vol.All(cv.string, vol.Length(min=1, max=255))
  
  
-@@ -141,6 +146,8 @@ START_GAME_SCHEMA = vol.Schema(
+@@ -141,6 +147,8 @@ START_GAME_SCHEMA = vol.Schema(
          vol.Optional("three_in_a_bed"): cv.boolean,
          vol.Exclusive("start_scores", "start_scores"): START_SCORES,
          vol.Exclusive("fair_start", "start_scores"): cv.boolean,
@@ -2192,7 +3016,20 @@ index d9066e9..537ff91 100644
          vol.Optional("holes"): vol.All(vol.Coerce(int), vol.In(GOLF_HOLES)),
          vol.Optional("rounds"): vol.All(
              vol.Coerce(int), vol.Range(min=1, max=MAX_ROUNDS)
-@@ -607,37 +614,60 @@ def _check_starts(
+@@ -168,6 +176,12 @@ CORRECT_DART_SCHEMA = vol.Schema(
+         **POSITION,
+     }
+ )
++REMOVE_DART_SCHEMA = vol.Schema(
++    {
++        vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
++        vol.Required("dart"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3)),
++    }
++)
+ # The player an entry is for, as a voice assistant names them: the action refuses
+ # the entry while another player is at the board, and a name longer than a
+ # player's in words to say.
+@@ -607,37 +621,60 @@ def _check_starts(
      seats: int,
      teams: bool = False,
      x01: bool = False,
@@ -2260,7 +3097,7 @@ index d9066e9..537ff91 100644
      or a Cricket game; the bot takes a seat of its own."""
      seen: set[str] = set()
      for name in names or []:
-@@ -650,7 +680,11 @@ def _check_players(
+@@ -650,7 +687,11 @@ def _check_players(
              )
          if key:
              seen.add(key)
@@ -2273,7 +3110,7 @@ index d9066e9..537ff91 100644
      if names and len(names) > seats:
          raise ServiceValidationError(
              translation_domain=DOMAIN,
-@@ -658,8 +692,8 @@ def _check_players(
+@@ -658,8 +699,8 @@ def _check_players(
              translation_placeholders={"count": str(seats)},
          )
      count = len(names) if names else min(players, seats)
@@ -2284,7 +3121,7 @@ index d9066e9..537ff91 100644
              raise ServiceValidationError(
                  translation_domain=DOMAIN, translation_key="bot_seat"
              )
-@@ -694,12 +728,28 @@ def _modes(call: ServiceCall) -> dict[str, str]:
+@@ -694,12 +735,28 @@ def _modes(call: ServiceCall) -> dict[str, str]:
      }
  
  
@@ -2317,7 +3154,7 @@ index d9066e9..537ff91 100644
  
  
  @callback
-@@ -736,11 +786,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -736,11 +793,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
          level: int = call.data.get("bot_level", practice.bot_level)
          _check_level(level)
          _check_players(
@@ -2336,7 +3173,7 @@ index d9066e9..537ff91 100644
          _check_starts(
              call.data.get("start_scores"),
              seats,
-@@ -773,6 +829,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -773,6 +836,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
              halve_on_miss=call.data.get("halve_on_miss"),
              order=call.data.get("order"),
              target_score=call.data.get("target_score"),
@@ -2345,8 +3182,29 @@ index d9066e9..537ff91 100644
          )
          return game
  
+@@ -964,6 +1029,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
+         dart, position = _dart_at(call.data)
+         await coordinator.async_correct_dart(call.data["dart"], dart, position)
+ 
++    async def remove_dart(call: ServiceCall) -> None:
++        coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
++        await coordinator.async_remove_dart(call.data["dart"])
++
+     async def answered(
+         call: ServiceCall, done: str, act: Callable[[bool], Awaitable[str | None]]
+     ) -> ServiceResponse:
+@@ -1092,6 +1161,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
+     hass.services.async_register(
+         DOMAIN, SERVICE_CORRECT_DART, correct_dart, schema=CORRECT_DART_SCHEMA
+     )
++    hass.services.async_register(
++        DOMAIN, SERVICE_REMOVE_DART, remove_dart, schema=REMOVE_DART_SCHEMA
++    )
+     for name, handler, schema in (
+         (SERVICE_THROW_DART, throw_dart, THROW_DART_SCHEMA),
+         (SERVICE_ENTER_VISIT, enter_visit, ENTER_VISIT_SCHEMA),
 diff --git a/custom_components/homedarts/services.yaml b/custom_components/homedarts/services.yaml
-index db8af97..2752ea0 100644
+index db8af97..29bfd77 100644
 --- a/custom_components/homedarts/services.yaml
 +++ b/custom_components/homedarts/services.yaml
 @@ -198,6 +198,18 @@ start_game:
@@ -2368,8 +3226,31 @@ index db8af97..2752ea0 100644
      holes:
        required: false
        selector:
+@@ -641,6 +653,22 @@ correct_dart:
+           step: 0.001
+           mode: box
+ 
++remove_dart:
++  fields:
++    config_entry_id:
++      required: false
++      selector:
++        config_entry:
++          integration: homedarts
++    dart:
++      required: true
++      example: "2"
++      selector:
++        number:
++          min: 1
++          max: 3
++          mode: box
++
+ throw_dart:
+   fields:
+     config_entry_id:
 diff --git a/custom_components/homedarts/strings.json b/custom_components/homedarts/strings.json
-index f5afb00..400de68 100644
+index f5afb00..b37cd98 100644
 --- a/custom_components/homedarts/strings.json
 +++ b/custom_components/homedarts/strings.json
 @@ -538,6 +538,24 @@
@@ -2444,6 +3325,36 @@ index f5afb00..400de68 100644
          "holes": {
            "name": "Golf holes",
            "description": "Holes of a round of Golf: 9 or 18."
+@@ -1917,6 +1952,20 @@
+         }
+       }
+     },
++    "remove_dart": {
++      "name": "Remove dart",
++      "description": "Takes a dart out of the current visit, as if it was never thrown: a dart the board detected twice, or a miss it read while the darts were pulled. A dart in the board stays out while the board keeps its reading. The bot's darts stay.",
++      "fields": {
++        "config_entry_id": {
++          "name": "Board",
++          "description": "The board. Needed only with more than one board."
++        },
++        "dart": {
++          "name": "Dart",
++          "description": "The dart of the current visit: 1, 2 or 3."
++        }
++      }
++    },
+     "throw_dart": {
+       "name": "Enter dart",
+       "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+@@ -1985,7 +2034,7 @@
+     },
+     "undo_visit": {
+       "name": "Undo visit",
+-      "description": "Takes the last completed visit back: the game returns to where it was before, and the darts of the visit become the current visit again, to correct them and end the visit with Next player. The visits of the bot after it are undone, too. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
++      "description": "Takes the last completed visit back: the game returns to where it was before, and the darts of the visit become the current visit again, to correct them and end the visit with Next player. The visits of the bot after it are undone, too. Called again while the current visit holds only those darts, it takes the visit before it back too, over the players and the rounds, up to 100 visits. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Board",
 diff --git a/custom_components/homedarts/text.py b/custom_components/homedarts/text.py
 index 9507c43..14a1c04 100644
 --- a/custom_components/homedarts/text.py
@@ -2493,8 +3404,134 @@ index bb1a883..72f4ed6 100644
          for slot in range(len(practice.names)):
              practice.set_name(slot, names[slot] if slot < len(names) else "")
              entrant = entrants[slot] if slot < len(entrants) else None
+diff --git a/custom_components/homedarts/training.py b/custom_components/homedarts/training.py
+index 5787aaf..991fb6d 100644
+--- a/custom_components/homedarts/training.py
++++ b/custom_components/homedarts/training.py
+@@ -13,6 +13,9 @@ from .moments import parse_moment, stamp
+ # Finished sessions and completed visits kept for the cards.
+ HISTORY_SIZE = 20
+ RECENT_VISITS = 10
++# The completed visits that undo_visit can take back one after the other: a
++# leg of twelve players at the most. The games keep as many checkpoints.
++UNDO_VISITS = 100
+ IDLE_MINUTES_MAX = 240
+ 
+ # Totals that only grow during a session.
+@@ -236,8 +239,12 @@ class TrainingSession:
+         self._full = False
+         # The board was out of sight; the next state shows whether the visit went on.
+         self._resuming = False
+-        # The last completed visit, as it was before it was booked, to undo it.
+-        self._last: dict[str, Any] | None = None
++        # The completed visits, as they were before they were booked, newest
++        # last, to undo them one after the other.
++        self._undo: list[dict[str, Any]] = []
++        # The darts of the visit that undo_visit took back, while the current
++        # visit holds nothing else: the visit before it can be undone then too.
++        self._reopened: list[dict[str, Any]] = []
+ 
+     def restore(self, saved: dict[str, Any] | None) -> None:
+         if not isinstance(saved, dict):
+@@ -395,7 +402,8 @@ class TrainingSession:
+                     },
+                 )
+                 del self.recent_visits[RECENT_VISITS:]
+-                self._last = last
++                self._undo.append(last)
++                del self._undo[:-UNDO_VISITS]
+         self._rest([])
+ 
+     def _before_commit(self) -> dict[str, Any]:
+@@ -414,9 +422,13 @@ class TrainingSession:
+         }
+ 
+     def can_undo(self) -> bool:
+-        """Whether undo_visit can take the last completed visit back now."""
+-        last = self._last
+-        return last is not None and last["session"] == self.started and not self._active
++        """Whether undo_visit can take the last completed visit back now: while
++        no dart is on the board, or only darts of the visit it took back last."""
++        return (
++            bool(self._undo)
++            and self._undo[-1]["session"] == self.started
++            and _contains(self._reopened, self._active)
++        )
+ 
+     def undo_visit(self) -> list[dict[str, Any]] | None:
+         """Take the last completed visit back as the current visit.
+@@ -424,11 +436,13 @@ class TrainingSession:
+         Its darts leave the session totals, the hits and the recent visits
+         again, and come back as the darts of the current visit, so they can
+         be corrected and booked anew. Only while no dart is on the board and
+-        the session that counted them still runs; None otherwise.
++        the session that counted them still runs; None otherwise. The darts
++        of a visit taken back before, while nothing else came, give way: the
++        visits go back one after the other.
+         """
+-        last = self._last
+-        if last is None or not self.can_undo():
++        if not self.can_undo():
+             return None
++        last = self._undo.pop()
+         for key in COUNTERS:
+             self._committed[key] -= last["contribution"][key]
+         self._hits -= last["hits"]
+@@ -441,15 +455,24 @@ class TrainingSession:
+         self._tracked = [True] * len(darts)
+         self._counting = list(last["counting"])
+         self._full = last["full"]
+-        self._last = None
++        self._reopened = [dict(dart) for dart in darts]
+         return [dict(dart) for dart in darts]
+ 
++    def remove_dart(self, slot: int) -> None:
++        """Take the dart at this place on the board out of the current visit,
++        as if it was never thrown: a dart the board saw twice, or a miss it
++        read while the darts were pulled."""
++        del self._active[slot], self._tracked[slot], self._counting[slot]
++        # The visit's third dart is announced anew once it lands.
++        self._full = self._full and len(self.visit()) >= 3
++
+     def _rest(self, observed: list[dict[str, Any]]) -> None:
+         """Darts on the board that are neither announced nor counted again."""
+         self._active = list(observed)
+         self._tracked = [False] * len(observed)
+         self._counting = [False] * len(observed)
+         self._full = False
++        self._reopened = []
+ 
+     def _withdraw(self, observed: list[dict[str, Any]]) -> None:
+         """Drop darts the board no longer reports, keeping the others' flags."""
+@@ -488,7 +511,7 @@ class TrainingSession:
+         self._manual = 0
+         self._total = 0
+         self._hits = Counter()
+-        self._last = None
++        self._undo = []
+         # Darts already on the board belong to no session.
+         self._counting = [False] * len(self._active)
+         self.started, self.ended, self.active = started, None, True
+@@ -507,7 +530,7 @@ class TrainingSession:
+             return None
+         # Darts still on the board belong to this session, not to the next one.
+         self._fold()
+-        self._last = None
++        self._undo = []
+         self.active = False
+         self.ended = at or stamp(now)
+         summary = _summarize(self.started, self.ended, self.snapshot())
+@@ -606,6 +629,8 @@ class TrainingSession:
+                 kind = "dart_corrected"
+                 details["previous"] = previous["name"] or hit_key(previous)
+             if kind:
++                # A dart of its own: the visit before it stays booked.
++                self._reopened = []
+                 events.append(
+                     (
+                         kind,
 diff --git a/custom_components/homedarts/translations/de.json b/custom_components/homedarts/translations/de.json
-index 76aaed1..5566621 100644
+index 76aaed1..7a57685 100644
 --- a/custom_components/homedarts/translations/de.json
 +++ b/custom_components/homedarts/translations/de.json
 @@ -538,6 +538,24 @@
@@ -2569,8 +3606,38 @@ index 76aaed1..5566621 100644
          "holes": {
            "name": "Golf-Löcher",
            "description": "Löcher einer Runde Golf: 9 oder 18."
+@@ -1917,6 +1952,20 @@
+         }
+       }
+     },
++    "remove_dart": {
++      "name": "Dart entfernen",
++      "description": "Nimmt einen Dart aus der aktuellen Aufnahme, als wäre er nie geworfen worden: einen Dart, den das Board doppelt erkannt hat, oder ein Miss, das es beim Herausziehen gelesen hat. Ein Dart im Board bleibt draußen, solange das Board ihn so liest. Die Darts des Bots bleiben.",
++      "fields": {
++        "config_entry_id": {
++          "name": "Board",
++          "description": "Das Board. Nur bei mehreren Boards nötig."
++        },
++        "dart": {
++          "name": "Dart",
++          "description": "Der Dart der aktuellen Aufnahme: 1, 2 oder 3."
++        }
++      }
++    },
+     "throw_dart": {
+       "name": "Dart eingeben",
+       "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Braucht Übungsspiel manuelle Eingabe. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+@@ -1985,7 +2034,7 @@
+     },
+     "undo_visit": {
+       "name": "Aufnahme zurücknehmen",
+-      "description": "Nimmt die letzte abgeschlossene Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, und die Darts der Aufnahme werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit Nächster Spieler zu beenden. Die Aufnahmen des Bots danach werden ebenfalls zurückgenommen. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
++      "description": "Nimmt die letzte abgeschlossene Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, und die Darts der Aufnahme werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit Nächster Spieler zu beenden. Die Aufnahmen des Bots danach werden ebenfalls zurückgenommen. Erneut aufgerufen, solange die aktuelle Aufnahme nur diese Darts enthält, nimmt sie auch die Aufnahme davor zurück, über Spieler und Runden hinweg, bis zu 100 Aufnahmen. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Board",
 diff --git a/custom_components/homedarts/translations/en.json b/custom_components/homedarts/translations/en.json
-index f5afb00..400de68 100644
+index f5afb00..b37cd98 100644
 --- a/custom_components/homedarts/translations/en.json
 +++ b/custom_components/homedarts/translations/en.json
 @@ -538,6 +538,24 @@
@@ -2645,8 +3712,38 @@ index f5afb00..400de68 100644
          "holes": {
            "name": "Golf holes",
            "description": "Holes of a round of Golf: 9 or 18."
+@@ -1917,6 +1952,20 @@
+         }
+       }
+     },
++    "remove_dart": {
++      "name": "Remove dart",
++      "description": "Takes a dart out of the current visit, as if it was never thrown: a dart the board detected twice, or a miss it read while the darts were pulled. A dart in the board stays out while the board keeps its reading. The bot's darts stay.",
++      "fields": {
++        "config_entry_id": {
++          "name": "Board",
++          "description": "The board. Needed only with more than one board."
++        },
++        "dart": {
++          "name": "Dart",
++          "description": "The dart of the current visit: 1, 2 or 3."
++        }
++      }
++    },
+     "throw_dart": {
+       "name": "Enter dart",
+       "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+@@ -1985,7 +2034,7 @@
+     },
+     "undo_visit": {
+       "name": "Undo visit",
+-      "description": "Takes the last completed visit back: the game returns to where it was before, and the darts of the visit become the current visit again, to correct them and end the visit with Next player. The visits of the bot after it are undone, too. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
++      "description": "Takes the last completed visit back: the game returns to where it was before, and the darts of the visit become the current visit again, to correct them and end the visit with Next player. The visits of the bot after it are undone, too. Called again while the current visit holds only those darts, it takes the visit before it back too, over the players and the rounds, up to 100 visits. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Board",
 diff --git a/custom_components/homedarts/translations/es.json b/custom_components/homedarts/translations/es.json
-index 98e60a4..1b378bf 100644
+index 98e60a4..24d4539 100644
 --- a/custom_components/homedarts/translations/es.json
 +++ b/custom_components/homedarts/translations/es.json
 @@ -538,6 +538,24 @@
@@ -2721,8 +3818,38 @@ index 98e60a4..1b378bf 100644
          "holes": {
            "name": "Hoyos de Golf",
            "description": "Hoyos de una partida de Golf: 9 o 18."
+@@ -1917,6 +1952,20 @@
+         }
+       }
+     },
++    "remove_dart": {
++      "name": "Quitar dardo",
++      "description": "Quita un dardo de la tirada actual, como si nunca se hubiera lanzado: un dardo que la diana detectó dos veces, o un fallo que leyó mientras se sacaban los dardos. Un dardo en la diana sigue fuera mientras la diana mantenga su lectura. Los dardos del bot se quedan.",
++      "fields": {
++        "config_entry_id": {
++          "name": "Diana",
++          "description": "La diana. Solo es necesaria si tienes más de una diana."
++        },
++        "dart": {
++          "name": "Dardo",
++          "description": "El dardo de la tirada actual: 1, 2 o 3."
++        }
++      }
++    },
+     "throw_dart": {
+       "name": "Introducir dardo",
+       "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Requiere Entrada manual de la partida. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+@@ -1985,7 +2034,7 @@
+     },
+     "undo_visit": {
+       "name": "Deshacer tirada",
+-      "description": "Recupera la última tirada completada: la partida vuelve a como estaba antes, y los dardos de esa tirada vuelven a ser la tirada actual, para corregirlos y terminar la tirada con Siguiente jugador. También se deshacen las tiradas posteriores del bot. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
++      "description": "Recupera la última tirada completada: la partida vuelve a como estaba antes, y los dardos de esa tirada vuelven a ser la tirada actual, para corregirlos y terminar la tirada con Siguiente jugador. También se deshacen las tiradas posteriores del bot. Si se vuelve a llamar mientras la tirada actual solo tiene esos dardos, recupera también la tirada anterior, entre jugadores y rondas, hasta 100 tiradas. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Diana",
 diff --git a/custom_components/homedarts/translations/fr.json b/custom_components/homedarts/translations/fr.json
-index 17b966e..c60c66a 100644
+index 17b966e..0d11ae5 100644
 --- a/custom_components/homedarts/translations/fr.json
 +++ b/custom_components/homedarts/translations/fr.json
 @@ -538,6 +538,24 @@
@@ -2797,8 +3924,38 @@ index 17b966e..c60c66a 100644
          "holes": {
            "name": "Trous de Golf",
            "description": "Nombre de trous d'une partie de Golf\u00a0: 9 ou 18."
+@@ -1917,6 +1952,20 @@
+         }
+       }
+     },
++    "remove_dart": {
++      "name": "Retirer une fléchette",
++      "description": "Retire une fléchette de la volée en cours, comme si elle n'avait jamais été lancée\u00a0: une fléchette que la cible a détectée deux fois, ou un raté lu pendant le retrait des fléchettes. Une fléchette dans la cible reste retirée tant que la cible garde sa lecture. Les fléchettes du bot restent.",
++      "fields": {
++        "config_entry_id": {
++          "name": "Cible",
++          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
++        },
++        "dart": {
++          "name": "Fléchette",
++          "description": "La fléchette de la volée en cours\u00a0: 1, 2 ou 3."
++        }
++      }
++    },
+     "throw_dart": {
+       "name": "Saisir une fléchette",
+       "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Nécessite Saisie manuelle de la partie. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+@@ -1985,7 +2034,7 @@
+     },
+     "undo_visit": {
+       "name": "Annuler la volée",
+-      "description": "Reprend la dernière volée terminée\u00a0: la partie revient à son état précédent, et les fléchettes de cette volée redeviennent la volée en cours, pour les corriger et terminer la volée avec Joueur suivant. Les volées du bot qui ont suivi sont également annulées. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
++      "description": "Reprend la dernière volée terminée\u00a0: la partie revient à son état précédent, et les fléchettes de cette volée redeviennent la volée en cours, pour les corriger et terminer la volée avec Joueur suivant. Les volées du bot qui ont suivi sont également annulées. Appelée à nouveau tant que la volée en cours ne contient que ces fléchettes, elle reprend aussi la volée précédente, d'un joueur et d'une manche à l'autre, jusqu'à 100 volées. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Cible",
 diff --git a/custom_components/homedarts/translations/nl.json b/custom_components/homedarts/translations/nl.json
-index e5bf87b..1d7c21b 100644
+index e5bf87b..ae90416 100644
 --- a/custom_components/homedarts/translations/nl.json
 +++ b/custom_components/homedarts/translations/nl.json
 @@ -538,6 +538,24 @@
@@ -2873,6 +4030,164 @@ index e5bf87b..1d7c21b 100644
          "holes": {
            "name": "Golf-holes",
            "description": "Aantal holes van een ronde Golf: 9 of 18."
+@@ -1917,6 +1952,20 @@
+         }
+       }
+     },
++    "remove_dart": {
++      "name": "Dart verwijderen",
++      "description": "Haalt een dart uit de huidige beurt, alsof hij nooit gegooid is: een dart die het bord twee keer zag, of een misser die het las terwijl de darts eruit werden gehaald. Een dart in het bord blijft eruit zolang het bord hem zo leest. De darts van de bot blijven.",
++      "fields": {
++        "config_entry_id": {
++          "name": "Bord",
++          "description": "Het bord. Alleen nodig bij meer dan één bord."
++        },
++        "dart": {
++          "name": "Dart",
++          "description": "De dart van de huidige beurt: 1, 2 of 3."
++        }
++      }
++    },
+     "throw_dart": {
+       "name": "Dart invoeren",
+       "description": "Voegt een dart aan de huidige beurt toe alsof het bord hem had gedetecteerd, gemarkeerd als handmatig ingevoerd. Vereist Oefenspel handmatige invoer. Met x en y wordt de dart op die plek opgeslagen. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
+@@ -1985,7 +2034,7 @@
+     },
+     "undo_visit": {
+       "name": "Beurt ongedaan maken",
+-      "description": "Neemt de laatste afgeronde beurt terug: het spel keert terug naar de stand van daarvoor, en de darts van die beurt worden weer de huidige beurt, zodat je ze kunt corrigeren en de beurt met Volgende speler kunt beëindigen. De beurten van de bot daarna worden ook ongedaan gemaakt. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
++      "description": "Neemt de laatste afgeronde beurt terug: het spel keert terug naar de stand van daarvoor, en de darts van die beurt worden weer de huidige beurt, zodat je ze kunt corrigeren en de beurt met Volgende speler kunt beëindigen. De beurten van de bot daarna worden ook ongedaan gemaakt. Opnieuw aangeroepen terwijl de huidige beurt alleen die darts bevat, neemt ze ook de beurt daarvoor terug, over spelers en rondes heen, tot 100 beurten. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Bord",
+diff --git a/docs/cards.de.md b/docs/cards.de.md
+index ceb6c01..9b3aa28 100644
+--- a/docs/cards.de.md
++++ b/docs/cards.de.md
+@@ -498,7 +498,7 @@ Statt die Karten selbst anzuordnen, kann die Integration ein komplettes Dashboar
+ 1. Öffne **Einstellungen → Dashboards → Dashboard hinzufügen**.
+ 2. Wähle **HomeDarts**.
+ 
+-Pro Board entstehen bis zu sechs Ansichten in den Tabs und das Stream-Overlay. Sie aktualisieren sich selbst, wenn du ein Board hinzufügst oder Entitäten aktivierst. Home Assistant zeigt jeden Tab nur mit seinem Symbol, ohne den Namen seiner Ansicht, wie auf den Bildern unten. Der Tab mit dem Herz und seiner Pulslinie ist darum die Ansicht **Board**, der Zustand des Boards, mit dem Board-Status und, unter der Überschrift *Board-Einstellungen*, den Einstellungen des Boards.
++Pro Board entstehen bis zu sieben Ansichten in den Tabs und das Stream-Overlay. Sie aktualisieren sich selbst, wenn du ein Board hinzufügst oder Entitäten aktivierst. Home Assistant zeigt jeden Tab nur mit seinem Symbol, ohne den Namen seiner Ansicht, wie auf den Bildern unten. Der Tab mit dem Herz und seiner Pulslinie ist darum die Ansicht **Board**, der Zustand des Boards, mit dem Board-Status und, unter der Überschrift *Board-Einstellungen*, den Einstellungen des Boards.
+ 
+ | Ansicht | Tab | Inhalt |
+ | --- | --- | --- |
+@@ -508,6 +508,7 @@ Pro Board entstehen bis zu sechs Ansichten in den Tabs und das Stream-Overlay. S
+ | **Spieler** | Personengruppe, `mdi:account-group` | Die [Spielerkarte](#spielerkarte) und die [Bestenliste](#bestenliste), sobald der erste benannte Spieler ein Profil hat |
+ | **Spieleinstellungen** | Schieberegler, `mdi:tune-variant` | Die Steuerung des Übungsspiels mit Teams und den Optionen für Golf, Count-Up, Bermuda, Round the World und Gotcha, die Spielernamen, ihre Startpunkte und das [Turnier](entities.de.md#turniere) mit seinen Einstellungen und Tasten, für alles, was die Spielauswahl der Anzeigetafel nicht einstellt |
+ | **Board** | Herz mit Pulslinie, `mdi:heart-pulse` | Der Board-Status, die Board-Einstellungen, das Board-Manager-Update, der Anteil der Darts, die das Board korrigiert hat, und auf Board Manager 2 sein *Kalibrierungsproblem* und seine *Kalibrierungsabweichung*; eine [Dartscheibe ohne Autodarts](without-autodarts.de.md) hat diese Ansicht nicht |
++| **Kameras** | Überwachungskamera, `mdi:cctv` | Das Live-Bild jeder Kamera neben den Einstellungen der Kameras und der Erkennung, die Home Assistant ändert: automatische Kalibrierung, Verzerrungskorrektur, alle oder eine Kamera kalibrieren, den Board Manager neu starten, auf Board Manager 2.0 die Kamera-Streams, und die Bildrate jeder Kamera. Ein Knopf öffnet die Seite des Board Managers für den Rest, etwa die Auflösung und die Bildrate, mit der er aufnimmt. Die Kameras sind deaktivierte Entitäten, bis du sie auf der Seite des Boards aktivierst: Einstellungen → Geräte & Dienste → HomeDarts → das Board → Entitäten *Kamera 1*, *Kamera 2* …; bis dahin sagt die Ansicht das. Ein Board ohne Kameras und eine Dartscheibe ohne Autodarts haben diese Ansicht nicht |
+ | **Stream-Overlay** | Keiner | Die Anzeigetafel als [Stream-Overlay](scoreboard.de.md#stream-overlay) einer Browserquelle in OBS, durchsichtig am unteren Rand des Bildes; bei den Tabs steht sie nicht, und ihre Adresse ist die des Dashboards mit `/overlay` am Ende |
+ 
+ | Zum Spielen | Spieler, Einstellungen und Board |
+diff --git a/docs/cards.md b/docs/cards.md
+index f52fee9..b5bff26 100644
+--- a/docs/cards.md
++++ b/docs/cards.md
+@@ -498,7 +498,7 @@ Instead of arranging the cards yourself, let the integration build a whole dashb
+ 1. Go to **Settings → Dashboards → Add dashboard**.
+ 2. Choose **HomeDarts**.
+ 
+-For every board, the dashboard gets up to six views in its tabs and the stream overlay, which update themselves when you add a board or enable entities. Home Assistant shows each tab by its icon alone, without the name of its view, as in the pictures below. So the tab with the heart and its pulse line is the **Board** view, the state of the board, with the board status card and, headed *Board settings*, the settings of the board.
++For every board, the dashboard gets up to seven views in its tabs and the stream overlay, which update themselves when you add a board or enable entities. Home Assistant shows each tab by its icon alone, without the name of its view, as in the pictures below. So the tab with the heart and its pulse line is the **Board** view, the state of the board, with the board status card and, headed *Board settings*, the settings of the board.
+ 
+ | View | Tab | Contents |
+ | --- | --- | --- |
+@@ -508,6 +508,7 @@ For every board, the dashboard gets up to six views in its tabs and the stream o
+ | **Players** | Group of people, `mdi:account-group` | The [players card](#players-card) and the [leaderboard](#leaderboard-card), once the first named player has a profile |
+ | **Game settings** | Sliders, `mdi:tune-variant` | The practice game controls with teams and the Golf, Count-Up, Bermuda, Round the World and Gotcha options, the player names, their start scores and the [tournament](entities.md#tournaments) with its settings and buttons, for what the scoreboard's new game screen leaves out |
+ | **Board** | Heart with a pulse line, `mdi:heart-pulse` | The board status card, the board settings, the Board Manager update, the share of darts the board corrected and, on Board Manager 2, its *Calibration problem* and *Calibration error*; a [dartboard without Autodarts](without-autodarts.md) has no such view |
++| **Cameras** | Security camera, `mdi:cctv` | The live picture of every camera, beside the settings of the cameras and the detection that Home Assistant changes: automatic calibration, distortion correction, calibrating all or one camera, restarting the Board Manager, the camera streams on Board Manager 2.0 and each camera's frame rate. A button opens the Board Manager's own page for the rest, such as the resolution and the frame rate it records at. The cameras are disabled entities until you enable them on the page of the board: Settings → Devices & services → HomeDarts → the board → entities *Camera 1*, *Camera 2* …; until then, the view says so. A board without cameras, and a dartboard without Autodarts, has no such view |
+ | **Stream overlay** | None | The scoreboard as the [stream overlay](scoreboard.md#stream-overlay) of a browser source in OBS, see-through along the bottom of the picture; the tabs leave it out, and its address is the one of the dashboard with `/overlay` at its end |
+ 
+ | For playing | Players, settings and the board |
+diff --git a/docs/entities.de.md b/docs/entities.de.md
+index db3e8b2..f682f29 100644
+--- a/docs/entities.de.md
++++ b/docs/entities.de.md
+@@ -810,9 +810,24 @@ action: homedarts.next_player
+ 
+ Nimmt `config_entry_id`, wenn es mehr als ein Board gibt. **Antwort:** Mit `response_variable` sagen `passed` und eine `message`, wer jetzt wirft, in X01, was er braucht, etwa „Sam, du brauchst 501.“, und nach einem Game Shot das Leg oder das Match.
+ 
++### Dart entfernen: `homedarts.remove_dart`
++
++Nimmt einen Dart aus der aktuellen Aufnahme, als wäre er nie geworfen worden: einen Dart, den das Board doppelt erkannt hat, oder ein Miss, das es beim Herausziehen gelesen hat. Ein Dart im Board bleibt draußen, solange das Board ihn so liest; die Darts danach zählen wie zuvor. Die Darts des Bots bleiben. Ein Tipp auf einen Dart der Anzeigetafel bietet es neben der Korrektur an.
++
++| Feld | Werte | Beschreibung |
++| --- | --- | --- |
++| `dart` | 1 bis 3 | Der Dart der aktuellen Aufnahme; Pflicht |
++| `config_entry_id` | HomeDarts-Eintrag | Nur bei mehreren Boards nötig |
++
++```yaml
++action: homedarts.remove_dart
++data:
++  dart: 2
++```
++
+ ### Aufnahme zurücknehmen: `homedarts.undo_visit`
+ 
+-Nimmt die letzte abgeschlossene Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, und ihre Darts werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit `homedarts.next_player` zu beenden. Aufnahmen des Bots danach werden mit zurückgenommen. Eine Aufnahme lässt sich zurücknehmen, solange kein Dart im Board steckt und sich Spiel und Trainingssession seitdem nicht geändert haben; ein Neustart vergisst sie. Sonst bricht die Aktion mit einer klaren Meldung ab; `undo` von *Übungsspiel Restpunkte* sagt, ob es geht.
++Nimmt die letzte abgeschlossene Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, und ihre Darts werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit `homedarts.next_player` zu beenden. Aufnahmen des Bots danach werden mit zurückgenommen. Eine Aufnahme lässt sich zurücknehmen, solange kein Dart im Board steckt und sich Spiel und Trainingssession seitdem nicht geändert haben; erneut aufgerufen, solange die aktuelle Aufnahme nur die zurückgenommenen Darts enthält, nimmt sie auch die Aufnahme davor zurück, über Spieler und Runden hinweg, bis zu 100 Aufnahmen. Ein Neustart vergisst sie. Sonst bricht die Aktion mit einer klaren Meldung ab; `undo` von *Übungsspiel Restpunkte* sagt, ob es geht.
+ 
+ ```yaml
+ action: homedarts.undo_visit
+diff --git a/docs/entities.md b/docs/entities.md
+index b84a186..5b90a77 100644
+--- a/docs/entities.md
++++ b/docs/entities.md
+@@ -810,9 +810,24 @@ action: homedarts.next_player
+ 
+ Takes `config_entry_id` when there is more than one board. **Response:** with `response_variable`, `passed` and a `message` say who throws now, in X01 what they require, such as "Sam, you require 501.", and after a game shot the leg or the match.
+ 
++### Remove a dart: `homedarts.remove_dart`
++
++Takes a dart out of the current visit, as if it was never thrown: a dart the board detected twice, or a miss it read while the darts were pulled. A dart in the board stays out while the board keeps its reading; the darts after it count as before. The bot's darts stay. A tap on a dart of the scoreboard offers it beside the correction.
++
++| Field | Values | Description |
++| --- | --- | --- |
++| `dart` | 1 to 3 | The dart of the current visit; required |
++| `config_entry_id` | HomeDarts entry | Only needed with more than one board |
++
++```yaml
++action: homedarts.remove_dart
++data:
++  dart: 2
++```
++
+ ### Undo a visit: `homedarts.undo_visit`
+ 
+-Takes the last completed visit back: the game returns to where it was before it, and its darts become the current visit again, to correct them and end the visit with `homedarts.next_player`. Visits of the bot after it are taken back, too. One visit can be undone, while no dart is in the board and the game and the training session have not changed since; a restart forgets it. The action fails with a clear message otherwise; `undo` of *Practice remaining score* tells whether it can.
++Takes the last completed visit back: the game returns to where it was before it, and its darts become the current visit again, to correct them and end the visit with `homedarts.next_player`. Visits of the bot after it are taken back, too. A visit can be undone while no dart is in the board and the game and the training session have not changed since; called again while the current visit holds only the darts it took back, it takes the visit before back as well, over the players and the rounds, up to 100 visits. A restart forgets them. The action fails with a clear message otherwise; `undo` of *Practice remaining score* tells whether it can.
+ 
+ ```yaml
+ action: homedarts.undo_visit
+diff --git a/docs/security.de.md b/docs/security.de.md
+index e16d2ec..9e4d5dd 100644
+--- a/docs/security.de.md
++++ b/docs/security.de.md
+@@ -85,7 +85,7 @@ Wie die Integration den Schwachstellen der [CWE Top 25](https://cwe.mitre.org/to
+ - **Lokal zuerst:** Die Integration spricht mit dem Board Manager in deinem Netzwerk und braucht kein Autodarts-Konto; die Board-Suche und die Online-Brücke sind optional.
+ - **Kleine Angriffsfläche:** Keine Python-Abhängigkeiten zur Laufzeit und keine eigenen offenen Ports. Was die Integration dem Webserver von Home Assistant hinzufügt:
+   - die Dateien der Karten unter `/homedarts/`, etwa `/homedarts/<Version>/homedarts-card.js`, `homedarts-strategy.js` und die Texte jeder Sprache in `text/`, ohne Anmeldung ausgeliefert wie jede andere Frontend-Datei; sie enthalten Code und Texte, keine Daten;
+-  - die 22 Aktionen `homedarts.*`, die wie jede Aktion eine Anmeldung brauchen: `start_game`, `start_plan`, `next_plan_step`, `stop_plan`, `correct_dart`, `throw_dart`, `enter_visit`, `next_player`, `undo_visit`, `start_tournament`, `next_tournament_match`, `stop_tournament` und `voice_sound`, das nur liest, welche Sounds ein Voice-Pack hat, für alle Benutzer, `delete_player`, `rename_player`, `link_player`, `unlink_player`, `export`, `backup`, `restore`, `save_highlight` und `generate_voice_pack` für Administratoren, Automationen und von ihnen gestartete Skripte;
++  - die 23 Aktionen `homedarts.*`, die wie jede Aktion eine Anmeldung brauchen: `start_game`, `start_plan`, `next_plan_step`, `stop_plan`, `correct_dart`, `remove_dart`, `throw_dart`, `enter_visit`, `next_player`, `undo_visit`, `start_tournament`, `next_tournament_match`, `stop_tournament` und `voice_sound`, das nur liest, welche Sounds ein Voice-Pack hat, für alle Benutzer, `delete_player`, `rename_player`, `link_player`, `unlink_player`, `export`, `backup`, `restore`, `save_highlight` und `generate_voice_pack` für Administratoren, Automationen und von ihnen gestartete Skripte;
+   - die Downloads der Exporte seit dem letzten Start unter `/api/homedarts/export/`, für Administratoren oder mit ihrem signierten Link, der nach einer Minute abläuft;
+   - kleine Kopien der Highlight-Fotos unter `/api/homedarts/highlights/`, für angemeldete Benutzer wie die Fotos selbst; ausgeliefert werden nur einfache Dateinamen von Fotos im Highlight-Ordner;
+   - den WebSocket-Befehl `homedarts/positions`, mit dem die Karten die Dart-Positionen lesen, für angemeldete Benutzer;
+diff --git a/docs/security.md b/docs/security.md
+index f80814b..4f8a4de 100644
+--- a/docs/security.md
++++ b/docs/security.md
+@@ -85,7 +85,7 @@ How the integration counters the weaknesses of the [CWE Top 25](https://cwe.mitr
+ - **Local first:** the integration talks to the Board Manager in your network and needs no Autodarts account; the board search and the online bridge are optional.
+ - **Small attack surface:** no Python dependencies at runtime and no open ports of its own. What the integration adds to Home Assistant's own web server:
+   - the files of the cards under `/homedarts/`, such as `/homedarts/<version>/homedarts-card.js`, `homedarts-strategy.js` and the texts of each language in `text/`, served without a login like every other frontend file; they contain code and texts, no data;
+-  - the 22 `homedarts.*` actions, which need a login like every action: `start_game`, `start_plan`, `next_plan_step`, `stop_plan`, `correct_dart`, `throw_dart`, `enter_visit`, `next_player`, `undo_visit`, `start_tournament`, `next_tournament_match`, `stop_tournament` and `voice_sound`, which only reads which sounds a voice pack has, for every user, and `delete_player`, `rename_player`, `link_player`, `unlink_player`, `export`, `backup`, `restore`, `save_highlight` and `generate_voice_pack` for administrators, automations and scripts started by them;
++  - the 23 `homedarts.*` actions, which need a login like every action: `start_game`, `start_plan`, `next_plan_step`, `stop_plan`, `correct_dart`, `remove_dart`, `throw_dart`, `enter_visit`, `next_player`, `undo_visit`, `start_tournament`, `next_tournament_match`, `stop_tournament` and `voice_sound`, which only reads which sounds a voice pack has, for every user, and `delete_player`, `rename_player`, `link_player`, `unlink_player`, `export`, `backup`, `restore`, `save_highlight` and `generate_voice_pack` for administrators, automations and scripts started by them;
+   - the downloads of this run's exports at `/api/homedarts/export/`, for administrators or with their signed link that expires after a minute;
+   - small copies of the highlight photos at `/api/homedarts/highlights/`, for logged-in users like the photos themselves; only plain file names of photos in the highlight folder are served;
+   - the WebSocket command `homedarts/positions`, with which the cards read the dart positions, for logged-in users;
 diff --git a/tests/__snapshots__/test_diagnostics.ambr b/tests/__snapshots__/test_diagnostics.ambr
 index c4531bc..93f9088 100644
 --- a/tests/__snapshots__/test_diagnostics.ambr
@@ -3303,8 +4618,26 @@ index 9c0c119..417f97c 100644
  });
  
  test("accent and highlight colours accept only real colours", (t) => {
+diff --git a/tests/frontend/live-correct.test.mjs b/tests/frontend/live-correct.test.mjs
+index 7e40180..4e449e3 100644
+--- a/tests/frontend/live-correct.test.mjs
++++ b/tests/frontend/live-correct.test.mjs
+@@ -72,6 +72,13 @@ test("the darts of the visit on the live card correct with a tap, and show a pen
+   $(card, '[data-pad="cancel"]').click();
+   assert.equal($(card, ".pad-area").hidden, true);
+   assert.equal(actions(hass).length, 1);
++  // A dart the board saw twice comes out with a second tap.
++  $(card, '.slot[data-dart="1"]').click();
++  $(card, '[data-pad="remove"]').click();
++  assert.equal($(card, '[data-pad="remove"]').classList.contains("confirm"), true);
++  $(card, '[data-pad="remove"]').click();
++  assert.deepEqual(actions(hass).at(-1), ["remove_dart", { config_entry_id: ENTRY, dart: 1 }]);
++  assert.equal($(card, ".pad-area").hidden, true);
+ });
+ 
+ test("on the live card the dart goes where a tap or a finger on the pad's board puts it", () => {
 diff --git a/tests/frontend/lobby.test.mjs b/tests/frontend/lobby.test.mjs
-index 8fbbf3b..54a168e 100644
+index 8fbbf3b..65ffd4d 100644
 --- a/tests/frontend/lobby.test.mjs
 +++ b/tests/frontend/lobby.test.mjs
 @@ -169,8 +169,11 @@ test("the choice starts from what the board has set, with every name once", () =
@@ -3346,7 +4679,7 @@ index 8fbbf3b..54a168e 100644
  });
  
  test("the new game screen speaks German and names newer games as Home Assistant does", () => {
-@@ -1546,3 +1559,34 @@ test("the new game screen with a fair start and the bot's level passes axe-core'
+@@ -1546,3 +1559,79 @@ test("the new game screen with a fair start and the bot's level passes axe-core'
    assert.deepEqual(Array.from(result.violations, (rule) => rule.id), []);
    assert.ok(Array.from(result.passes, (rule) => rule.id).includes("button-name"));
  });
@@ -3381,6 +4714,74 @@ index 8fbbf3b..54a168e 100644
 +  assert.deepEqual(lobbyChange(tournament, "mode", "match").outs.slice(0, 1), ["straight"]);
 +  assert.equal("out_modes" in startGameData({ ...choice, game: "cricket" }), false);
 +});
++
++test("before a match the order of the players goes to chance, each with their start and Out mode", (t) => {
++  const board = { game: "501", players: 3, names: ["Andy", "Joshua", "Kim"], outs: ["", "straight", ""], starts: [301] };
++  let choice = lobbyChoice(board, ["501"]);
++  // The first draw keeps the order, which a shuffle never leaves: it draws again.
++  const draws = [0.99, 0.99, 0.0, 0.0];
++  t.mock.method(Math, "random", () => draws.shift() ?? 0);
++  choice = lobbyChange(choice, "shuffle");
++  assert.deepEqual(
++    [choice.players, choice.starts, choice.outs],
++    [
++      ["Joshua", "Kim", "Andy"],
++      [0, 0, 301],
++      ["straight", "game", "game"],
++    ]
++  );
++  assert.deepEqual(startGameData(choice).players, ["Joshua", "Kim", "Andy"]);
++  // One player has no order to change.
++  const alone = lobbyChoice({ game: "501", players: 1, names: ["Andy"] }, ["501"]);
++  assert.deepEqual(lobbyChange(alone, "shuffle").players, ["Andy"]);
++});
++
++test("the button that shuffles the players is there for two players in a match, and says the new order", (t) => {
++  const { card } = setup({
++    "select.tournament_game": { state: "501", attributes: { options: ["501"] } },
++    "select.tournament_format": { state: "round_robin", attributes: { options: ["round_robin"] } },
++  });
++  tap(card, ".lobby-toggle");
++  assert.deepEqual(players(card), ["Alex", "Sam"]);
++  assert.equal(text(card, ".lobby-shuffle"), "🔀 Shuffle order");
++  t.mock.method(Math, "random", () => 0);
++  lobbyTap(card, "shuffle");
++  assert.deepEqual(players(card), ["Sam", "Alex"]);
++  assert.equal(text(card, ".said"), "New order: Sam, Alex");
++  lobbyTap(card, "guest");
++  lobbyTap(card, "shuffle");
++  assert.equal(text(card, ".said"), "New order: Alex, Player 2, Sam");
++  // Nobody to shuffle with, or a tournament, which draws its own.
++  lobbyTap(card, "remove", 0);
++  lobbyTap(card, "remove", 0);
++  assert.equal($(card, ".lobby-shuffle"), null);
++  lobbyTap(card, "add", "Alex");
++  lobbyTap(card, "mode", "tournament");
++  assert.equal($(card, ".lobby-shuffle"), null);
++});
+diff --git a/tests/frontend/manual-board.test.mjs b/tests/frontend/manual-board.test.mjs
+index d07b12a..bcdf4b6 100644
+--- a/tests/frontend/manual-board.test.mjs
++++ b/tests/frontend/manual-board.test.mjs
+@@ -112,7 +112,7 @@ test("the live card of a dartboard without Autodarts enters darts and has no foo
+   // The last visit can be undone while no dart of the next one is in; the key keeps its
+   // place meanwhile, and says why it waits.
+   assert.equal($(card, '[data-pad="undo"]').disabled, true);
+-  assert.equal($(card, '[data-pad="undo"]').title, "Takes back the last visit until a dart of the next one is entered");
++  assert.equal($(card, '[data-pad="undo"]').title, "Takes back the last visit, and with each further tap the one before it, until a new dart is in");
+   const undoable = {
+     ...visit(),
+     "sensor.practice_remaining": {
+@@ -124,7 +124,8 @@ test("the live card of a dartboard without Autodarts enters darts and has no foo
+   $(card, '.pad [data-pad="undo"]').click();
+   $(card, '.pad [data-pad="undo"]').click();
+   assert.deepEqual(actions(hass).at(-1), ["undo_visit", { config_entry_id: ENTRY }]);
+-  card.hass = update(hass, { ...undoable, ...visit(dart(20, 1, { dart: 1 })) });
++  // A new dart ends what can be taken back, as the integration says.
++  card.hass = update(hass, { ...visit(dart(20, 1, { dart: 1 })) });
+   assert.equal($(card, '[data-pad="undo"]').disabled, true);
+   // Switched off in the card's settings, and in the preview of the card editor, it stays away.
+   assert.equal($(mount("homedarts-card", hass, { keypad: false }), ".pad-area").hidden, true);
 diff --git a/tests/frontend/more-players.test.mjs b/tests/frontend/more-players.test.mjs
 new file mode 100644
 index 0000000..dcb24bc
@@ -3480,6 +4881,87 @@ index 0000000..dcb24bc
 +  assert.deepEqual(order(scoreboard(10, { visit_on_top: true })), ["visit", "main"]);
 +  assert.deepEqual(order(scoreboard(10, { visit_on_top: true, show_visit: false })), ["main"]);
 +});
+diff --git a/tests/frontend/play-comfort.test.mjs b/tests/frontend/play-comfort.test.mjs
+index ede9b84..b830ed9 100644
+--- a/tests/frontend/play-comfort.test.mjs
++++ b/tests/frontend/play-comfort.test.mjs
+@@ -179,9 +179,18 @@ test("the pad corrects a dart or enters one, with the next player and the undo b
+       ["bed", "25"],
+       ["bed", "Bull"],
+       ["bed", "Miss"],
++      ["remove", "remove_dart"],
+       ["cancel", "pad_cancel"],
+     ],
+   );
++  pad.innerHTML = padHtml({ dart: 2, multiplier: 3, confirm: "remove" }, { t: T });
++  assert.deepEqual(
++    [...pad.querySelectorAll(".secondary")].map((button) => [button.textContent, button.classList.contains("confirm")]),
++    [
++      ["Confirm?", true],
++      ["pad_cancel", false],
++    ],
++  );
+   pad.innerHTML = padHtml({ dart: null, multiplier: 1, undo: true, confirm: "undo", disabled: true }, { t: T });
+   assert.equal(pad.querySelector(".section-label").textContent, "Enter a dart");
+   assert.deepEqual(
+@@ -262,6 +271,15 @@ test("a tap on a dart of the visit corrects it", () => {
+   $(card, '[data-dart="3"]').click();
+   $(card, '[data-pad="cancel"]').click();
+   assert.equal($(card, ".pad-area").hidden, true);
++  // A dart the board saw twice comes out with a second tap.
++  hass.calls.length = 0;
++  $(card, '[data-dart="3"]').click();
++  $(card, '[data-pad="remove"]').click();
++  assert.equal(text(card, '[data-pad="remove"]'), "Confirm?");
++  assert.deepEqual(actions(hass), []);
++  $(card, '[data-pad="remove"]').click();
++  assert.deepEqual(actions(hass), [["remove_dart", { config_entry_id: ENTRY, dart: 3 }]]);
++  assert.equal($(card, ".pad-area").hidden, true);
+   // A dart that left the visit closes its pad.
+   $(card, '[data-dart="3"]').click();
+   card.hass = update(hass, visit(...throws.slice(0, 2)));
+@@ -325,7 +343,7 @@ test("a tap on the board of the pad says where the dart is", () => {
+   assert.equal(pad.querySelector(".spot.seen title").textContent, "pad_seen");
+   assert.deepEqual(
+     [...pad.querySelectorAll(".pad-extra button")].map((button) => button.dataset.pad),
+-    ["cancel"]
++    ["remove", "cancel"]
+   );
+   // While the bot throws, the board takes no taps.
+   pad.innerHTML = padHtml({ dart: null, multiplier: 1, board: true, pins: [], disabled: true }, { t: T });
+@@ -644,8 +662,12 @@ test("the keypad enters darts while manual entry is on", () => {
+   assert.equal(text(card, ".visit .sum"), "Undo?–");
+   $(card, '.visit [data-pad="undo"]').click();
+   assert.deepEqual(actions(hass).at(-1), ["undo_visit", { config_entry_id: ENTRY }]);
+-  card.hass = update(hass, { ...entering, ...practice({ undo: true }), ...visit(dart(20, 1, { dart: 1 })) });
++  // A dart of the next visit ends it; the darts of an undone visit keep it.
++  card.hass = update(hass, { ...entering, ...practice({ undo: false }), ...visit(dart(20, 1, { dart: 1 })) });
+   assert.equal($(card, '[data-pad="undo"]'), null);
++  card.hass = update(hass, { ...entering, ...practice({ undo: true }), ...visit(dart(20, 1, { dart: 1 })) });
++  assert.equal($(card, '.pad [data-pad="undo"]'), null);
++  assert.notEqual($(card, '.visit [data-pad="undo"]'), null);
+ });
+ 
+ test("while the bot throws the keypad waits, and it makes room for the other screens", () => {
+@@ -710,8 +732,17 @@ test("without the keypad, a tap on the last visit beside the darts undoes it", (
+   assert.deepEqual(actions(hass), []);
+   tile().click();
+   assert.deepEqual(actions(hass), [["undo_visit", { config_entry_id: ENTRY }]]);
+-  // A dart on the board, or corrections switched off, leave the tile as it is.
++  // The darts of an undone visit: the tile with their score goes back one more visit.
++  hass.calls.length = 0;
+   card.hass = update(hass, { ...practice({ undo: true }), ...visit(dart(20, 1, { dart: 1 })) });
++  assert.deepEqual(shown(), ["sum last tappable", "Visit20", "Undo last visit: 20"]);
++  assert.equal(tile().querySelectorAll(".cue.undo").length, 1);
++  tile().click();
++  assert.deepEqual(shown(), ["sum last tappable confirm", "Undo?20", "Confirm?"]);
++  tile().click();
++  assert.deepEqual(actions(hass), [["undo_visit", { config_entry_id: ENTRY }]]);
++  // A dart on the board, or corrections switched off, leave the tile as it is.
++  card.hass = update(hass, { ...practice({ undo: false }), ...visit(dart(20, 1, { dart: 1 })) });
+   assert.equal(tile(), null);
+   const off = mount("homedarts-scoreboard-card", hass, { corrections: false });
+   off.hass = update(hass, { ...practice({ undo: true }), ...last });
 diff --git a/tests/frontend/player-modes.test.mjs b/tests/frontend/player-modes.test.mjs
 new file mode 100644
 index 0000000..06ae82b
@@ -3758,7 +5240,7 @@ index bb851d6..4e0b1fe 100644
    assert.equal(text(card, ".update-badge"), "Update auf 1.5.0");
    assert.deepEqual(cameraRows(card)[0], ["camera problem", "Kamera 1", "Störung", "Störung", "Kalibrieren"]);
 diff --git a/tests/frontend/strategy.test.mjs b/tests/frontend/strategy.test.mjs
-index c69c1af..7c65dff 100644
+index c69c1af..82ec669 100644
 --- a/tests/frontend/strategy.test.mjs
 +++ b/tests/frontend/strategy.test.mjs
 @@ -427,6 +427,7 @@ test("the dashboard's settings choose the scoreboard's caller, keypad, games and
@@ -3811,6 +5293,64 @@ index c69c1af..7c65dff 100644
  test("every board gets a stream overlay that the tabs leave out, with the dashboard's settings", () => {
    const overlay = (config) =>
      dashboardStrategy(hass(board("dev1", "a")), config).views.find((view) => view.path === "overlay");
+@@ -520,3 +549,57 @@ test("without a browser the strategy's own module only loads", () => {
+   assert.equal(globalThis.window, undefined);
+   assert.equal(CARD_MODULE, new URL("../../custom_components/homedarts/frontend/homedarts-card.js", import.meta.url).href);
+ });
++
++test("a board with cameras gets a view of their live pictures beside their settings", () => {
++  const entities = [
++    ...board("dev1", "b"),
++    entity("switch.b_recalibrate", "auto_calibrate", "dev1"),
++    entity("button.b_calibrate", "calibrate", "dev1"),
++    entity("button.b_restart", "restart", "dev1"),
++    entity("button.b_calibrate_camera_1", "calibrate_camera", "dev1"),
++    entity("button.b_calibrate_camera_2", "calibrate_camera", "dev1"),
++    entity("sensor.b_camera_1_fps", "camera_fps", "dev1"),
++    entity("camera.b_camera_1", "board_camera", "dev1"),
++    entity("camera.b_camera_2", "board_camera", "dev1"),
++  ];
++  const states = {
++    "button.b_calibrate_camera_1": { state: "unknown", attributes: { camera: 1 } },
++    "button.b_calibrate_camera_2": { state: "unknown", attributes: { camera: 2 } },
++    "sensor.b_camera_1_fps": { state: "30", attributes: { camera: 1 } },
++  };
++  const devices = { dev1: { id: "dev1", configuration_url: "http://192.0.2.10:3180" } };
++  const cameras = (extra = {}, known = devices) =>
++    dashboardStrategy({ ...hass(entities, known), states: { ...states, ...extra } }).views.find((view) =>
++      view.path.startsWith("cameras")
++    );
++  // The camera entities start disabled: the view says where to enable them.
++  let view = cameras();
++  assert.deepEqual([view.title, view.path, view.icon], ["Cameras", "cameras", "mdi:cctv"]);
++  assert.equal(view.sections[0].cards[0].type, "markdown");
++  assert.match(view.sections[0].cards[0].content, /device page/);
++  const [heading, rows, open] = view.sections[1].cards;
++  assert.equal(heading.heading, "Camera and detection");
++  assert.deepEqual(rows.entities, [
++    "switch.b_calibrate_on_start",
++    "switch.b_recalibrate",
++    "button.b_calibrate",
++    "button.b_restart",
++    "sensor.b_camera_1_fps",
++    "button.b_calibrate_camera_1",
++    "button.b_calibrate_camera_2",
++  ]);
++  assert.deepEqual([open.name, open.tap_action], ["Board Manager settings", { action: "url", url_path: "http://192.0.2.10:3180" }]);
++  // Enabled, each shows its live picture.
++  view = cameras({ "camera.b_camera_2": { state: "idle", attributes: { camera: 2 } } }, { dev1: { id: "dev1" } });
++  assert.deepEqual(view.sections[0].cards, [
++    { type: "picture-entity", entity: "camera.b_camera_2", name: "Camera 2", camera_view: "live", show_state: false },
++  ]);
++  assert.equal(view.sections[1].cards.length, 2);
++  // A board without cameras, or a dartboard without Autodarts, has none.
++  assert.equal(
++    dashboardStrategy(hass(board("dev1", "b"))).views.some((item) => item.path.startsWith("cameras")),
++    false
++  );
++  entities.push(entity("sensor.b_status", "local_status", "dev1"));
++  assert.equal(cameras({ "sensor.b_status": { state: "manual" } }), undefined);
++});
 diff --git a/tests/frontend/takeout-button.test.mjs b/tests/frontend/takeout-button.test.mjs
 new file mode 100644
 index 0000000..f677f81
@@ -3856,6 +5396,112 @@ index 0000000..f677f81
 +  button(preview).click();
 +  assert.deepEqual(preview._hass.calls, []);
 +});
+diff --git a/tests/test_board_manager_2_1.py b/tests/test_board_manager_2_1.py
+index 53fa68a..acaf799 100644
+--- a/tests/test_board_manager_2_1.py
++++ b/tests/test_board_manager_2_1.py
+@@ -289,7 +289,9 @@ def test_a_dart_in_the_surround_keeps_its_position():
+     assert dart["coords"] == {"x": surround["coordsX"], "y": surround["coordsY"]}
+ 
+ 
+-async def test_misses_and_a_bouncer_of_a_real_board_manager_2_1(hass, aioclient_mock):
++async def test_misses_and_a_bouncer_of_a_real_board_manager_2_1(
++    hass, aioclient_mock, freezer
++):
+     empty = {**frames(MISSES)[-1], "event": "takeoutFinished"}
+     entry = await setup_local(hass, aioclient_mock, state=empty)
+     coordinator = entry.runtime_data.local
+@@ -305,6 +307,9 @@ async def test_misses_and_a_bouncer_of_a_real_board_manager_2_1(hass, aioclient_
+     with patch.object(session, "ws_connect", new=AsyncMock(return_value=socket)):
+         async for kind, data in REAL_EVENTS(coordinator.client):
+             if kind == "state":
++                # The board took seconds between its frames: the bouncer, which it
++                # could not place, came long after the hand that pulled the darts.
++                freezer.tick(timedelta(seconds=2))
+                 coordinator.async_receive(kind, data)
+                 await hass.async_block_till_done()
+     visits = [
+diff --git a/tests/test_games.py b/tests/test_games.py
+index 3931758..f4529c4 100644
+--- a/tests/test_games.py
++++ b/tests/test_games.py
+@@ -221,6 +221,76 @@ def test_an_undone_visit_comes_back_with_the_game_from_before_it():
+     assert refusal(lambda: games.undo_visit(NOW)) == ("undo_unavailable", {})
+ 
+ 
++def test_the_visits_go_back_over_the_players_and_the_round():
++    games = match("Alex", "Kim", "Lea")
++    reports = games._reports
++    visit(games, T20, T20, T20)
++    visit(games, S20, S20, S20)
++    visit(games, T20, S20, MISS)
++    # Alex again, in the next round.
++    visit(games, S20, MISS, MISS)
++    assert remaining(games) == [301, 441, 421]
++    # The darts taken back count as the visit being thrown.
++    for name, left in (
++        ("Alex", [301, 441, 421]),
++        ("Lea", [321, 441, 421]),
++        ("Kim", [321, 441, 501]),
++    ):
++        undone = games.undo_visit(NOW)
++        assert undone[0][1]["name"] == name
++        play(games, board(), source="manual")
++        assert games.practice.thrower == name and remaining(games) == left
++        assert games.practice_snapshot()["undo"] is True
++    assert len(reports.rewound) == 3
++    # Kim's visit, corrected: the dart the board saw twice comes out.
++    games.remove_dart(3)
++    _, data = play(games, board(), source="manual")
++    assert [throw["segment"]["name"] for throw in data["throws"]] == ["S20", "S20"]
++    # Kim finishes the visit again; Alex's visit before it stays undoable.
++    games.next_player(NOW)
++    play(games, board(), source="manual")
++    assert remaining(games) == [321, 461, 501]
++    assert games.practice.thrower == "Lea"
++    games.undo_visit(NOW)
++    games.undo_visit(NOW)
++    play(games, board(), source="manual")
++    assert games.practice.thrower == "Alex" and remaining(games) == [321, 501, 501]
++    assert games.practice_snapshot()["undo"] is False
++    assert refusal(lambda: games.undo_visit(NOW)) == ("undo_unavailable", {})
++
++
++def test_a_dart_comes_out_of_the_visit_while_it_is_in_the_board():
++    games = match("Alex", "Kim")
++    # The board reads the same dart twice.
++    play(games, board(T20), board(T20, MISS))
++    games.remove_dart(2)
++    _, data = play(games, board(T20, MISS), source="manual")
++    assert [throw["dart"] for throw in data["throws"]] == [1]
++    assert remaining(games) == [441, 501]
++    # The next darts count after it; the takeout books the visit without it.
++    play(games, board(T20, MISS, T20))
++    assert remaining(games) == [381, 501]
++    announced = play(games, takeout(), board())[0]
++    completed = next(a for kind, a, _ in announced if kind == "visit_completed")
++    assert completed["darts"] == 2 and completed["score"] == 120
++    assert refusal(lambda: games.remove_dart(1)) == ("no_dart", {"dart": "1"})
++
++
++def test_a_dart_entered_by_hand_comes_out_but_the_bots_stay():
++    games = match("Alex")
++    games.practice.manual_entry = True
++    games.throw_dart(single_20())
++    games.throw_dart(single_20())
++    play(games, board(), source="manual")
++    games.remove_dart(1)
++    _, data = play(games, board(), source="manual")
++    assert len(data["throws"]) == 1
++    assert remaining(games) == [481]
++    games.manual.add(single_20(), None, "bot")
++    play(games, board(), source="bot")
++    assert refusal(lambda: games.remove_dart(2)) == ("bot_dart", {})
++
++
+ def test_a_change_made_in_home_assistant_cannot_be_undone_visit_by_visit():
+     games = match("Alex", "Kim")
+     visit(games, T20, T20, T20)
 diff --git a/tests/test_journal.py b/tests/test_journal.py
 index 3fda8bc..e53ed71 100644
 --- a/tests/test_journal.py
@@ -4140,6 +5786,48 @@ index c738a04..38fd6c6 100644
  
  
  async def test_eight_named_players_start_killer_and_x01_refuses_a_fifth(
+diff --git a/tests/test_play_comfort.py b/tests/test_play_comfort.py
+index 78cea49..a9d1fa7 100644
+--- a/tests/test_play_comfort.py
++++ b/tests/test_play_comfort.py
+@@ -308,6 +308,37 @@ async def test_undo_the_last_visit_to_correct_it(hass, aioclient_mock):
+     assert training["visits"] == 1
+ 
+ 
++async def test_undo_goes_back_to_an_earlier_player_and_a_dart_comes_out(
++    hass, aioclient_mock
++):
++    entry = await setup_local(hass, aioclient_mock, state=board())
++    coordinator = entry.runtime_data.local
++    await switch(hass, "practice_manual_entry", True)
++    await start(hass, "501", players=["Alex", "Lea", "Kim"])
++    # Alex's visit holds a miss the board read twice; Lea and Kim throw after it.
++    receive(coordinator, board(T20), board(T20, MISS), board(T20, MISS, MISS), board())
++    receive(coordinator, board(S20), board())
++    receive(coordinator, board(T20), board())
++    await hass.async_block_till_done()
++    assert coordinator.games.practice.current == 0
++    await act(hass, "undo_visit")
++    await act(hass, "undo_visit")
++    assert undoable(hass) is True
++    await act(hass, "undo_visit")
++    assert undoable(hass) is False
++    assert coordinator.games.practice.current == 0
++    await act(hass, "remove_dart", dart=3)
++    assert [dart["segment"] for dart in throws(hass)] == ["T20", "M"]
++    # The third dart lands where it belongs.
++    await act(hass, "throw_dart", segment="T20")
++    await act(hass, "next_player")
++    assert coordinator.games.practice.players[0].remaining == 381
++    assert coordinator.games.practice.current == 1
++    with pytest.raises(ServiceValidationError) as error:
++        await act(hass, "remove_dart", dart=1)
++    assert error.value.translation_key == "no_dart"
++
++
+ async def test_nothing_to_undo(hass, aioclient_mock):
+     entry = await setup_local(hass, aioclient_mock, state=board())
+     coordinator = entry.runtime_data.local
 diff --git a/tests/test_player_modes.py b/tests/test_player_modes.py
 new file mode 100644
 index 0000000..22e028e
@@ -4668,6 +6356,202 @@ index f211591..e4f5979 100644
  
  
  @pytest.mark.parametrize("kind", [["cricket"], {"cricket": 1}, 5.5, None])
+diff --git a/tests/test_takeout_miss.py b/tests/test_takeout_miss.py
+new file mode 100644
+index 0000000..106021d
+--- /dev/null
++++ b/tests/test_takeout_miss.py
+@@ -0,0 +1,190 @@
++"""A miss the board reads while a dart is pulled: Board Manager sees the hand move,
++finds no dart and reports a miss, often after it reset its detection during the
++takeout. A hand at the board throws nothing, so such a miss stays out of the visit,
++and the board, which counts it, starts the visit afresh."""
++
++import logging
++from datetime import timedelta
++from unittest.mock import patch
++
++import pytest
++from pytest_homeassistant.common import async_fire_time_changed
++
++from custom_components.homedarts.errors import AutodartsConnectionError
++from custom_components.homedarts.manual import ManualDarts
++
++from .local_helpers import MISS, T20, board, record, setup_local
++from .test_stuck_takeout import HAND, LOGGER, NO_HAND, Board
++
++TAKEOUT = board(T20, T20, status="Takeout in progress", event="Takeout started")
++
++
++@pytest.fixture
++async def at_board(hass, aioclient_mock):
++    entry = await setup_local(hass, aioclient_mock, state=board())
++    coordinator = entry.runtime_data.local
++    simulated = Board(coordinator)
++    client = coordinator.client
++    with (
++        patch.object(client, "get_state", simulated.get_state),
++        patch.object(client, "get_motion_state", simulated.get_motion_state),
++        patch.object(client, "command", simulated.command),
++    ):
++        yield coordinator, simulated
++
++
++async def pass_time(hass, freezer, seconds: float) -> None:
++    freezer.tick(timedelta(seconds=seconds))
++    async_fire_time_changed(hass)
++    await hass.async_block_till_done()
++
++
++def detected(fired) -> list[str]:
++    return [
++        attributes["segment"] for kind, attributes in fired if kind == "dart_detected"
++    ]
++
++
++async def test_a_miss_while_a_hand_is_at_the_board_is_no_dart(
++    hass, at_board, freezer, caplog
++):
++    caplog.set_level(logging.INFO, LOGGER)
++    coordinator, simulated = at_board
++    fired = record(hass, coordinator)
++    simulated.show(board(T20))
++    simulated.feel(HAND)
++    # The board reads the hand that pulls the dart as a miss.
++    simulated.show(board(T20, MISS))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["T20"]
++    assert [dart["name"] for dart in coordinator.games.training.visit()] == ["T20"]
++    # The visit's dart is still on the board: the board keeps its count.
++    assert simulated.commands == []
++    # A dart, unlike a miss, lands while the hand is there, too.
++    simulated.show(board(T20, MISS, T20))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["T20", "T20"]
++    # The miss stays out while the board keeps it.
++    simulated.show(board(T20, MISS, T20))
++    await hass.async_block_till_done()
++    assert len(coordinator.games.training.visit()) == 2
++
++
++async def test_a_miss_after_the_takeout_restarts_the_board(
++    hass, at_board, freezer, caplog
++):
++    caplog.set_level(logging.INFO, LOGGER)
++    coordinator, simulated = at_board
++    fired = record(hass, coordinator)
++    simulated.show(board(T20, T20))
++    simulated.show(TAKEOUT)
++    # The board resets its detection and reads the third dart being pulled.
++    simulated.show(board(event="Manual reset"))
++    await pass_time(hass, freezer, 2)
++    simulated.show(board(MISS))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["T20", "T20"]
++    assert coordinator.games.training.visit() == []
++    # Every dart on the board is out of the visit: the board starts afresh.
++    assert simulated.commands == ["reset"]
++    assert sum("Reset the board" in item.message for item in caplog.records) == 1
++    # Back at the oche, a miss is a miss.
++    await pass_time(hass, freezer, 5)
++    simulated.show(board(MISS))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["T20", "T20", "M"]
++    assert simulated.commands == ["reset"]
++
++
++async def test_the_hand_that_goes_starts_the_seconds(hass, at_board, freezer):
++    coordinator, simulated = at_board
++    fired = record(hass, coordinator)
++    simulated.feel(HAND)
++    await pass_time(hass, freezer, 30)
++    simulated.feel(NO_HAND)
++    await pass_time(hass, freezer, 2)
++    simulated.show(board(MISS))
++    await hass.async_block_till_done()
++    assert detected(fired) == []
++    simulated.show(board())
++    await pass_time(hass, freezer, 5)
++    simulated.show(board(MISS))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["M"]
++
++
++async def test_a_miss_after_a_dart_counts_soon_after_the_hand(hass, at_board, freezer):
++    """Only the first dart of a visit can be a hand that left a moment ago: a miss
++    after a dart came after a throw."""
++    coordinator, simulated = at_board
++    fired = record(hass, coordinator)
++    simulated.feel(HAND)
++    simulated.feel(NO_HAND)
++    simulated.show(board(T20))
++    simulated.show(board(T20, MISS))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["T20", "M"]
++    assert len(coordinator.games.training.visit()) == 2
++
++
++def placed(state: dict, x: float, y: float) -> dict:
++    """The board's state with its last dart at this place."""
++    state["throws"][-1]["coords"] = {"x": x, "y": y}
++    return state
++
++
++async def test_a_dart_in_the_surround_counts_while_a_hand_is_there(
++    hass, at_board, freezer
++):
++    coordinator, simulated = at_board
++    fired = record(hass, coordinator)
++    simulated.feel(HAND)
++    # Board Manager 2.1 names a dart in the surround after its number, with its place.
++    surround = ("M14", 0, 0)
++    simulated.show(placed(board(surround), -1.29, 0.52))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["M14"]
++    # A dart it could not place comes at the middle of the bull, where no miss lands.
++    simulated.show(placed(board(surround, MISS), 0, 0))
++    await hass.async_block_till_done()
++    assert detected(fired) == ["M14"]
++    assert simulated.commands == []
++
++
++async def test_a_reset_the_board_refuses_is_logged(hass, at_board, freezer, caplog):
++    caplog.set_level(logging.DEBUG, LOGGER)
++    coordinator, simulated = at_board
++    simulated.frees = False
++    simulated.reset_error = AutodartsConnectionError("gone")
++    simulated.feel(HAND)
++    simulated.show(board(MISS))
++    await hass.async_block_till_done()
++    assert simulated.commands == ["reset"]
++    assert any("did not take the reset" in item.message for item in caplog.records)
++    # One reset at a time.
++    simulated.reset_error = None
++    coordinator._clearing = True
++    simulated.show(board(MISS))
++    await hass.async_block_till_done()
++    assert simulated.commands == ["reset"]
++    coordinator._clearing = False
++    simulated.show(board(MISS))
++    await hass.async_block_till_done()
++    assert simulated.commands == ["reset", "reset"]
++
++
++def test_only_removed_darts_let_the_board_start_afresh():
++    manual = ManualDarts()
++    running = board(MISS)
++    assert manual.only_removed() is False
++    manual.apply(running, misses=True)
++    assert manual.only_removed() is True
++    # A dart entered by hand, or darts of an ended visit, keep the board as it is.
++    manual.add({"name": "S20", "number": 20, "multiplier": 1}, None, "manual")
++    assert manual.only_removed() is False
++    manual.extras = []
++    manual.hidden = [{"name": "T20", "number": 20, "multiplier": 3}]
++    assert manual.only_removed() is False
++    manual.hidden = []
++    manual.apply(board(MISS, T20))
++    assert manual.only_removed() is False
 diff --git a/tests/test_tournament.py b/tests/test_tournament.py
 index 25c95d6..6b60f65 100644
 --- a/tests/test_tournament.py
@@ -4681,3 +6565,76 @@ index 25c95d6..6b60f65 100644
      assert practice.resume is None
      tournament = TournamentDirector()
      tournament.restore({"practice": good})
+diff --git a/tests/test_training_undo.py b/tests/test_training_undo.py
+index a48f62d..becf28f 100644
+--- a/tests/test_training_undo.py
++++ b/tests/test_training_undo.py
+@@ -7,7 +7,7 @@ from custom_components.homedarts.training import (
+     segments,
+ )
+ 
+-from .local_helpers import NOW, S20, T20, board
++from .local_helpers import MISS, NOW, S20, T20, board
+ 
+ KEYS = (*COUNTERS, "highest_visit", "hits", "manual_darts")
+ 
+@@ -99,13 +99,57 @@ def test_the_last_visit_comes_back_and_leaves_the_session():
+     reference.observe(board(S20, T20, T20), now=NOW)
+     assert totals(session) == totals(reference)
+     assert [len(item["segments"]) for item in session.recent_visits] == [2]
+-    # Only once.
+-    assert session.undo_visit() is None
+     # Booked again, it counts once.
+     assert session.observe(board(), now=NOW)[0][0] == "visit_completed"
+     assert session.snapshot()["darts"] == 5
+ 
+ 
++def test_the_visits_go_back_one_after_the_other():
++    session = TrainingSession(NOW)
++    visit(session, board(T20))
++    visit(session, board(S20), board(S20, S20))
++    visit(session, board(MISS))
++    assert session.snapshot()["darts"] == 4
++    assert [dart["name"] for dart in session.undo_visit() or []] == ["M"]
++    # The darts taken back give way to the visit before them.
++    assert session.can_undo() is True
++    assert [dart["name"] for dart in session.undo_visit() or []] == ["S20", "S20"]
++    assert session.visit_slots() == [0, 1]
++    # A dart taken out of the visit leaves the rest of it to undo.
++    session.remove_dart(1)
++    assert [dart["name"] for dart in session.visit()] == ["S20"]
++    assert session.snapshot()["darts"] == 2
++    assert [dart["name"] for dart in session.undo_visit() or []] == ["T20"]
++    assert session.snapshot()["darts"] == 1 and session.recent_visits == []
++    # Nothing before the first visit.
++    assert session.can_undo() is False and session.undo_visit() is None
++
++
++def test_a_dart_of_its_own_keeps_the_visit_before_it_booked():
++    session = TrainingSession(NOW)
++    visit(session, board(T20))
++    visit(session, board(S20))
++    session.undo_visit()
++    # The player throws again: the visit before stays booked.
++    session.observe(board(S20, T20), now=NOW)
++    assert session.can_undo() is False
++    session.observe(board(), now=NOW)
++    assert session.can_undo() is True
++
++
++def test_a_removed_third_dart_is_announced_again():
++    session = TrainingSession(NOW)
++    session.observe(board(), now=NOW)
++    events = session.observe(board(T20, T20, T20), now=NOW)
++    assert "visit_thrown" in [kind for kind, _ in events]
++    session.remove_dart(2)
++    events = session.observe(board(T20, T20, S20), now=NOW)
++    assert [kind for kind, _ in events] == ["dart_detected", "visit_thrown"]
++    # A dart out of the middle, too.
++    session.remove_dart(0)
++    assert session.visit()[-1]["name"] == "S20"
++
++
+ def test_undoing_takes_back_the_highest_visit_and_the_hits():
+     session = TrainingSession(NOW)
+     visit(session, board(S20))
