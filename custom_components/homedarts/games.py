@@ -917,18 +917,17 @@ class BoardGames:
             raise ActionRefused("bot_dart")
         self.manual.correct(place, segment, position)
 
-    def _check_entry(self) -> None:
-        """Darts are entered by hand only with the keypad on, and never for the bot."""
-        if not self.practice.manual_entry:
-            raise ActionRefused("manual_entry_off")
+    def _check_bot(self) -> None:
+        """Nobody enters a dart for the bot."""
         if self.practice.bot_up:
             raise ActionRefused("bot_turn")
 
     def throw_dart(
         self, segment: dict[str, Any], position: tuple[float, float] | None = None
     ) -> None:
-        """A dart entered by hand, as if the board had detected it there."""
-        self._check_entry()
+        """A dart entered by hand, as if the board had detected it there: also
+        with manual entry off, for a dart that the cameras missed."""
+        self._check_bot()
         if len(self.training.visit()) >= BOT_DARTS:
             raise ActionRefused("visit_full")
         self.manual.add(segment, position, "manual")
@@ -945,7 +944,11 @@ class BoardGames:
         of what is left, while the board in `state` holds no darts of the visit:
         the darts entered by hand in the visit so far give way to it. The visit
         ends once it was followed, see AutodartsGamesCoordinator.async_enter_visit."""
-        self._check_entry()
+        # A visit by its score stands for darts the board never sees, so it
+        # needs manual entry, unlike a single dart the cameras missed.
+        if not self.practice.manual_entry:
+            raise ActionRefused("manual_entry_off")
+        self._check_bot()
         if self.manual.board_darts(state):
             raise ActionRefused("visit_on_board")
         try:

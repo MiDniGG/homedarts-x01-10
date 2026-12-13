@@ -1,7 +1,8 @@
 """Dart positions for the cards, thousands of them too many for attributes, the
 summary of a match of the history for the players card, the sounds of a voice
-pack for the caller of the scoreboard, and the own training plans of a board for
-the editor of the training card."""
+pack for the caller of the scoreboard, the own training plans of a board for
+the editor of the training card, and the power and the light of a board for the
+Board view of the automatic dashboard."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.translation import async_get_translations
 
-from .const import DOMAIN
+from .const import CONF_BOARD_ID, CONTROL_DOMAINS, DOMAIN
 from .games_coordinator import AutodartsGamesCoordinator
 from .plans import (
     MAX_DARTS,
@@ -43,6 +44,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_voice_pack)
     websocket_api.async_register_command(hass, ws_plans)
     websocket_api.async_register_command(hass, ws_save_plans)
+    websocket_api.async_register_command(hass, ws_controls)
 
 
 def _no_board(connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -224,3 +226,39 @@ async def ws_save_plans(
         return
     await board.async_save_plans(plans)
     connection.send_result(msg["id"], {"plans": own_stored(plans)})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/controls",
+        vol.Required("device_id"): str,
+    }
+)
+@callback
+def ws_controls(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The power and the light that the options of a board name, those that are
+    set, for the Board view of the automatic dashboard; for every user, as the
+    dashboard is, and whether the board is loaded or not, as its options stay.
+    Their entity IDs are no secret: every user sees the states of all entities."""
+    device = dr.async_get(hass).async_get(msg["device_id"])
+    identifiers = device.identifiers if device else set()
+    entry = next(
+        (
+            entry
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            # A version 1 entry that could not migrate yet may have no board.
+            if (DOMAIN, entry.data.get(CONF_BOARD_ID)) in identifiers
+        ),
+        None,
+    )
+    if entry is None:
+        connection.send_error(
+            msg["id"], websocket_api.ERR_NOT_FOUND, "No HomeDarts board"
+        )
+        return
+    connection.send_result(
+        msg["id"],
+        {key: entry.options[key] for key in CONTROL_DOMAINS if entry.options.get(key)},
+    )

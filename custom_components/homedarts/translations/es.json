@@ -121,12 +121,16 @@
         "title": "Opciones de HomeDarts",
         "description": "**Los planes de entrenamiento propios** se suman a los planes ya preparados del marcador; uno con `weekdays` pasa a ser el plan del día en esos días.\n\n**Partidos en línea (experimental, solo dianas Autodarts):** la integración ve los dardos en tu diana, pero no el desarrollo de un partido en línea en play.autodarts.io. La extensión de navegador Tools for Autodarts puede enviar a Home Assistant los momentos del partido, como un bust, un game shot o un 180. Llegan como eventos de la diana cuyo tipo empieza por `online_`.",
         "data": {
+          "power": "Alimentación",
+          "light": "Luz",
           "online_bridge": "Recibir partidos en línea de Tools for Autodarts",
           "online_bridge_remote": "Aceptar llamadas desde fuera de tu red doméstica",
           "online_bridge_new_address": "Crear una nueva dirección secreta",
           "plans": "Planes de entrenamiento propios"
         },
         "data_description": {
+          "power": "El interruptor que enciende el enchufe de toda la instalación, o un ayudante de interruptor. La vista Diana del panel automático lo muestra como un mosaico para encenderlo y apagarlo. HomeDarts nunca lo cambia por sí mismo.",
+          "light": "La luz de la diana, o el interruptor de su enchufe. La vista Diana del panel automático la muestra como un mosaico para encenderla y apagarla. HomeDarts nunca la cambia por sí mismo.",
           "online_bridge": "Abre una dirección de webhook secreta para la extensión del navegador. El siguiente paso te la muestra.",
           "online_bridge_remote": "Solo para una dirección https a través de Home Assistant Cloud o de tu propio dominio. Desactivado: solo los dispositivos de tu red doméstica pueden llamar a la dirección.",
           "online_bridge_new_address": "La dirección actual deja de funcionar. Introduce la nueva en Tools for Autodarts.",
@@ -150,7 +154,8 @@
       "step_limits": "Plan {plan}, paso {step}: tiene más de un límite. Deja uno de `darts`, `rounds` y `until`.",
       "step_limit": "Plan {plan}, paso {step}: `darts` es un número entero de 1 a 1000, `rounds` uno de 1 a 300, y `until` solo puede ser `finished`.",
       "step_endless": "Plan {plan}, paso {step}: {value} nunca termina solo y necesita `darts` o `rounds`.",
-      "step_options": "Plan {plan}, paso {step}: solo `checkout` tiene `options`, un `low` y un `high` de 2 a 170 con un cierre de tres dardos entre ellos."
+      "step_options": "Plan {plan}, paso {step}: solo `checkout` tiene `options`, un `low` y un `high` de 2 a 170 con un cierre de tres dardos entre ellos.",
+      "control_entity": "Elige una entidad que exista en Home Assistant: un interruptor o un ayudante de interruptor para la alimentación, una luz o un interruptor para la luz."
     }
   },
   "entity": {
@@ -1968,7 +1973,7 @@
     },
     "throw_dart": {
       "name": "Introducir dardo",
-      "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Requiere Entrada manual de la partida. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+      "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Funciona también con la entrada manual desactivada, para un dardo que las cámaras no vieron. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
       "fields": {
         "config_entry_id": {
           "name": "Diana",

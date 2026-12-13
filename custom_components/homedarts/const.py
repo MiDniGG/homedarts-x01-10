@@ -29,6 +29,16 @@ CONF_NO_SYSTEM_API: Final = "no_system_api"
 CONF_MANUAL_BOARD: Final = "manual_board"
 # The own training plans of a board, in its options.
 CONF_PLANS: Final = "plans"
+# The entities that switch the socket of the whole setup and the light of a board, in
+# its options, for the Board view of the automatic dashboard; the integration itself
+# never switches them.
+CONF_POWER: Final = "power"
+CONF_LIGHT: Final = "light"
+# The domains each may be chosen from.
+CONTROL_DOMAINS: Final = {
+    CONF_POWER: ("switch", "input_boolean"),
+    CONF_LIGHT: ("light", "switch"),
+}
 # The Bluetooth address of the Granboard whose darts a dartboard without Autodarts
 # receives, see granboard.py.
 CONF_GRANBOARD: Final = "granboard"

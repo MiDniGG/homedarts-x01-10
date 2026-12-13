@@ -19,11 +19,15 @@ from homeassistant.config_entries import (
     OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.core import callback
+from homeassistant.core import callback, split_entity_id
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import ObjectSelector
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    ObjectSelector,
+)
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from . import granboard, takeover
@@ -35,6 +39,7 @@ from .const import (
     CONF_MANUAL_BOARD,
     CONF_PLANS,
     CONF_PORT,
+    CONTROL_DOMAINS,
     DEFAULT_PORT,
     DOMAIN,
 )
@@ -588,8 +593,9 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class AutodartsOptionsFlow(OptionsFlowWithReload):
-    """Keep the own training plans of the board and, for a board with a host,
-    switch the bridge for online matches on or off and show its address."""
+    """Name the power and the light of the board, keep its own training plans
+    and, for a board with a host, switch the bridge for online matches on or off
+    and show its address."""
 
     def __init__(self) -> None:
         self._options: dict[str, Any] = {}
@@ -605,19 +611,27 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         options = self.config_entry.options
         if user_input is not None:
+            # A field that was emptied is left out, so the form shows it empty
+            # again rather than the entity that was saved before.
+            values = {**_without_controls(options), **user_input}
+            controls = self._controls(user_input)
+            if errors := {
+                key: "control_entity" for key, entity in controls.items() if not entity
+            }:
+                return self._options_form(values, errors=errors)
             # An editor that was emptied gives an empty object.
             plans = user_input.get(CONF_PLANS) or []
             try:
                 read_plans(plans)
             except PlanError as error:
-                return self._options_form({**options, **user_input}, error)
-            self._options = dict(options)
+                return self._options_form(values, error)
+            self._options = {**_without_controls(options), **controls}
             if plans:
                 self._options[CONF_PLANS] = plans
             else:
                 self._options.pop(CONF_PLANS, None)
             if not self._has_bridge:
-                return self.async_create_entry(data=self._options)
+                return self._save()
             enabled = user_input.get(CONF_ONLINE_BRIDGE, False)
             self._options[CONF_ONLINE_BRIDGE] = enabled
             self._options[CONF_ONLINE_REMOTE] = user_input.get(
@@ -632,17 +646,54 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
                 self._options[CONF_WEBHOOK_ID] = webhook.async_generate_id()
             if enabled:
                 return await self.async_step_online_bridge()
-            return self.async_create_entry(data=self._options)
+            return self._save()
         return self._options_form(options)
 
+    def _save(self) -> ConfigFlowResult:
+        """Keep the options. The power and the light are for the dashboard
+        alone, so the board keeps running when nothing else changed."""
+        self.automatic_reload = _without_controls(self._options) != _without_controls(
+            self.config_entry.options
+        )
+        return self.async_create_entry(data=self._options)
+
+    def _controls(self, user_input: Mapping[str, Any]) -> dict[str, str | None]:
+        """The power and the light that the form names, by their entity IDs; an
+        ID of the entity registry is resolved to its entity, which must exist and
+        be of a domain the field offers (None if not). The pickers of the form
+        offer only those, but the form also takes IDs of the registry, whose
+        domain the selector does not check. An entity that was removed after it
+        was chosen stays until the field is emptied: the dashboard leaves it out
+        meanwhile, and it shows again when it comes back."""
+        registry = er.async_get(self.hass)
+        controls: dict[str, str | None] = {}
+        for key, domains in CONTROL_DOMAINS.items():
+            if not (chosen := user_input.get(key)):
+                continue
+            entity_id = er.async_resolve_entity_id(registry, chosen)
+            if entity_id is None or split_entity_id(entity_id)[0] not in domains:
+                controls[key] = None
+            else:
+                controls[key] = entity_id
+        return controls
+
     def _options_form(
-        self, values: Mapping[str, Any], error: PlanError | None = None
+        self,
+        values: Mapping[str, Any],
+        error: PlanError | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """The form of the options; with the error of the own plans when they
         are not valid, which names the plan and the step at fault, and the plans
-        stay in the form to be corrected. The fields of the bridge show only for
-        a board with a host, the plans for every board."""
+        stay in the form to be corrected. The power and the light show for every
+        board, as optional pickers whose value suggests the saved one, so that
+        emptying one removes it. The fields of the bridge show only for a board
+        with a host, the plans for every board."""
         schema: dict[vol.Marker, Any] = {}
+        for key, domains in CONTROL_DOMAINS.items():
+            schema[
+                vol.Optional(key, description={"suggested_value": values.get(key)})
+            ] = EntitySelector(EntitySelectorConfig(domain=list(domains)))
         if self._has_bridge:
             schema[
                 vol.Required(
@@ -662,7 +713,7 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(schema),
-            errors={CONF_PLANS: error.reason} if error else None,
+            errors={CONF_PLANS: error.reason} if error else errors,
             description_placeholders=error.placeholders() if error else None,
         )
 
@@ -671,7 +722,7 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """The address and the effects to import into Tools for Autodarts."""
         if user_input is not None:
-            return self.async_create_entry(data=self._options)
+            return self._save()
         url = bridge_url(
             self.hass, self._options[CONF_WEBHOOK_ID], self._options[CONF_ONLINE_REMOTE]
         )
@@ -680,3 +731,8 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
             data_schema=vol.Schema({}),
             description_placeholders={"url": url, "effects": effects_csv(url)},
         )
+
+
+def _without_controls(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The options that the board itself reads: all but the power and the light."""
+    return {key: value for key, value in options.items() if key not in CONTROL_DOMAINS}

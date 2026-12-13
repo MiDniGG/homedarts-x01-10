@@ -121,12 +121,16 @@
         "title": "HomeDarts-Optionen",
         "description": "**Eigene Trainingspläne** kommen zu den fertigen Plänen des Scoreboards hinzu; einer mit `weekdays` wird an diesen Tagen zum Plan des Tages.\n\n**Online-Matches (experimentell, nur Autodarts-Boards):** Die Integration sieht die Darts auf deinem Board, aber nicht das Spiel eines Online-Matches auf play.autodarts.io. Die Browser-Erweiterung Tools for Autodarts kann dessen Momente wie ein Überwerfen, einen Game Shot oder eine 180 an Home Assistant senden. Diese Momente kommen als Board-Ereignisse an, deren Typ mit `online_` beginnt.",
         "data": {
+          "power": "Strom",
+          "light": "Licht",
           "online_bridge": "Online-Matches von Tools for Autodarts empfangen",
           "online_bridge_remote": "Aufrufe von außerhalb deines Heimnetzes annehmen",
           "online_bridge_new_address": "Neue geheime Adresse erzeugen",
           "plans": "Eigene Trainingspläne"
         },
         "data_description": {
+          "power": "Der Schalter der Steckdose, an der das ganze Setup hängt, oder ein Helfer zum Ein- und Ausschalten. Die Board-Ansicht des automatischen Dashboards zeigt ihn als Kachel zum Ein- und Ausschalten. HomeDarts schaltet ihn nie von selbst.",
+          "light": "Das Licht des Boards oder der Schalter seiner Steckdose. Die Board-Ansicht des automatischen Dashboards zeigt es als Kachel zum Ein- und Ausschalten. HomeDarts schaltet es nie von selbst.",
           "online_bridge": "Öffnet eine geheime Webhook-Adresse für die Browser-Erweiterung. Der nächste Schritt zeigt sie.",
           "online_bridge_remote": "Nur für eine https-Adresse über Home Assistant Cloud oder deine eigene Domain. Aus: Nur Geräte in deinem Heimnetz können die Adresse aufrufen.",
           "online_bridge_new_address": "Die bisherige Adresse funktioniert dann nicht mehr. Trage die neue in Tools for Autodarts ein.",
@@ -150,7 +154,8 @@
       "step_limits": "Plan {plan}, Schritt {step} hat mehr als eine Grenze. Behalte eines von `darts`, `rounds` und `until`.",
       "step_limit": "Plan {plan}, Schritt {step}: `darts` ist eine ganze Zahl von 1 bis 1000, `rounds` eine von 1 bis 300, und `until` kann nur `finished` sein.",
       "step_endless": "Plan {plan}, Schritt {step}: {value} endet nie von selbst und braucht `darts` oder `rounds`.",
-      "step_options": "Plan {plan}, Schritt {step}: Nur `checkout` hat `options`, ein `low` und ein `high` von 2 bis 170 mit einem Finish aus drei Darts dazwischen."
+      "step_options": "Plan {plan}, Schritt {step}: Nur `checkout` hat `options`, ein `low` und ein `high` von 2 bis 170 mit einem Finish aus drei Darts dazwischen.",
+      "control_entity": "Wähle eine Entität, die es in Home Assistant gibt: einen Schalter oder einen Helfer zum Ein- und Ausschalten für den Strom, ein Licht oder einen Schalter für das Licht."
     }
   },
   "entity": {
@@ -1968,7 +1973,7 @@
     },
     "throw_dart": {
       "name": "Dart eingeben",
-      "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Braucht Übungsspiel manuelle Eingabe. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+      "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Geht auch bei ausgeschalteter manueller Eingabe, für einen Dart, den die Kameras übersehen haben. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
       "fields": {
         "config_entry_id": {
           "name": "Board",

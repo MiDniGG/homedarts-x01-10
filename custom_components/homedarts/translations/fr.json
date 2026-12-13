@@ -121,12 +121,16 @@
         "title": "Options de HomeDarts",
         "description": "**Les plans d'entraînement personnels** s'ajoutent aux plans tout prêts du tableau des scores\u00a0; un plan avec `weekdays` devient le plan du jour ces jours-là.\n\n**Matchs en ligne (expérimental, cibles Autodarts uniquement)\u00a0:** l'intégration voit les fléchettes sur votre cible, mais pas le déroulement d'un match en ligne sur play.autodarts.io. L'extension de navigateur Tools for Autodarts peut envoyer les moments forts de ce match, comme un bust, un game shot ou un 180, à Home Assistant. Ils arrivent sous forme d'événements de la cible dont le type commence par `online_`.",
         "data": {
+          "power": "Alimentation",
+          "light": "Éclairage",
           "online_bridge": "Recevoir les matchs en ligne depuis Tools for Autodarts",
           "online_bridge_remote": "Accepter les appels depuis l'extérieur de votre réseau domestique",
           "online_bridge_new_address": "Créer une nouvelle adresse secrète",
           "plans": "Plans d'entraînement personnels"
         },
         "data_description": {
+          "power": "L'interrupteur qui allume la prise de toute l'installation, ou une entrée booléenne. La vue Cible du tableau de bord automatique l'affiche comme une tuile pour l'allumer et l'éteindre. HomeDarts ne le commute jamais de lui-même.",
+          "light": "L'éclairage de la cible, ou l'interrupteur de sa prise. La vue Cible du tableau de bord automatique l'affiche comme une tuile pour l'allumer et l'éteindre. HomeDarts ne le commute jamais de lui-même.",
           "online_bridge": "Ouvre une adresse de webhook secrète pour l'extension de navigateur. L'étape suivante l'affiche.",
           "online_bridge_remote": "Uniquement pour une adresse https via Home Assistant Cloud ou votre propre domaine. Désactivé\u00a0: seuls les appareils de votre réseau domestique peuvent appeler l'adresse.",
           "online_bridge_new_address": "L'adresse actuelle cessera de fonctionner. Saisissez la nouvelle dans Tools for Autodarts.",
@@ -150,7 +154,8 @@
       "step_limits": "Plan {plan}, étape {step}\u00a0: elle a plus d'une limite. Gardez un seul de `darts`, `rounds` et `until`.",
       "step_limit": "Plan {plan}, étape {step}\u00a0: `darts` est un nombre entier de 1 à 1000, `rounds` un de 1 à 300, et `until` ne peut être que `finished`.",
       "step_endless": "Plan {plan}, étape {step}\u00a0: {value} ne s'arrête jamais de lui-même et a besoin de `darts` ou `rounds`.",
-      "step_options": "Plan {plan}, étape {step}\u00a0: seul `checkout` a des `options`, un `low` et un `high` de 2 à 170 avec entre eux un finish en trois fléchettes."
+      "step_options": "Plan {plan}, étape {step}\u00a0: seul `checkout` a des `options`, un `low` et un `high` de 2 à 170 avec entre eux un finish en trois fléchettes.",
+      "control_entity": "Choisissez une entité qui existe dans Home Assistant\u00a0: un interrupteur ou une entrée booléenne pour l'alimentation, une lumière ou un interrupteur pour l'éclairage."
     }
   },
   "entity": {
@@ -1968,7 +1973,7 @@
     },
     "throw_dart": {
       "name": "Saisir une fléchette",
-      "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Nécessite Saisie manuelle de la partie. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+      "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Fonctionne aussi avec la saisie manuelle désactivée, pour une fléchette que les caméras n'ont pas vue. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
       "fields": {
         "config_entry_id": {
           "name": "Cible",

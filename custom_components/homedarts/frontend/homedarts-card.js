@@ -3181,6 +3181,10 @@ function lobbySuggestions(profiles, names, links, chosen) {
   return [...all.filter((person) => person.home), ...all.filter((person) => !person.home)];
 }
 
+// Whether a suggestion fits what is typed into the name field: any part of the name,
+// regardless of case; an empty field fits everybody.
+const lobbyMatches = (name, draft) => nameKey(name).includes(nameKey(draft).trim());
+
 // The start_game action for a choice; rules the game or the board does not have stay out.
 function startGameData(choice, { entry = null, distance = false, bed = false } = {}) {
   const rules = choiceRules(choice);
@@ -3306,11 +3310,13 @@ function lobbyHtml(choice, ui) {
   const outHtml = (index, who) => {
     if (choice.tournament) return "";
     const mode = seatMode(choice.outs?.[index]);
-    const label = mode === "game" ? text("lobby_out_game") : `${text("lobby_out_mode")} ${text(`lobby_${mode}`)}`;
+    const label = mode === "game" ? t("lobby_out_game") : `${t("lobby_out_mode")} ${t(`lobby_${mode}`)}`;
+    // Two short lines keep the button narrow: "Out" above the mode, or above "as game".
+    const value = mode === "game" ? text("lobby_as_game") : text(`lobby_${mode}`);
     return button(
       "out",
       index,
-      label,
+      `<span class="out-label">${text("lobby_out_mode")}</span> <span class="out-value">${value}</span>`,
       ` class="lobby-out${mode === "game" ? "" : " own"}" aria-label="${text("lobby_out_change", { ...who, mode: label })}"`
     );
   };
@@ -3840,7 +3846,13 @@ function padHtml(pad, ui) {
     `<button type="button" data-pad="${action}"${value === undefined ? "" : ` data-value="${escapeHtml(value)}"`}` +
     ` data-focus="${escapeHtml(`${action}:${value ?? ""}`)}"` +
     `${(pad.disabled && action !== "cancel") || off ? " disabled" : ""}${extra}>${content}</button>`;
-  const title = pad.dart ? fill(t("correct_title"), { dart: pad.dart }) : pad.score ? t("score_title") : t("enter_title");
+  const title = pad.dart
+    ? fill(t("correct_title"), { dart: pad.dart })
+    : pad.add
+      ? fill(t("add_title"), { dart: pad.add })
+      : pad.score
+        ? t("score_title")
+        : t("enter_title");
   const multipliers = [
     [1, "pad_single"],
     [2, "pad_double"],
@@ -3866,10 +3878,12 @@ function padHtml(pad, ui) {
   const confirm = (action, key) => escapeHtml(t(pad.confirm === action ? "confirm" : key));
   const confirming = (action) => (pad.confirm === action ? " confirm" : "");
   // A dart the board saw twice, or a miss it read at the takeout, comes out with a second tap.
+  const cancel = button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`);
   const actions = pad.dart
-    ? button("remove", undefined, confirm("remove", "remove_dart"), ` class="secondary${confirming("remove")}"`) +
-      button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`)
-    : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
+    ? button("remove", undefined, confirm("remove", "remove_dart"), ` class="secondary${confirming("remove")}"`) + cancel
+    : pad.add
+      ? cancel
+      : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
       (pad.undo === undefined
         ? ""
         : button(
@@ -6044,6 +6058,23 @@ function boardStatus(stateOf) {
   return ["ready", "status_ready"];
 }
 
+// How long the takeout stays on the status after the board last read it. A hand at the
+// board that the cameras see and lose several times a second would switch the screen
+// between "Ready" and the takeout as often, and the scoreboard would jump with it; the
+// takeout shows at once, and "Ready" only once the board read no takeout for so long.
+const TAKEOUT_HOLD_MS = 1500;
+const HELD_STATUSES = ["status_takeout", "status_hand", "status_full"];
+
+// The status to show at the time now, after the status shown before (hold): what the board
+// reads, or the takeout still, with the milliseconds it stays (wait). A takeout read keeps
+// its time (seen), from which the hold counts.
+function holdStatus(hold, read, now) {
+  const seen = HELD_STATUSES.includes(read[1]) ? now : (hold?.seen ?? -Infinity);
+  const holding = hold && HELD_STATUSES.includes(hold.status[1]) && read[1] === "status_ready";
+  const wait = holding ? seen + TAKEOUT_HOLD_MS - now : 0;
+  return wait > 0 ? { status: hold.status, seen, wait } : { status: read, seen, wait: 0 };
+}
+
 // Whether detection runs: the detection switch tells, or without it the board status.
 function detectionRunning(stateOf, status) {
   const detection = stateOf("detection");
@@ -6122,8 +6153,13 @@ function rowName(hass, entityId, board, section) {
   return name ? name[0].toUpperCase() + name.slice(1) : null;
 }
 
-// What the views of one board share: its entities, their rows and the view names.
-function boardContext(hass, t, deviceId, number, count) {
+// The power and the light of a board, in this order, as its options name them: those that
+// are set and still exist, as a removed entity would leave a tile that only says so.
+const CONTROL_KEYS = ["power", "light"];
+
+// What the views of one board share: its entities, their rows, the view names and the
+// power and the light that its options name.
+function boardContext(hass, t, deviceId, number, count, own = {}) {
   const index = entityIndex(hass, deviceId);
   const id = (key) => index[key]?.[0];
   const device = hass.devices?.[deviceId];
@@ -6155,6 +6191,7 @@ function boardContext(hass, t, deviceId, number, count) {
     suffix: count > 1 ? ` · ${name}` : "",
     slug: count > 1 ? `-${number + 1}` : "",
     card: (type, options = {}) => ({ type: `custom:${type}`, device_id: deviceId, ...options }),
+    controls: CONTROL_KEYS.map((key) => own[key]).filter((entity) => typeof entity === "string" && hass.states?.[entity]),
   };
 }
 
@@ -6365,23 +6402,35 @@ function boardSettings(board) {
 // calibration the board reports.
 const QUALITY_KEYS = ["sensor.correction_rate", "binary_sensor.calibration_problem", "sensor.calibration_error"];
 
-// The status card, the board settings, the software update and the detection quality;
-// a dartboard without Autodarts has none of them.
+// The power and the light of the board as tiles above the status card, each with its toggle
+// beside its name; a tile with a feature inline takes the width of the section anyway.
+const controlTiles = (board) =>
+  board.controls.map((entity) => tile({ entity, features: [{ type: "toggle" }], features_position: "inline" }));
+
+// The power and the light that the options of the board name, the status card, the board
+// settings, the software update and the detection quality; a dartboard without Autodarts
+// has only the power and the light, and no such view without them.
 function boardDashboardView(board) {
-  if (board.state("sensor.local_status")?.state === "manual") return null;
-  const settings = board.rows(boardSettings(board));
-  const maintenance = [{ type: "heading", heading: board.t("board_settings") }];
-  if (settings.length) maintenance.push({ type: "entities", entities: settings });
-  maintenance.push(...board.rows(["update.board_software", ...QUALITY_KEYS]).map(tile));
-  return {
+  const controls = controlTiles(board);
+  const view = {
     title: `${board.t("view_board")}${board.suffix}`,
     path: `board${board.slug}`,
     // The state of the board, not Home Assistant's cog of Settings beside the game settings.
     icon: "mdi:heart-pulse",
     type: "sections",
     max_columns: 2,
+  };
+  if (board.state("sensor.local_status")?.state === "manual") {
+    return controls.length ? { ...view, sections: [{ type: "grid", cards: controls }] } : null;
+  }
+  const settings = board.rows(boardSettings(board));
+  const maintenance = [{ type: "heading", heading: board.t("board_settings") }];
+  if (settings.length) maintenance.push({ type: "entities", entities: settings });
+  maintenance.push(...board.rows(["update.board_software", ...QUALITY_KEYS]).map(tile));
+  return {
+    ...view,
     sections: [
-      { type: "grid", cards: [board.card(STATUS_TYPE, FULL)] },
+      { type: "grid", cards: [...controls, board.card(STATUS_TYPE, FULL)] },
       ...(maintenance.length > 1 ? [{ type: "grid", cards: maintenance }] : []),
     ],
   };
@@ -6438,14 +6487,29 @@ function camerasDashboardView(board) {
   };
 }
 
-// A complete dashboard for every board: live play, the scoreboard, training, players and maintenance.
-function dashboardStrategy(hass, config = {}) {
+// The boards of the dashboard: the chosen one or all. A board removed since the dashboard
+// was set up must not leave views without entities.
+const strategyDevices = (hass, config) =>
+  (config.device_id ? [config.device_id] : homedartsDevices(hass)).filter((id) => knownDevice(hass, id));
+
+// The power and the light that the options of each board name, by device. They are not in
+// the states that the dashboard gets, so the integration tells them. Without its answer, as
+// from a release before them, the views are those of a board without them.
+async function boardControls(hass, config) {
+  if (typeof hass.callWS !== "function") return {};
+  const devices = strategyDevices(hass, config);
+  const answers = await Promise.all(
+    devices.map((device_id) => hass.callWS({ type: "homedarts/controls", device_id }).catch(() => ({})))
+  );
+  return Object.fromEntries(devices.map((device, number) => [device, answers[number]]));
+}
+
+// A complete dashboard for every board: live play, the scoreboard, training, players and
+// maintenance; `controls` holds the power and the light of each board by device.
+function dashboardStrategy(hass, config = {}, controls = {}) {
   const t = (key) => translate(hass, key);
   const title = config.title || "HomeDarts";
-  // A board removed since the dashboard was set up must not leave views without entities.
-  const devices = (config.device_id ? [config.device_id] : homedartsDevices(hass)).filter((id) =>
-    knownDevice(hass, id)
-  );
+  const devices = strategyDevices(hass, config);
   if (!devices.length) {
     const content = t(config.device_id ? "strategy_board_missing" : "strategy_no_board");
     return { title, views: [{ title: "HomeDarts", cards: [{ type: "markdown", content }] }] };
@@ -6456,7 +6520,7 @@ function dashboardStrategy(hass, config = {}) {
     ? config.live_entities.filter((entity) => typeof entity === "string" && entity.includes("."))
     : [];
   const views = devices.flatMap((deviceId, number) => {
-    const board = boardContext(hass, t, deviceId, number, devices.length);
+    const board = boardContext(hass, t, deviceId, number, devices.length, controls[deviceId]);
     return [
       liveDashboardView(board, live),
       scoreboardDashboardView(board, options),
@@ -7380,6 +7444,9 @@ ${SUMMARY_CSS}
   .slot > span { display: block; }
   button.slot { width: 100%; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
   button.slot:focus-visible { outline: 3px solid var(--ad-accent); outline-offset: 2px; }
+  /* The first empty dart adds a dart the cameras missed: a plus, dashed like darts by hand. */
+  button.slot.add { border-style: dashed; }
+  .slot.add .segment { color: var(--ad-accent-text); }
   .slot.picked { border-color: var(--ad-accent); box-shadow: inset 0 0 0 2px var(--ad-accent); }
   /* The pad below the darts fits their column, however wide the card is. */
   .visit > .pad-area { margin-top: 2px; container-type: inline-size; }
@@ -7938,6 +8005,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
   .visit .dart { container-type: inline-size; }
   .dart .segment { font-size: clamp(16px, 24cqi, 48px); font-weight: 800; color: var(--primary-text-color); }
   .dart.empty .segment { color: var(--ad-muted-text); }
+  /* The first empty dart adds a dart the cameras missed: a plus, dashed like darts by hand. */
+  button.dart.add { border-style: dashed; }
+  .dart.add .segment { color: var(--ad-accent-text); }
   .dart .points { font-size: clamp(11px, 7cqi, 20px); line-height: 1.2; min-height: 1.2em; }
   .sum .muted { font-size: clamp(11px, 1.6cqi, 20px); min-height: 1.2em; }
   .dart .points { color: var(--ad-muted-text); }
@@ -8044,19 +8114,27 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
   /* In a narrow column the moves go below the name and the start score. */
   .lobby-player { flex-wrap: wrap; row-gap: 4px; }
   .lobby-player .who { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
-  .lobby-moves { display: inline-flex; gap: 6px; margin-left: auto; }
-  .lobby-player button { min-width: 48px; padding: 0; }
+  .lobby-moves { display: inline-flex; gap: 4px; margin-left: auto; }
+  /* The buttons of a player share one height and never wrap their words; the start score
+     and the Out mode keep together, and on a phone the moves take the next line. */
+  .lobby .lobby-player button { min-width: 44px; min-height: 44px; padding: 0; white-space: nowrap; line-height: 1; }
   .lobby-start { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-  .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .85em; color: var(--ad-muted-text); }
+  .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .8em; color: var(--ad-muted-text); }
   .lobby-start.own b { color: var(--ad-accent-text); }
-  .lobby-player .lobby-start button { min-width: 40px; }
-  .lobby-out { font-size: .85em; color: var(--ad-muted-text); white-space: nowrap; }
-  .lobby-out.own { color: var(--ad-accent-text); }
+  .lobby .lobby-player .lobby-start button { min-width: 36px; }
+  .lobby .lobby-player .lobby-out {
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-width: 5.2em; padding: 0 8px; font-size: .62em; color: var(--ad-muted-text);
+  }
+  .lobby-out .out-label { font-size: .85em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .lobby-out .out-value { font-size: 1.15em; }
+  .lobby .lobby-player .lobby-out.own { color: var(--ad-accent-text); }
   .lobby .lobby-shuffle { margin-bottom: 10px; padding: 0 14px; }
   .lobby-from { font-size: .85em; font-weight: 400; color: var(--ad-muted-text); font-variant-numeric: tabular-nums; }
-  .lobby-player .bot-match { padding: 0 12px; }
+  .lobby .lobby-player .bot-match { padding: 0 12px; }
   .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   .lobby .suggestion { display: inline-flex; align-items: center; border-radius: 999px; }
+  .lobby .suggestion[hidden] { display: none; }
   .suggestion .home { margin-left: 6px; color: var(--ad-ok-text); }
   .lobby .suggestion.guest { border-style: dashed; }
   .name-entry { display: flex; gap: 8px; }
@@ -9019,6 +9097,8 @@ function createElements(Base) {
     // A pending confirmation ends with the card, so it shows no "Confirm?" when it returns.
     disconnectedCallback() {
       this._hideHint();
+      clearTimeout(this._statusTimer);
+      this._statusTimer = null;
       clearTimeout(this._confirmTimer);
       this._confirm = null;
       this._confirmChanged();
@@ -9171,8 +9251,19 @@ function createElements(Base) {
       return this._config.title || device?.name_by_user || device?.name || "HomeDarts";
     }
 
+    // The board status, with the takeout held for a moment after the board last read it;
+    // the card looks again once the hold ends.
     _status() {
-      return boardStatus((name) => this._state(name));
+      this._statusHold = holdStatus(this._statusHold, boardStatus((name) => this._state(name)), Date.now());
+      const { wait } = this._statusHold;
+      // A card away from the page sets no timer; it looks again when it returns.
+      if (wait > 0 && !this._statusTimer && this.isConnected) {
+        this._statusTimer = setTimeout(() => {
+          this._statusTimer = null;
+          this._update();
+        }, wait);
+      }
+      return this._statusHold.status;
     }
 
     // A dartboard without Autodarts, whose darts are all entered by hand.
@@ -9311,6 +9402,9 @@ function createElements(Base) {
     _initPad(darts, frame) {
       this._padFrame = frame;
       this._pick = null;
+      // A dart added by hand to the visit, from a tap on its first empty dart: the darts of
+      // the visit then, or null while nothing is being added.
+      this._adding = null;
       this._multiplier = 1;
       this._padBoard = false;
       // The score view of the keypad, what is typed there and the question after it.
@@ -9324,6 +9418,7 @@ function createElements(Base) {
       darts?.addEventListener("click", (event) => {
         const dart = event.target.closest("[data-dart]");
         if (dart) this._pickDart(Number(dart.dataset.dart));
+        if (event.target.closest("[data-add]")) this._addDart();
         // The last visit beside the darts undoes it.
         const action = event.target.closest("[data-pad]");
         if (action) this._padAction(action.dataset.pad);
@@ -9452,8 +9547,46 @@ function createElements(Base) {
       const shown = visitThrows(this._state("visit")).find((item) => item.dart === dart);
       this._pick =
         this._pick?.dart === dart || !shown ? null : { dart, multiplier: Math.min(Math.max(shown.multiplier, 1), 3) };
+      this._adding = null;
       if (this._padBoard) this._padZoom = this._openZoom();
       this._update();
+    }
+
+    // A tap on the first empty dart of the visit opens the pad for a dart the cameras
+    // missed; another tap closes it.
+    _addDart() {
+      if (this.preview) return;
+      this._adding = this._adding === null ? visitThrows(this._state("visit")).length : null;
+      this._pick = null;
+      if (this._padBoard) this._padZoom = this._openZoom();
+      this._update();
+    }
+
+    // Whether a tap on an empty dart adds one: with corrections on, in a game, while the
+    // visit has room, holds only darts of its own, none of the bot or of an ended visit,
+    // and nobody else enters its darts, neither the keypad nor the bot. Home Assistant
+    // takes a single dart also with manual entry off. A visit that lost darts since the
+    // pad opened, as one pulled, closes it.
+    _addable(darts) {
+      const view = gameView((name) => this._state(name));
+      const visit = this._state("visit");
+      const count = darts.length;
+      const addable =
+        Boolean(this._config.corrections) &&
+        !this.preview &&
+        view.mode !== "idle" &&
+        Array.isArray(visit?.attributes?.throws) &&
+        count < 3 &&
+        darts.every((dart) => Number.isInteger(dart?.dart) && !dart.bot) &&
+        !this._keypad() &&
+        !botAtBoard(view);
+      if (!addable || count < (this._adding ?? 0)) this._adding = null;
+      return addable;
+    }
+
+    // The pad of a dart added by hand: the keys or the board, and Cancel.
+    _addPad(count, base) {
+      return { dart: null, add: count + 1, multiplier: this._multiplier, disabled: false, ...base };
     }
 
     // Where the board to tap opens: on a small screen, zoomed in on where the board saw
@@ -9598,12 +9731,14 @@ function createElements(Base) {
       } else if (action === "bed") {
         this._call("homedarts", "throw_dart", data({ segment: value }));
         this._multiplier = 1;
+        this._adding = null;
       } else if (action === "spot") {
         // The bed follows from the spot, in Home Assistant as on the board.
         if (!value) return;
         const [x, y] = value;
         this._call("homedarts", pick ? "correct_dart" : "throw_dart", data({ ...(pick ? { dart: pick.dart } : {}), x, y }));
         this._pick = null;
+        this._adding = null;
       } else if (["digit", "erase", "enter", "answer"].includes(action)) {
         this._scoreAction(action, value);
       } else if (action === "board" || action === "keys" || action === "score") {
@@ -9622,7 +9757,10 @@ function createElements(Base) {
       } else if (action === "cancel") {
         // The question after a score goes, and the score stays to be changed.
         if (this._asking) this._asking = null;
-        else this._pick = null;
+        else {
+          this._pick = null;
+          this._adding = null;
+        }
       } else if (this._confirmed(action)) {
         // Passing the turn and undoing the last visit need a second tap.
         this._call("homedarts", action === "next" ? "next_player" : "undo_visit", data({}));
@@ -9842,12 +9980,16 @@ function createElements(Base) {
       // also while the board is offline; the bot's darts do not.
       const tappable = c.corrections && !this.preview;
       if (!tappable) this._pick = null;
+      // The first empty dart adds a dart the cameras missed.
+      const addable = this._addable(darts);
       // The practice sensor carries one game at a time; a training game comes first.
       const view = c.show_practice ? gameView((name) => this._state(name)) : { mode: "idle" };
       const dead = deadDarts(view, darts);
       this._setHtml(
         el.slots,
-        [0, 1, 2].map((index) => this._slotHtml(darts[index], index, darts.length, tappable, dead[index])).join("")
+        [0, 1, 2]
+          .map((index) => this._slotHtml(darts[index], index, darts.length, tappable, dead[index], addable))
+          .join("")
       );
       this._updatePad(darts);
       this._updatePractice(view);
@@ -9861,9 +10003,17 @@ function createElements(Base) {
 
     // A dart of the visit: its bed and points, and a pencil where a tap corrects it. A dart
     // that counted nothing in a Cricket game is struck through.
-    _slotHtml(dart, index, count, tappable, dead = false) {
+    _slotHtml(dart, index, count, tappable, dead = false, addable = false) {
       const t = (key) => escapeHtml(this._t(key));
       const head = `<span class="index">${t("dart")} ${index + 1}</span>`;
+      if (!dart && addable && index === count) {
+        const adding = this._adding !== null ? " picked" : "";
+        return (
+          `<button type="button" class="slot empty add tappable${adding}" data-add data-focus="add"` +
+          ` aria-label="${escapeHtml(fill(this._t("add_title"), { dart: index + 1 }))}">${head} ` +
+          `<span class="segment" aria-hidden="true">+</span><span class="value">&nbsp;</span></button>`
+        );
+      }
       if (!dart) {
         const unknown = index < count;
         return (
@@ -9906,6 +10056,8 @@ function createElements(Base) {
       if (pick) {
         const confirm = this._confirm === "remove" ? "remove" : null;
         pad = { dart: pick.dart, multiplier: pick.multiplier, disabled, confirm, ...base };
+      } else if (this._adding !== null) {
+        pad = this._addPad(darts.length, base);
       } else if (this._keypad() && !this.preview) {
         // The last visit can be undone while no dart of the next one is in, and again and
         // again while the visit holds only the darts that came back.
@@ -11629,7 +11781,9 @@ function createElements(Base) {
         if (plan) this._planAction(plan.dataset.plan, plan.dataset.value);
       });
       this._el.main.addEventListener("input", (event) => {
-        if (this._lobby && event.target.classList.contains("lobby-name")) this._lobby.draft = event.target.value;
+        if (!this._lobby || !event.target.classList.contains("lobby-name")) return;
+        this._lobby.draft = event.target.value;
+        this._findPlayers();
       });
       this._el.main.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" || !event.target.classList.contains("lobby-name")) return;
@@ -11849,7 +12003,11 @@ function createElements(Base) {
         this._lobby = games.includes(next.game) ? next : lobbyChange(next, "game", games.includes("501") ? "501" : games[0]);
       } else if (action === "add-name") {
         const field = this._el.main.querySelector(".lobby-name");
-        this._lobby = lobbyChange(choice, "add", field.value);
+        // A name HomeDarts knows keeps its spelling, however it was typed.
+        const known = [...this._el.main.querySelectorAll('.suggestion[data-lobby="add"]')].find(
+          (chip) => nameKey(chip.dataset.value) === nameKey(cleanName(field.value))
+        );
+        this._lobby = lobbyChange(choice, "add", known?.dataset.value ?? field.value);
         // An added name leaves the field; one that cannot be added stays in it.
         field.value = this._lobby.draft;
       } else {
@@ -11857,6 +12015,15 @@ function createElements(Base) {
         this._say(this._lobbyValue(action, value));
       }
       this._update();
+    }
+
+    // Typing a name searches the players HomeDarts knows: the suggestions that do not fit
+    // it go. The draft is never part of the markup, so typing does not replace the field
+    // and its keyboard stays; after every render the search applies again.
+    _findPlayers() {
+      for (const chip of this._el.main.querySelectorAll('.suggestion[data-lobby="add"]')) {
+        chip.hidden = !lobbyMatches(chip.dataset.value, this._lobby.draft);
+      }
     }
 
     // What a stepper shows after its button, for a screen reader.
@@ -11973,6 +12140,7 @@ function createElements(Base) {
         const confirm = this._confirm === "remove" ? "remove" : null;
         return { dart: this._pick.dart, multiplier: this._pick.multiplier, disabled, confirm, ...base };
       }
+      if (this._adding !== null) return this._addPad(darts.length, base);
       if (this._keypad()) {
         const confirm = this._confirm === "next" ? "next" : null;
         return this._keypadPad(view, disabled, base, { confirm });
@@ -12304,6 +12472,7 @@ function createElements(Base) {
       this._hints = hints;
       const field = this._lobby ? el.main.querySelector(".lobby-name") : null;
       if (field && field !== this.shadowRoot.activeElement) field.value = this._lobby.draft;
+      if (this._lobby) this._findPlayers();
       // The countdown to the next match changes every second, the rest stays; on the page only,
       // because nothing but leaving it stops the countdown.
       const counting = this.isConnected && between && !this._lobby && !panel && tournament.tournament.status === "waiting";
@@ -12319,6 +12488,9 @@ function createElements(Base) {
       const darts = visitThrows(visit).slice(-3);
       // Darts of the current visit correct with a tap; the bot's darts do not.
       const tappable = c.corrections && !this.preview && !away;
+      // The first empty dart adds a dart the cameras missed.
+      const addable = !away && this._addable(darts);
+      if (!addable) this._adding = null;
       const pad = this.preview || away ? null : this._pad(view, darts);
       el.pad.hidden = !pad;
       el.board.classList.toggle("with-pad", Boolean(pad));
@@ -12332,6 +12504,14 @@ function createElements(Base) {
       const marked = this._manualBoard() ? ["corrected", "bot"] : ["manual", "corrected", "bot"];
       const slots = [0, 1, 2].map((index) => {
         const dart = darts[index];
+        if (!dart && addable && index === darts.length) {
+          const adding = this._adding !== null ? " picked" : "";
+          return (
+            `<button type="button" class="dart empty add tappable${adding}" data-add data-focus="add"` +
+            ` aria-label="${escapeHtml(fill(t("add_title"), { dart: index + 1 }))}">` +
+            `<span class="segment" aria-hidden="true">+</span><span class="points"></span></button>`
+          );
+        }
         if (!dart) return `<div class="dart empty"><span class="segment">–</span><span class="points"></span></div>`;
         const flags = marked.filter((flag) => dart[flag] === true);
         const picked = Boolean(this._pick) && this._pick.dart === dart.dart;
@@ -13042,7 +13222,7 @@ function createElements(Base) {
 
   class AutodartsDashboardStrategy extends Base {
     static async generate(config, hass) {
-      return dashboardStrategy(hass, config);
+      return dashboardStrategy(hass, config, await boardControls(hass, config));
     }
 
     static async getConfigElement() {
@@ -13181,6 +13361,7 @@ export {
   boardSpot,
   padViewBox,
   boardStatus,
+  holdStatus,
   boardSvg,
   bullOffLeaders,
   bullOffView,
@@ -13199,6 +13380,7 @@ export {
   cssColor,
   dartKey,
   dashboardStrategy,
+  boardControls,
   deadDarts,
   detectionRunning,
   doubleColor,

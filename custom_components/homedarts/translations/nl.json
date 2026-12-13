@@ -121,12 +121,16 @@
         "title": "HomeDarts-opties",
         "description": "**Eigen trainingsplannen** komen bij de kant-en-klare plannen van het scorebord; een plan met `weekdays` wordt op die dagen het plan van de dag.\n\n**Onlinewedstrijden (experimenteel, alleen Autodarts-borden):** de integratie ziet de darts op je bord, maar niet het spel van een onlinewedstrijd op play.autodarts.io. De browserextensie Tools for Autodarts kan momenten daaruit, zoals een bust, een game shot of een 180, naar Home Assistant sturen. Ze komen binnen als bordgebeurtenissen waarvan het type begint met `online_`.",
         "data": {
+          "power": "Stroom",
+          "light": "Licht",
           "online_bridge": "Onlinewedstrijden ontvangen van Tools for Autodarts",
           "online_bridge_remote": "Aanroepen van buiten je thuisnetwerk accepteren",
           "online_bridge_new_address": "Nieuw geheim adres maken",
           "plans": "Eigen trainingsplannen"
         },
         "data_description": {
+          "power": "De schakelaar die het stopcontact van de hele opstelling aanzet, of een schakelaarhelper. De bordweergave van het automatische dashboard toont hem als tegel om hem aan en uit te zetten. HomeDarts schakelt hem nooit zelf.",
+          "light": "Het licht van het bord, of de schakelaar van zijn stopcontact. De bordweergave van het automatische dashboard toont het als tegel om het aan en uit te zetten. HomeDarts schakelt het nooit zelf.",
           "online_bridge": "Opent een geheim webhookadres voor de browserextensie. De volgende stap toont het.",
           "online_bridge_remote": "Alleen voor een https-adres via Home Assistant Cloud of je eigen domein. Uit: alleen apparaten in je thuisnetwerk kunnen het adres aanroepen.",
           "online_bridge_new_address": "Het huidige adres werkt dan niet meer. Voer het nieuwe adres in bij Tools for Autodarts.",
@@ -150,7 +154,8 @@
       "step_limits": "Plan {plan}, stap {step}: meer dan één grens. Houd één van `darts`, `rounds` en `until`.",
       "step_limit": "Plan {plan}, stap {step}: `darts` is een geheel getal van 1 tot 1000, `rounds` een van 1 tot 300, en `until` kan alleen `finished` zijn.",
       "step_endless": "Plan {plan}, stap {step}: {value} eindigt nooit vanzelf en heeft `darts` of `rounds` nodig.",
-      "step_options": "Plan {plan}, stap {step}: alleen `checkout` heeft `options`, een `low` en een `high` van 2 tot 170 met daartussen een finish van drie darts."
+      "step_options": "Plan {plan}, stap {step}: alleen `checkout` heeft `options`, een `low` en een `high` van 2 tot 170 met daartussen een finish van drie darts.",
+      "control_entity": "Kies een entiteit die in Home Assistant bestaat: een schakelaar of een schakelaarhelper voor de stroom, een lamp of een schakelaar voor het licht."
     }
   },
   "entity": {
@@ -1968,7 +1973,7 @@
     },
     "throw_dart": {
       "name": "Dart invoeren",
-      "description": "Voegt een dart aan de huidige beurt toe alsof het bord hem had gedetecteerd, gemarkeerd als handmatig ingevoerd. Vereist Oefenspel handmatige invoer. Met x en y wordt de dart op die plek opgeslagen. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
+      "description": "Voegt een dart aan de huidige beurt toe alsof het bord hem had gedetecteerd, gemarkeerd als handmatig ingevoerd. Werkt ook met handmatige invoer uit, voor een dart die de camera's misten. Met x en y wordt de dart op die plek opgeslagen. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
       "fields": {
         "config_entry_id": {
           "name": "Bord",

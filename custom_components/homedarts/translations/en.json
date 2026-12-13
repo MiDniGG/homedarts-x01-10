@@ -121,12 +121,16 @@
         "title": "HomeDarts options",
         "description": "**Own training plans** join the ready-made plans of the scoreboard; one with `weekdays` becomes the plan of the day on those days.\n\n**Online matches (experimental, Autodarts boards only):** the integration sees the darts on your board, but not the game of an online match on play.autodarts.io. The browser extension Tools for Autodarts can send its moments, such as a bust, a game shot or a 180, to Home Assistant. They arrive as board events whose type starts with `online_`.",
         "data": {
+          "power": "Power",
+          "light": "Light",
           "online_bridge": "Receive online matches from Tools for Autodarts",
           "online_bridge_remote": "Accept calls from outside your home network",
           "online_bridge_new_address": "Create a new secret address",
           "plans": "Own training plans"
         },
         "data_description": {
+          "power": "The switch that turns on the socket of the whole setup, or a toggle helper. The Board view of the automatic dashboard shows it as a tile to switch it on and off. HomeDarts never switches it by itself.",
+          "light": "The light of the board, or the switch of its socket. The Board view of the automatic dashboard shows it as a tile to switch it on and off. HomeDarts never switches it by itself.",
           "online_bridge": "Opens a secret webhook address for the browser extension. The next step shows it.",
           "online_bridge_remote": "Only for an https address through Home Assistant Cloud or your own domain. Off: only devices in your home network can call the address.",
           "online_bridge_new_address": "The current address stops working. Enter the new one in Tools for Autodarts.",
@@ -150,7 +154,8 @@
       "step_limits": "Plan {plan}, step {step} has more than one limit. Keep one of `darts`, `rounds` and `until`.",
       "step_limit": "Plan {plan}, step {step}: `darts` is a whole number from 1 to 1000, `rounds` one from 1 to 300, and `until` can only be `finished`.",
       "step_endless": "Plan {plan}, step {step}: {value} never ends by itself and needs `darts` or `rounds`.",
-      "step_options": "Plan {plan}, step {step}: only `checkout` has `options`, a `low` and a `high` from 2 to 170 with a finish of three darts between them."
+      "step_options": "Plan {plan}, step {step}: only `checkout` has `options`, a `low` and a `high` from 2 to 170 with a finish of three darts between them.",
+      "control_entity": "Choose an entity that exists in Home Assistant: a switch or a toggle helper for the power, a light or a switch for the light."
     }
   },
   "entity": {
@@ -1968,7 +1973,7 @@
     },
     "throw_dart": {
       "name": "Enter dart",
-      "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+      "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Works with manual entry off too, for a dart the cameras missed. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
       "fields": {
         "config_entry_id": {
           "name": "Board",
