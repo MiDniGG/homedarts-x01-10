@@ -53,7 +53,7 @@ Bedienung, Karten und alles Weitere: [Dokumentation des Originals](https://denni
 
 ## Versionen
 
-Version = Version des Originals + Revision der Patches, z. B. `2.5.1.1`.
+Version = Version des Originals + Revision der Patches, z. B. `2.6.0.1`.
 Der Workflow [`build.yml`](.github/workflows/build.yml) prüft täglich, ob es ein
 neues Release des Originals gibt, spielt die Patches ein, lässt alle Tests des
 Originals laufen und veröffentlicht ein Release mit `homedarts.zip`.

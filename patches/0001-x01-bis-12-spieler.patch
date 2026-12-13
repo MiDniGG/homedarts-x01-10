@@ -169,7 +169,7 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..26512d9 100644
+index 52ce37e..b81a7ee 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
 @@ -229,12 +229,20 @@ const LEADERBOARD_DEFAULTS = {
@@ -663,7 +663,7 @@ index ed95c64..26512d9 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6013,6 +6177,9 @@ function boardContext(hass, t, deviceId, number, count) {
+@@ -6018,6 +6182,9 @@ function boardContext(hass, t, deviceId, number, count, own = {}) {
      seats: (key) => bySeat(hass, index[key]),
      // The state of an entity of the board by its key.
      state: (key) => hass.states?.[id(key)],
@@ -673,7 +673,7 @@ index ed95c64..26512d9 100644
      row,
      rows: (keys, section) => keys.map(id).filter(Boolean).map((entity) => row(entity, section)),
      // Several boards get their own set of views.
-@@ -6027,15 +6194,21 @@ const FULL = { grid_options: { columns: "full" } };
+@@ -6033,15 +6200,21 @@ const FULL = { grid_options: { columns: "full" } };
  // rate stay whole on every screen.
  const tile = (row) => ({ type: "tile", ...FULL, ...(typeof row === "string" ? { entity: row } : row) });
  
@@ -698,7 +698,7 @@ index ed95c64..26512d9 100644
    };
  }
  
-@@ -6046,11 +6219,19 @@ function gamesDashboardView(board) {
+@@ -6052,11 +6225,19 @@ function gamesDashboardView(board) {
    const practice = board.rows(PRACTICE_KEYS, "practice");
    const names = board.seats("text.practice_player").map((entity) => board.row(entity, "practice"));
    const starts = board.seats("number.practice_start").map((entity) => board.row(entity, "practice"));
@@ -718,7 +718,7 @@ index ed95c64..26512d9 100644
    ];
    const tournament = board.rows(TOURNAMENT_KEYS, "tournament");
    const stage = board.id("sensor.tournament");
-@@ -6088,6 +6269,10 @@ const STRATEGY_SCOREBOARD = [
+@@ -6094,6 +6275,10 @@ const STRATEGY_SCOREBOARD = [
    "idle_panels",
    "fullscreen_button",
    "keep_awake",
@@ -729,7 +729,7 @@ index ed95c64..26512d9 100644
  ];
  
  // The options set in the dashboard's settings, without the empty ones.
-@@ -6233,6 +6418,57 @@ function boardDashboardView(board) {
+@@ -6251,6 +6436,57 @@ function boardDashboardView(board) {
    };
  }
  
@@ -784,10 +784,10 @@ index ed95c64..26512d9 100644
 +  };
 +}
 +
- // A complete dashboard for every board: live play, the scoreboard, training, players and maintenance.
- function dashboardStrategy(hass, config = {}) {
-   const t = (key) => translate(hass, key);
-@@ -6247,15 +6483,19 @@ function dashboardStrategy(hass, config = {}) {
+ // The boards of the dashboard: the chosen one or all. A board removed since the dashboard
+ // was set up must not leave views without entities.
+ const strategyDevices = (hass, config) =>
+@@ -6280,15 +6516,19 @@ function dashboardStrategy(hass, config = {}, controls = {}) {
    }
    const options = scoreboardOptions(config);
    const overlay = overlayOptions(config);
@@ -795,7 +795,7 @@ index ed95c64..26512d9 100644
 +    ? config.live_entities.filter((entity) => typeof entity === "string" && entity.includes("."))
 +    : [];
    const views = devices.flatMap((deviceId, number) => {
-     const board = boardContext(hass, t, deviceId, number, devices.length);
+     const board = boardContext(hass, t, deviceId, number, devices.length, controls[deviceId]);
      return [
 -      liveDashboardView(board),
 +      liveDashboardView(board, live),
@@ -808,7 +808,7 @@ index ed95c64..26512d9 100644
        overlayDashboardView(board, overlay),
      ].filter(Boolean);
    });
-@@ -6285,6 +6525,7 @@ const colorField = (name, defaultColor) => ({
+@@ -6318,6 +6558,7 @@ const colorField = (name, defaultColor) => ({
  const accentField = colorField("accent_color", "primary");
  // The voice pack of the caller, a folder of the media folder.
  const voiceField = { name: "caller_voice", selector: { text: {} } };
@@ -816,7 +816,7 @@ index ed95c64..26512d9 100644
  // Every dart called by its points or its bed, for players who cannot see the board well.
  const dartCallsField = () => dropdown("call_darts", "call_darts", DART_CALLS);
  // Where the overlay of a stream lies in the picture, and the colour that a chroma key takes out.
-@@ -6310,6 +6551,9 @@ const FORM_HELPERS = {
+@@ -6343,6 +6584,9 @@ const FORM_HELPERS = {
    highlight_color: "highlight_color_helper",
    caller_options: "caller_options_helper",
    caller_voice: "caller_voice_helper",
@@ -826,7 +826,7 @@ index ed95c64..26512d9 100644
    call_darts: "call_darts_helper",
    lobby_section: "lobby_section_helper",
    lobby_games: "lobby_games_helper",
-@@ -6463,6 +6707,7 @@ const FORMS = {
+@@ -6496,6 +6740,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -834,7 +834,7 @@ index ed95c64..26512d9 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -6485,6 +6730,8 @@ const FORMS = {
+@@ -6518,6 +6763,8 @@ const FORMS = {
          ),
          dartCallsField(),
          voiceField,
@@ -843,7 +843,7 @@ index ed95c64..26512d9 100644
        ],
      },
      {
-@@ -6520,7 +6767,7 @@ const FORMS = {
+@@ -6553,7 +6800,7 @@ const FORMS = {
        type: "expandable",
        name: "input_section",
        flatten: true,
@@ -852,7 +852,7 @@ index ed95c64..26512d9 100644
      },
      // The overlay of a stream is for a browser source of OBS, not for the screen at the board.
      {
-@@ -6575,12 +6822,18 @@ const FORMS = {
+@@ -6608,12 +6855,18 @@ const FORMS = {
  const strategyForm = (hass) => [
    deviceField,
    titleField,
@@ -872,7 +872,7 @@ index ed95c64..26512d9 100644
        dartCallsField(),
        toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
        { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
-@@ -6630,10 +6883,15 @@ const strategyForm = (hass) => [
+@@ -6663,10 +6916,15 @@ const strategyForm = (hass) => [
  ];
  
  // Labels and help of the dashboard's settings that differ from those of the cards.
@@ -889,7 +889,7 @@ index ed95c64..26512d9 100644
    scoreboard: "strategy_scoreboard_helper",
    overlay_view: "strategy_overlay_helper",
  };
-@@ -7153,6 +7411,9 @@ ${SUMMARY_CSS}
+@@ -7186,6 +7444,9 @@ ${SUMMARY_CSS}
    .slot > span { display: block; }
    button.slot { width: 100%; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
    button.slot:focus-visible { outline: 3px solid var(--ad-accent); outline-offset: 2px; }
@@ -899,7 +899,7 @@ index ed95c64..26512d9 100644
    .slot.picked { border-color: var(--ad-accent); box-shadow: inset 0 0 0 2px var(--ad-accent); }
    /* The pad below the darts fits their column, however wide the card is. */
    .visit > .pad-area { margin-top: 2px; container-type: inline-size; }
-@@ -7540,6 +7801,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7573,6 +7834,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -914,7 +914,7 @@ index ed95c64..26512d9 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7862,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7626,10 +7895,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -929,7 +929,7 @@ index ed95c64..26512d9 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -7699,6 +7972,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7732,6 +8005,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .visit .dart { container-type: inline-size; }
    .dart .segment { font-size: clamp(16px, 24cqi, 48px); font-weight: 800; color: var(--primary-text-color); }
    .dart.empty .segment { color: var(--ad-muted-text); }
@@ -939,7 +939,7 @@ index ed95c64..26512d9 100644
    .dart .points { font-size: clamp(11px, 7cqi, 20px); line-height: 1.2; min-height: 1.2em; }
    .sum .muted { font-size: clamp(11px, 1.6cqi, 20px); min-height: 1.2em; }
    .dart .points { color: var(--ad-muted-text); }
-@@ -7729,6 +8005,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7762,6 +8038,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .sum .value { font-size: clamp(22px, 4.2cqi, 56px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
    /* The new game screen: large targets for a finger, readable from the oche. */
    .lobby-toggle, .lobby-cta, .lobby button { font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -952,7 +952,7 @@ index ed95c64..26512d9 100644
    .lobby-toggle {
      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
      font-size: clamp(12px, 1.5cqi, 18px); font-weight: 700; color: var(--ad-accent-text);
-@@ -7799,16 +8081,27 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7832,16 +8114,27 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    /* In a narrow column the moves go below the name and the start score. */
    .lobby-player { flex-wrap: wrap; row-gap: 4px; }
    .lobby-player .who { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
@@ -985,7 +985,7 @@ index ed95c64..26512d9 100644
    .suggestion .home { margin-left: 6px; color: var(--ad-ok-text); }
    .lobby .suggestion.guest { border-style: dashed; }
    .name-entry { display: flex; gap: 8px; }
-@@ -8771,6 +9064,8 @@ function createElements(Base) {
+@@ -8804,6 +9097,8 @@ function createElements(Base) {
      // A pending confirmation ends with the card, so it shows no "Confirm?" when it returns.
      disconnectedCallback() {
        this._hideHint();
@@ -994,7 +994,7 @@ index ed95c64..26512d9 100644
        clearTimeout(this._confirmTimer);
        this._confirm = null;
        this._confirmChanged();
-@@ -8923,8 +9218,19 @@ function createElements(Base) {
+@@ -8956,8 +9251,19 @@ function createElements(Base) {
        return this._config.title || device?.name_by_user || device?.name || "HomeDarts";
      }
  
@@ -1015,7 +1015,7 @@ index ed95c64..26512d9 100644
      }
  
      // A dartboard without Autodarts, whose darts are all entered by hand.
-@@ -9063,6 +9369,9 @@ function createElements(Base) {
+@@ -9096,6 +9402,9 @@ function createElements(Base) {
      _initPad(darts, frame) {
        this._padFrame = frame;
        this._pick = null;
@@ -1025,7 +1025,7 @@ index ed95c64..26512d9 100644
        this._multiplier = 1;
        this._padBoard = false;
        // The score view of the keypad, what is typed there and the question after it.
-@@ -9076,6 +9385,7 @@ function createElements(Base) {
+@@ -9109,6 +9418,7 @@ function createElements(Base) {
        darts?.addEventListener("click", (event) => {
          const dart = event.target.closest("[data-dart]");
          if (dart) this._pickDart(Number(dart.dataset.dart));
@@ -1033,7 +1033,7 @@ index ed95c64..26512d9 100644
          // The last visit beside the darts undoes it.
          const action = event.target.closest("[data-pad]");
          if (action) this._padAction(action.dataset.pad);
-@@ -9204,10 +9514,48 @@ function createElements(Base) {
+@@ -9237,10 +9547,48 @@ function createElements(Base) {
        const shown = visitThrows(this._state("visit")).find((item) => item.dart === dart);
        this._pick =
          this._pick?.dart === dart || !shown ? null : { dart, multiplier: Math.min(Math.max(shown.multiplier, 1), 3) };
@@ -1082,7 +1082,7 @@ index ed95c64..26512d9 100644
      // Where the board to tap opens: on a small screen, zoomed in on where the board saw
      // the dart being corrected; for darts entered by hand, the whole board.
      _openZoom() {
-@@ -9350,12 +9698,14 @@ function createElements(Base) {
+@@ -9383,12 +9731,14 @@ function createElements(Base) {
        } else if (action === "bed") {
          this._call("homedarts", "throw_dart", data({ segment: value }));
          this._multiplier = 1;
@@ -1097,7 +1097,7 @@ index ed95c64..26512d9 100644
        } else if (["digit", "erase", "enter", "answer"].includes(action)) {
          this._scoreAction(action, value);
        } else if (action === "board" || action === "keys" || action === "score") {
-@@ -9365,10 +9715,19 @@ function createElements(Base) {
+@@ -9398,10 +9748,19 @@ function createElements(Base) {
          this._padZoom = this._padBoard ? this._openZoom() : null;
        } else if (action === "zoom") {
          this._padZoom = padViewBox(this._padZoom).size < PAD_VIEW ? null : this._zoomAt(pick?.dart);
@@ -1118,7 +1118,7 @@ index ed95c64..26512d9 100644
        } else if (this._confirmed(action)) {
          // Passing the turn and undoing the last visit need a second tap.
          this._call("homedarts", action === "next" ? "next_player" : "undo_visit", data({}));
-@@ -9588,12 +9947,16 @@ function createElements(Base) {
+@@ -9621,12 +9980,16 @@ function createElements(Base) {
        // also while the board is offline; the bot's darts do not.
        const tappable = c.corrections && !this.preview;
        if (!tappable) this._pick = null;
@@ -1136,7 +1136,7 @@ index ed95c64..26512d9 100644
        );
        this._updatePad(darts);
        this._updatePractice(view);
-@@ -9607,9 +9970,17 @@ function createElements(Base) {
+@@ -9640,9 +10003,17 @@ function createElements(Base) {
  
      // A dart of the visit: its bed and points, and a pencil where a tap corrects it. A dart
      // that counted nothing in a Cricket game is struck through.
@@ -1155,7 +1155,7 @@ index ed95c64..26512d9 100644
        if (!dart) {
          const unknown = index < count;
          return (
-@@ -9650,10 +10021,14 @@ function createElements(Base) {
+@@ -9683,10 +10054,14 @@ function createElements(Base) {
        const disabled = botAtBoard(view);
        let pad = null;
        if (pick) {
@@ -1173,7 +1173,7 @@ index ed95c64..26512d9 100644
          const confirm = ["next", "undo"].includes(this._confirm) ? this._confirm : null;
          pad = this._keypadPad(view, disabled, base, { undo, confirm });
        }
-@@ -11270,8 +11645,12 @@ function createElements(Base) {
+@@ -11303,8 +11678,12 @@ function createElements(Base) {
        return bySeat(this._hass, this._index?.["number.practice_start"]);
      }
  
@@ -1187,7 +1187,7 @@ index ed95c64..26512d9 100644
      }
  
      _build() {
-@@ -11313,8 +11692,10 @@ function createElements(Base) {
+@@ -11346,8 +11725,10 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
@@ -1199,7 +1199,7 @@ index ed95c64..26512d9 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11331,6 +11712,7 @@ function createElements(Base) {
+@@ -11364,6 +11745,7 @@ function createElements(Base) {
          meta: root.querySelector(".meta"),
          pill: root.querySelector(".pill"),
          banner: root.querySelector(".banner"),
@@ -1207,7 +1207,7 @@ index ed95c64..26512d9 100644
          main: root.querySelector(".main"),
          visit: root.querySelector(".visit"),
          caller: root.querySelector(".caller-toggle"),
-@@ -11351,6 +11733,8 @@ function createElements(Base) {
+@@ -11384,6 +11766,8 @@ function createElements(Base) {
        this._callerState = null;
        this._followed = null;
        this._el.caller?.addEventListener("click", () => this._toggleCaller());
@@ -1216,7 +1216,7 @@ index ed95c64..26512d9 100644
        this._el.lobby.addEventListener("click", () => this._lobbyAction("open"));
        this._el.fullscreen.addEventListener("click", () => this._toggleFullscreen());
        this._el.board.addEventListener("click", (event) => this._doubleTap(event));
-@@ -11364,7 +11748,9 @@ function createElements(Base) {
+@@ -11397,7 +11781,9 @@ function createElements(Base) {
          if (plan) this._planAction(plan.dataset.plan, plan.dataset.value);
        });
        this._el.main.addEventListener("input", (event) => {
@@ -1227,7 +1227,7 @@ index ed95c64..26512d9 100644
        });
        this._el.main.addEventListener("keydown", (event) => {
          if (event.key !== "Enter" || !event.target.classList.contains("lobby-name")) return;
-@@ -11384,7 +11770,7 @@ function createElements(Base) {
+@@ -11417,7 +11803,7 @@ function createElements(Base) {
          if (!callerAudio.context && Context) callerAudio.context = new Context();
          callerAudio.context?.resume?.();
          // Speaking inside the tap keeps browsers from blocking later calls.
@@ -1236,7 +1236,7 @@ index ed95c64..26512d9 100644
          // Each time the caller is switched on, the pack is asked for anew, with the files
          // copied there since.
          this._voiceFor = undefined;
-@@ -11425,14 +11811,24 @@ function createElements(Base) {
+@@ -11458,14 +11844,24 @@ function createElements(Base) {
        const words = callerText(call, t);
        const voice = this._voice;
        const context = callerAudio.context;
@@ -1264,7 +1264,7 @@ index ed95c64..26512d9 100644
        callerVoice.queue = callerVoice.queue.then(() => playCall(plan, words, options));
      }
  
-@@ -11452,7 +11848,14 @@ function createElements(Base) {
+@@ -11485,7 +11881,14 @@ function createElements(Base) {
      }
  
      _speak(text) {
@@ -1280,7 +1280,7 @@ index ed95c64..26512d9 100644
      }
  
      _announce(visit, view, tournament) {
-@@ -11500,6 +11903,7 @@ function createElements(Base) {
+@@ -11533,6 +11936,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -1288,7 +1288,7 @@ index ed95c64..26512d9 100644
          double_out: !this._state("doubleOut") || on("doubleOut"),
          double_in: on("doubleIn"),
          bull_off: on("bullOff"),
-@@ -11510,6 +11914,7 @@ function createElements(Base) {
+@@ -11543,6 +11947,7 @@ function createElements(Base) {
            const start = Number(this._hass.states[id]?.state);
            return Number.isInteger(start) ? start : 0;
          }),
@@ -1296,7 +1296,7 @@ index ed95c64..26512d9 100644
          format: this._state("tournamentFormat")?.state,
          third_place: on("tournamentThird"),
          random_draw: on("tournamentDraw"),
-@@ -11565,7 +11970,11 @@ function createElements(Base) {
+@@ -11598,7 +12003,11 @@ function createElements(Base) {
          this._lobby = games.includes(next.game) ? next : lobbyChange(next, "game", games.includes("501") ? "501" : games[0]);
        } else if (action === "add-name") {
          const field = this._el.main.querySelector(".lobby-name");
@@ -1309,7 +1309,7 @@ index ed95c64..26512d9 100644
          // An added name leaves the field; one that cannot be added stays in it.
          field.value = this._lobby.draft;
        } else {
-@@ -11575,6 +11984,15 @@ function createElements(Base) {
+@@ -11608,6 +12017,15 @@ function createElements(Base) {
        this._update();
      }
  
@@ -1325,7 +1325,7 @@ index ed95c64..26512d9 100644
      // What a stepper shows after its button, for a screen reader.
      _lobbyValue(action, value) {
        const choice = this._lobby;
-@@ -11589,6 +12007,10 @@ function createElements(Base) {
+@@ -11622,6 +12040,10 @@ function createElements(Base) {
          const name = choice.players[index] || `${this._t("score_player")} ${index + 1}`;
          return `${name} ${choice.starts[index] || choice.game}`;
        }
@@ -1336,7 +1336,7 @@ index ed95c64..26512d9 100644
        return action === "bot" && choice.bot ? `${this._t("bot")} ${choice.bot}` : "";
      }
  
-@@ -11681,7 +12103,11 @@ function createElements(Base) {
+@@ -11714,7 +12136,11 @@ function createElements(Base) {
      _pad(view, darts) {
        const disabled = botAtBoard(view);
        const base = this._padBase(darts);
@@ -1349,7 +1349,7 @@ index ed95c64..26512d9 100644
        if (this._keypad()) {
          const confirm = this._confirm === "next" ? "next" : null;
          return this._keypadPad(view, disabled, base, { confirm });
-@@ -11689,9 +12115,10 @@ function createElements(Base) {
+@@ -11722,9 +12148,10 @@ function createElements(Base) {
        return null;
      }
  
@@ -1363,7 +1363,7 @@ index ed95c64..26512d9 100644
      }
  
      // The tile beside the darts: the score of the visit being thrown, or, while the board
-@@ -11700,6 +12127,17 @@ function createElements(Base) {
+@@ -11733,6 +12160,17 @@ function createElements(Base) {
      _visitTile(view, visit, darts, undo) {
        const t = (key) => this._t(key);
        const last = recentVisits(visit?.attributes?.recent_visits, 1)[0];
@@ -1381,7 +1381,7 @@ index ed95c64..26512d9 100644
        if (view.mode !== "idle" && darts.length) {
          return (
            `<div class="sum"><span class="muted">${escapeHtml(t("visit_short"))}</span>` +
-@@ -11905,6 +12343,13 @@ function createElements(Base) {
+@@ -11938,6 +12376,13 @@ function createElements(Base) {
        this.style.setProperty("--ad-accent", cssColor(c.accent_color, "var(--primary-color)"));
        if (overlay) this.style.setProperty("--ad-key", overlay.key);
        if (el.pill) this._showStatus(el.pill, statusText);
@@ -1395,7 +1395,7 @@ index ed95c64..26512d9 100644
  
        const visit = this._state("visit");
        const view = gameView((name) => this._state(name));
-@@ -11994,6 +12439,7 @@ function createElements(Base) {
+@@ -12027,6 +12472,7 @@ function createElements(Base) {
        this._hints = hints;
        const field = this._lobby ? el.main.querySelector(".lobby-name") : null;
        if (field && field !== this.shadowRoot.activeElement) field.value = this._lobby.draft;
@@ -1403,7 +1403,7 @@ index ed95c64..26512d9 100644
        // The countdown to the next match changes every second, the rest stays; on the page only,
        // because nothing but leaving it stops the countdown.
        const counting = this.isConnected && between && !this._lobby && !panel && tournament.tournament.status === "waiting";
-@@ -12009,19 +12455,30 @@ function createElements(Base) {
+@@ -12042,19 +12488,30 @@ function createElements(Base) {
        const darts = visitThrows(visit).slice(-3);
        // Darts of the current visit correct with a tap; the bot's darts do not.
        const tappable = c.corrections && !this.preview && !away;
@@ -1435,7 +1435,7 @@ index ed95c64..26512d9 100644
          if (!dart) return `<div class="dart empty"><span class="segment">–</span><span class="points"></span></div>`;
          const flags = marked.filter((flag) => dart[flag] === true);
          const picked = Boolean(this._pick) && this._pick.dart === dart.dart;
-@@ -12711,7 +13168,7 @@ function createElements(Base) {
+@@ -12744,7 +13201,7 @@ function createElements(Base) {
          form.addEventListener("value-changed", (event) => {
            event.stopPropagation();
            const config = { ...event.detail.value };
@@ -1444,7 +1444,7 @@ index ed95c64..26512d9 100644
            // Scoreboard options left empty follow the card's defaults.
            const scoreboard = scoreboardOptions(config);
            if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
-@@ -12871,6 +13328,7 @@ export {
+@@ -12904,6 +13361,7 @@ export {
    boardSpot,
    padViewBox,
    boardStatus,
@@ -3713,10 +3713,10 @@ index db8af97..29bfd77 100644
    fields:
      config_entry_id:
 diff --git a/custom_components/homedarts/strings.json b/custom_components/homedarts/strings.json
-index f5afb00..1a5021e 100644
+index 4cd7031..cc2dfeb 100644
 --- a/custom_components/homedarts/strings.json
 +++ b/custom_components/homedarts/strings.json
-@@ -538,6 +538,24 @@
+@@ -543,6 +543,24 @@
            "50_50": "50/50"
          }
        },
@@ -3741,7 +3741,7 @@ index f5afb00..1a5021e 100644
        "weekly_report_day": {
          "name": "Weekly report day",
          "state": {
-@@ -610,6 +628,9 @@
+@@ -615,6 +633,9 @@
        "practice_max_rounds": {
          "name": "Practice max rounds"
        },
@@ -3751,7 +3751,7 @@ index f5afb00..1a5021e 100644
        "practice_count_up_rounds": {
          "name": "Practice Count-Up rounds"
        },
-@@ -1029,7 +1050,7 @@
+@@ -1034,7 +1055,7 @@
        "message": "The bot level is 0, for no bot, or a 3-dart average of 20 to 120."
      },
      "bot_seat": {
@@ -3760,7 +3760,7 @@ index f5afb00..1a5021e 100644
      },
      "too_many_players": {
        "message": "This game takes {count} players at most; party games take up to eight."
-@@ -1055,6 +1076,12 @@
+@@ -1060,6 +1081,12 @@
      "unwinnable_start": {
        "message": "A start score of 3 cannot be checked out with double or master in and double or master out, unless both are master: the only darts that open it, D1 and T1, leave 1 or end on a treble. Choose another start score, or other in and out modes."
      },
@@ -3773,7 +3773,7 @@ index f5afb00..1a5021e 100644
      "export_limit": {
        "message": "{count} exports were written in the last hour, as many as the integration writes. Try again later."
      },
-@@ -1529,6 +1556,14 @@
+@@ -1534,6 +1561,14 @@
            "name": "Fair start",
            "description": "X01: every player starts from the score that their average of the last 30 legs is worth against the strongest player, who keeps the game's score, as does a player without legs yet. The bot counts by its level, a team by the average of its partners. Not together with start scores."
          },
@@ -3788,7 +3788,7 @@ index f5afb00..1a5021e 100644
          "holes": {
            "name": "Golf holes",
            "description": "Holes of a round of Golf: 9 or 18."
-@@ -1917,9 +1952,23 @@
+@@ -1922,9 +1957,23 @@
          }
        }
      },
@@ -3813,7 +3813,7 @@ index f5afb00..1a5021e 100644
        "fields": {
          "config_entry_id": {
            "name": "Board",
-@@ -1985,7 +2034,7 @@
+@@ -1990,7 +2039,7 @@
      },
      "undo_visit": {
        "name": "Undo visit",
@@ -3998,10 +3998,10 @@ index 5787aaf..991fb6d 100644
                      (
                          kind,
 diff --git a/custom_components/homedarts/translations/de.json b/custom_components/homedarts/translations/de.json
-index 76aaed1..ed71869 100644
+index 88e99e9..82c7d2b 100644
 --- a/custom_components/homedarts/translations/de.json
 +++ b/custom_components/homedarts/translations/de.json
-@@ -538,6 +538,24 @@
+@@ -543,6 +543,24 @@
            "50_50": "50/50"
          }
        },
@@ -4026,7 +4026,7 @@ index 76aaed1..ed71869 100644
        "weekly_report_day": {
          "name": "Tag des Wochenberichts",
          "state": {
-@@ -610,6 +628,9 @@
+@@ -615,6 +633,9 @@
        "practice_max_rounds": {
          "name": "Übungsspiel maximale Runden"
        },
@@ -4036,7 +4036,7 @@ index 76aaed1..ed71869 100644
        "practice_count_up_rounds": {
          "name": "Übungsspiel Count-Up-Runden"
        },
-@@ -1029,7 +1050,7 @@
+@@ -1034,7 +1055,7 @@
        "message": "Die Bot-Stärke ist 0 (kein Bot) oder ein 3-Dart-Average von 20 bis 120."
      },
      "bot_seat": {
@@ -4045,7 +4045,7 @@ index 76aaed1..ed71869 100644
      },
      "too_many_players": {
        "message": "Dieses Spiel nimmt höchstens {count} Spieler; Partyspiele bis zu acht."
-@@ -1055,6 +1076,12 @@
+@@ -1060,6 +1081,12 @@
      "unwinnable_start": {
        "message": "Startpunkte von 3 lassen sich mit Double- oder Master-In und Double- oder Master-Out nicht auschecken, außer beide sind Master: Die einzigen Darts, die eröffnen, D1 und T1, lassen 1 übrig oder enden auf einem Triple. Wähle andere Startpunkte oder andere In- und Out-Modi."
      },
@@ -4058,7 +4058,7 @@ index 76aaed1..ed71869 100644
      "export_limit": {
        "message": "In der letzten Stunde wurden {count} Exporte geschrieben, mehr schreibt die Integration nicht. Versuche es später erneut."
      },
-@@ -1529,6 +1556,14 @@
+@@ -1534,6 +1561,14 @@
            "name": "Fairer Start",
            "description": "X01: Jeder Spieler startet mit den Punkten, die sein Average der letzten 30 Legs gegen den stärksten Spieler wert ist. Der stärkste Spieler behält die Startpunkte des Spiels, ebenso ein Spieler ohne Legs. Der Bot zählt mit seiner Stärke, ein Team mit dem Average beider Partner. Nicht zusammen mit Startpunkten."
          },
@@ -4073,7 +4073,7 @@ index 76aaed1..ed71869 100644
          "holes": {
            "name": "Golf-Löcher",
            "description": "Löcher einer Runde Golf: 9 oder 18."
-@@ -1917,9 +1952,23 @@
+@@ -1922,9 +1957,23 @@
          }
        }
      },
@@ -4098,7 +4098,7 @@ index 76aaed1..ed71869 100644
        "fields": {
          "config_entry_id": {
            "name": "Board",
-@@ -1985,7 +2034,7 @@
+@@ -1990,7 +2039,7 @@
      },
      "undo_visit": {
        "name": "Aufnahme zurücknehmen",
@@ -4108,10 +4108,10 @@ index 76aaed1..ed71869 100644
          "config_entry_id": {
            "name": "Board",
 diff --git a/custom_components/homedarts/translations/en.json b/custom_components/homedarts/translations/en.json
-index f5afb00..1a5021e 100644
+index 4cd7031..cc2dfeb 100644
 --- a/custom_components/homedarts/translations/en.json
 +++ b/custom_components/homedarts/translations/en.json
-@@ -538,6 +538,24 @@
+@@ -543,6 +543,24 @@
            "50_50": "50/50"
          }
        },
@@ -4136,7 +4136,7 @@ index f5afb00..1a5021e 100644
        "weekly_report_day": {
          "name": "Weekly report day",
          "state": {
-@@ -610,6 +628,9 @@
+@@ -615,6 +633,9 @@
        "practice_max_rounds": {
          "name": "Practice max rounds"
        },
@@ -4146,7 +4146,7 @@ index f5afb00..1a5021e 100644
        "practice_count_up_rounds": {
          "name": "Practice Count-Up rounds"
        },
-@@ -1029,7 +1050,7 @@
+@@ -1034,7 +1055,7 @@
        "message": "The bot level is 0, for no bot, or a 3-dart average of 20 to 120."
      },
      "bot_seat": {
@@ -4155,7 +4155,7 @@ index f5afb00..1a5021e 100644
      },
      "too_many_players": {
        "message": "This game takes {count} players at most; party games take up to eight."
-@@ -1055,6 +1076,12 @@
+@@ -1060,6 +1081,12 @@
      "unwinnable_start": {
        "message": "A start score of 3 cannot be checked out with double or master in and double or master out, unless both are master: the only darts that open it, D1 and T1, leave 1 or end on a treble. Choose another start score, or other in and out modes."
      },
@@ -4168,7 +4168,7 @@ index f5afb00..1a5021e 100644
      "export_limit": {
        "message": "{count} exports were written in the last hour, as many as the integration writes. Try again later."
      },
-@@ -1529,6 +1556,14 @@
+@@ -1534,6 +1561,14 @@
            "name": "Fair start",
            "description": "X01: every player starts from the score that their average of the last 30 legs is worth against the strongest player, who keeps the game's score, as does a player without legs yet. The bot counts by its level, a team by the average of its partners. Not together with start scores."
          },
@@ -4183,7 +4183,7 @@ index f5afb00..1a5021e 100644
          "holes": {
            "name": "Golf holes",
            "description": "Holes of a round of Golf: 9 or 18."
-@@ -1917,9 +1952,23 @@
+@@ -1922,9 +1957,23 @@
          }
        }
      },
@@ -4208,7 +4208,7 @@ index f5afb00..1a5021e 100644
        "fields": {
          "config_entry_id": {
            "name": "Board",
-@@ -1985,7 +2034,7 @@
+@@ -1990,7 +2039,7 @@
      },
      "undo_visit": {
        "name": "Undo visit",
@@ -4218,10 +4218,10 @@ index f5afb00..1a5021e 100644
          "config_entry_id": {
            "name": "Board",
 diff --git a/custom_components/homedarts/translations/es.json b/custom_components/homedarts/translations/es.json
-index 98e60a4..833bdb2 100644
+index 453e385..a0eb9f7 100644
 --- a/custom_components/homedarts/translations/es.json
 +++ b/custom_components/homedarts/translations/es.json
-@@ -538,6 +538,24 @@
+@@ -543,6 +543,24 @@
            "50_50": "50/50"
          }
        },
@@ -4246,7 +4246,7 @@ index 98e60a4..833bdb2 100644
        "weekly_report_day": {
          "name": "Día del informe semanal",
          "state": {
-@@ -610,6 +628,9 @@
+@@ -615,6 +633,9 @@
        "practice_max_rounds": {
          "name": "Rondas máximas de la partida"
        },
@@ -4256,7 +4256,7 @@ index 98e60a4..833bdb2 100644
        "practice_count_up_rounds": {
          "name": "Rondas de Count-Up de la partida"
        },
-@@ -1029,7 +1050,7 @@
+@@ -1034,7 +1055,7 @@
        "message": "El nivel del bot es 0 (sin bot) o una media de 3 dardos de 20 a 120."
      },
      "bot_seat": {
@@ -4265,7 +4265,7 @@ index 98e60a4..833bdb2 100644
      },
      "too_many_players": {
        "message": "Este juego admite como máximo {count} jugadores; los juegos de fiesta, hasta ocho."
-@@ -1055,6 +1076,12 @@
+@@ -1060,6 +1081,12 @@
      "unwinnable_start": {
        "message": "Una puntuación inicial de 3 no se puede cerrar con entrada y salida double o master, salvo que ambas sean master: los únicos dardos que abren, D1 y T1, dejan 1 o terminan en un triple. Elige otra puntuación inicial u otros modos de entrada y salida."
      },
@@ -4278,7 +4278,7 @@ index 98e60a4..833bdb2 100644
      "export_limit": {
        "message": "En la última hora se escribieron {count} exportaciones, el máximo de la integración. Inténtalo de nuevo más tarde."
      },
-@@ -1529,6 +1556,14 @@
+@@ -1534,6 +1561,14 @@
            "name": "Salida justa",
            "description": "X01: cada jugador empieza con la puntuación que vale su media de los últimos 30 legs frente al jugador más fuerte, que conserva la puntuación inicial del juego, igual que un jugador sin legs. El bot cuenta por su nivel y un equipo por la media de sus dos jugadores. No se combina con puntuaciones iniciales."
          },
@@ -4293,7 +4293,7 @@ index 98e60a4..833bdb2 100644
          "holes": {
            "name": "Hoyos de Golf",
            "description": "Hoyos de una partida de Golf: 9 o 18."
-@@ -1917,9 +1952,23 @@
+@@ -1922,9 +1957,23 @@
          }
        }
      },
@@ -4318,7 +4318,7 @@ index 98e60a4..833bdb2 100644
        "fields": {
          "config_entry_id": {
            "name": "Diana",
-@@ -1985,7 +2034,7 @@
+@@ -1990,7 +2039,7 @@
      },
      "undo_visit": {
        "name": "Deshacer tirada",
@@ -4328,10 +4328,10 @@ index 98e60a4..833bdb2 100644
          "config_entry_id": {
            "name": "Diana",
 diff --git a/custom_components/homedarts/translations/fr.json b/custom_components/homedarts/translations/fr.json
-index 17b966e..3a3b3eb 100644
+index bfdcffa..ac00fa2 100644
 --- a/custom_components/homedarts/translations/fr.json
 +++ b/custom_components/homedarts/translations/fr.json
-@@ -538,6 +538,24 @@
+@@ -543,6 +543,24 @@
            "50_50": "50/50"
          }
        },
@@ -4356,7 +4356,7 @@ index 17b966e..3a3b3eb 100644
        "weekly_report_day": {
          "name": "Jour du rapport hebdomadaire",
          "state": {
-@@ -610,6 +628,9 @@
+@@ -615,6 +633,9 @@
        "practice_max_rounds": {
          "name": "Tours maximum de la partie"
        },
@@ -4366,7 +4366,7 @@ index 17b966e..3a3b3eb 100644
        "practice_count_up_rounds": {
          "name": "Tours de Count-Up de la partie"
        },
-@@ -1029,7 +1050,7 @@
+@@ -1034,7 +1055,7 @@
        "message": "Le niveau du bot vaut 0 (sans bot) ou une moyenne 3 fléchettes de 20 à 120."
      },
      "bot_seat": {
@@ -4375,7 +4375,7 @@ index 17b966e..3a3b3eb 100644
      },
      "too_many_players": {
        "message": "Ce jeu accepte {count} joueurs au maximum\u00a0; les jeux de soirée jusqu'à huit."
-@@ -1055,6 +1076,12 @@
+@@ -1060,6 +1081,12 @@
      "unwinnable_start": {
        "message": "Un score de départ de 3 ne peut pas être fini avec une entrée et une sortie double ou master, sauf si les deux sont master\u00a0: les seules fléchettes qui l'ouvrent, D1 et T1, laissent 1 ou finissent sur un triple. Choisissez un autre score de départ, ou d'autres modes d'entrée et de sortie."
      },
@@ -4388,7 +4388,7 @@ index 17b966e..3a3b3eb 100644
      "export_limit": {
        "message": "{count} exports ont été écrits au cours de la dernière heure, le maximum pour l'intégration. Réessayez plus tard."
      },
-@@ -1529,6 +1556,14 @@
+@@ -1534,6 +1561,14 @@
            "name": "Départ équitable",
            "description": "X01\u00a0: chaque joueur part du score que vaut sa moyenne des 30 dernières manches face au joueur le plus fort, qui garde le score de départ du jeu, tout comme un joueur sans manche. Le bot compte pour son niveau, une équipe pour la moyenne de ses deux joueurs. Pas en même temps que les scores de départ."
          },
@@ -4403,7 +4403,7 @@ index 17b966e..3a3b3eb 100644
          "holes": {
            "name": "Trous de Golf",
            "description": "Nombre de trous d'une partie de Golf\u00a0: 9 ou 18."
-@@ -1917,9 +1952,23 @@
+@@ -1922,9 +1957,23 @@
          }
        }
      },
@@ -4428,7 +4428,7 @@ index 17b966e..3a3b3eb 100644
        "fields": {
          "config_entry_id": {
            "name": "Cible",
-@@ -1985,7 +2034,7 @@
+@@ -1990,7 +2039,7 @@
      },
      "undo_visit": {
        "name": "Annuler la volée",
@@ -4438,10 +4438,10 @@ index 17b966e..3a3b3eb 100644
          "config_entry_id": {
            "name": "Cible",
 diff --git a/custom_components/homedarts/translations/nl.json b/custom_components/homedarts/translations/nl.json
-index e5bf87b..2613fbe 100644
+index 44c5aec..31b4356 100644
 --- a/custom_components/homedarts/translations/nl.json
 +++ b/custom_components/homedarts/translations/nl.json
-@@ -538,6 +538,24 @@
+@@ -543,6 +543,24 @@
            "50_50": "50/50"
          }
        },
@@ -4466,7 +4466,7 @@ index e5bf87b..2613fbe 100644
        "weekly_report_day": {
          "name": "Dag van het weekrapport",
          "state": {
-@@ -610,6 +628,9 @@
+@@ -615,6 +633,9 @@
        "practice_max_rounds": {
          "name": "Oefenspel maximaal aantal rondes"
        },
@@ -4476,7 +4476,7 @@ index e5bf87b..2613fbe 100644
        "practice_count_up_rounds": {
          "name": "Oefenspel Count-Up-rondes"
        },
-@@ -1029,7 +1050,7 @@
+@@ -1034,7 +1055,7 @@
        "message": "Het botniveau is 0 (geen bot) of een 3-dart-gemiddelde van 20 tot 120."
      },
      "bot_seat": {
@@ -4485,7 +4485,7 @@ index e5bf87b..2613fbe 100644
      },
      "too_many_players": {
        "message": "Dit spel neemt maximaal {count} spelers; partyspellen tot acht."
-@@ -1055,6 +1076,12 @@
+@@ -1060,6 +1081,12 @@
      "unwinnable_start": {
        "message": "Een startscore van 3 is met double- of master-in en double- of master-out niet uit te gooien, tenzij beide master zijn: de enige darts die openen, D1 en T1, laten 1 over of eindigen op een triple. Kies een andere startscore, of andere in- en out-modi."
      },
@@ -4498,7 +4498,7 @@ index e5bf87b..2613fbe 100644
      "export_limit": {
        "message": "In het afgelopen uur zijn {count} exports geschreven, meer schrijft de integratie niet. Probeer het later opnieuw."
      },
-@@ -1529,6 +1556,14 @@
+@@ -1534,6 +1561,14 @@
            "name": "Eerlijke start",
            "description": "X01: elke speler start met de score die zijn gemiddelde van de laatste 30 legs waard is tegen de sterkste speler, die de startscore van het spel houdt, net als een speler zonder legs. De bot telt met zijn niveau, een team met het gemiddelde van beide partners. Niet samen met startscores."
          },
@@ -4513,7 +4513,7 @@ index e5bf87b..2613fbe 100644
          "holes": {
            "name": "Golf-holes",
            "description": "Aantal holes van een ronde Golf: 9 of 18."
-@@ -1917,9 +1952,23 @@
+@@ -1922,9 +1957,23 @@
          }
        }
      },
@@ -4538,7 +4538,7 @@ index e5bf87b..2613fbe 100644
        "fields": {
          "config_entry_id": {
            "name": "Bord",
-@@ -1985,7 +2034,7 @@
+@@ -1990,7 +2039,7 @@
      },
      "undo_visit": {
        "name": "Beurt ongedaan maken",
@@ -4548,7 +4548,7 @@ index e5bf87b..2613fbe 100644
          "config_entry_id": {
            "name": "Bord",
 diff --git a/docs/cards.de.md b/docs/cards.de.md
-index ceb6c01..5b70983 100644
+index 3b308ae..0c42e9f 100644
 --- a/docs/cards.de.md
 +++ b/docs/cards.de.md
 @@ -36,6 +36,7 @@ Die Anleitungen zeigen die Karten im Einsatz: [Spiele und Regeln](games.de.md),
@@ -4588,13 +4588,13 @@ index ceb6c01..5b70983 100644
 @@ -508,6 +510,7 @@ Pro Board entstehen bis zu sechs Ansichten in den Tabs und das Stream-Overlay. S
  | **Spieler** | Personengruppe, `mdi:account-group` | Die [Spielerkarte](#spielerkarte) und die [Bestenliste](#bestenliste), sobald der erste benannte Spieler ein Profil hat |
  | **Spieleinstellungen** | Schieberegler, `mdi:tune-variant` | Die Steuerung des Übungsspiels mit Teams und den Optionen für Golf, Count-Up, Bermuda, Round the World und Gotcha, die Spielernamen, ihre Startpunkte und das [Turnier](entities.de.md#turniere) mit seinen Einstellungen und Tasten, für alles, was die Spielauswahl der Anzeigetafel nicht einstellt |
- | **Board** | Herz mit Pulslinie, `mdi:heart-pulse` | Der Board-Status, die Board-Einstellungen, das Board-Manager-Update, der Anteil der Darts, die das Board korrigiert hat, und auf Board Manager 2 sein *Kalibrierungsproblem* und seine *Kalibrierungsabweichung*; eine [Dartscheibe ohne Autodarts](without-autodarts.de.md) hat diese Ansicht nicht |
+ | **Board** | Herz mit Pulslinie, `mdi:heart-pulse` | [Strom und Licht](#strom-und-licht) des Boards, wenn seine Optionen sie nennen, der Board-Status, die Board-Einstellungen, das Board-Manager-Update, der Anteil der Darts, die das Board korrigiert hat, und auf Board Manager 2 sein *Kalibrierungsproblem* und seine *Kalibrierungsabweichung*; eine [Dartscheibe ohne Autodarts](without-autodarts.de.md) hat hier nur Strom und Licht und ohne sie diese Ansicht nicht |
 +| **Kameras** | Überwachungskamera, `mdi:cctv` | Das Live-Bild jeder Kamera neben den Einstellungen der Kameras und der Erkennung, die Home Assistant ändert: automatische Kalibrierung, Verzerrungskorrektur, alle oder eine Kamera kalibrieren, den Board Manager neu starten, auf Board Manager 2.0 die Kamera-Streams, und die Bildrate jeder Kamera. Ein Knopf öffnet die Seite des Board Managers für den Rest, etwa die Auflösung und die Bildrate, mit der er aufnimmt. Die Kameras sind deaktivierte Entitäten, bis du sie auf der Seite des Boards aktivierst: Einstellungen → Geräte & Dienste → HomeDarts → das Board → Entitäten *Kamera 1*, *Kamera 2* …; bis dahin sagt die Ansicht das. Ein Board ohne Kameras und eine Dartscheibe ohne Autodarts haben diese Ansicht nicht |
  | **Stream-Overlay** | Keiner | Die Anzeigetafel als [Stream-Overlay](scoreboard.de.md#stream-overlay) einer Browserquelle in OBS, durchsichtig am unteren Rand des Bildes; bei den Tabs steht sie nicht, und ihre Adresse ist die des Dashboards mit `/overlay` am Ende |
  
  | Zum Spielen | Spieler, Einstellungen und Board |
 diff --git a/docs/cards.md b/docs/cards.md
-index f52fee9..a23e440 100644
+index cf6c5c0..01634d8 100644
 --- a/docs/cards.md
 +++ b/docs/cards.md
 @@ -36,6 +36,7 @@ The guides show the cards at work: [games and rules](games.md), [scoreboard at t
@@ -4634,7 +4634,7 @@ index f52fee9..a23e440 100644
 @@ -508,6 +510,7 @@ For every board, the dashboard gets up to six views in its tabs and the stream o
  | **Players** | Group of people, `mdi:account-group` | The [players card](#players-card) and the [leaderboard](#leaderboard-card), once the first named player has a profile |
  | **Game settings** | Sliders, `mdi:tune-variant` | The practice game controls with teams and the Golf, Count-Up, Bermuda, Round the World and Gotcha options, the player names, their start scores and the [tournament](entities.md#tournaments) with its settings and buttons, for what the scoreboard's new game screen leaves out |
- | **Board** | Heart with a pulse line, `mdi:heart-pulse` | The board status card, the board settings, the Board Manager update, the share of darts the board corrected and, on Board Manager 2, its *Calibration problem* and *Calibration error*; a [dartboard without Autodarts](without-autodarts.md) has no such view |
+ | **Board** | Heart with a pulse line, `mdi:heart-pulse` | The [power and the light](#power-and-light) of the board when its options name them, the board status card, the board settings, the Board Manager update, the share of darts the board corrected and, on Board Manager 2, its *Calibration problem* and *Calibration error*; a [dartboard without Autodarts](without-autodarts.md) has only the power and the light here, and no such view without them |
 +| **Cameras** | Security camera, `mdi:cctv` | The live picture of every camera, beside the settings of the cameras and the detection that Home Assistant changes: automatic calibration, distortion correction, calibrating all or one camera, restarting the Board Manager, the camera streams on Board Manager 2.0 and each camera's frame rate. A button opens the Board Manager's own page for the rest, such as the resolution and the frame rate it records at. The cameras are disabled entities until you enable them on the page of the board: Settings → Devices & services → HomeDarts → the board → entities *Camera 1*, *Camera 2* …; until then, the view says so. A board without cameras, and a dartboard without Autodarts, has no such view |
  | **Stream overlay** | None | The scoreboard as the [stream overlay](scoreboard.md#stream-overlay) of a browser source in OBS, see-through along the bottom of the picture; the tabs leave it out, and its address is the one of the dashboard with `/overlay` at its end |
  
@@ -4798,7 +4798,7 @@ index eb765a5..657813b 100644
  - **Undo** takes back the last visit of a player, together with the bot's visits after it. The game returns to where it was before that visit was booked, including legs, sets, the leg history, the player profiles and the match history; the visit's darts leave the session totals, the hits, the highest visit and the recent visits, and become the current visit again. The [progress](#player-progress) of the players at the board with its achievements, the [weekly report](#weekly-report) and the [training calendar](#training-calendar-and-exports) return as well, so the visit counts once when it is booked again; a weekly report that was announced in between stays as it was. The personal bests return to the values before the visit, too, while its darts stay darts of the day, of the streak and of the daily goal. What the visit announced stays announced. One visit can be undone, while no dart is in the board and neither the game, its settings, nor the training session changed since; a visit that decided a tournament match cannot be undone, and a restart forgets it.
  - **Storage:** corrections, darts entered by hand and the visit to undo live until the visit ends and are not saved; after a restart, the visit in progress starts again from the board's darts.
 diff --git a/docs/security.de.md b/docs/security.de.md
-index e16d2ec..9e4d5dd 100644
+index bc4f2f2..edc3153 100644
 --- a/docs/security.de.md
 +++ b/docs/security.de.md
 @@ -85,7 +85,7 @@ Wie die Integration den Schwachstellen der [CWE Top 25](https://cwe.mitre.org/to
@@ -4811,7 +4811,7 @@ index e16d2ec..9e4d5dd 100644
    - kleine Kopien der Highlight-Fotos unter `/api/homedarts/highlights/`, für angemeldete Benutzer wie die Fotos selbst; ausgeliefert werden nur einfache Dateinamen von Fotos im Highlight-Ordner;
    - den WebSocket-Befehl `homedarts/positions`, mit dem die Karten die Dart-Positionen lesen, für angemeldete Benutzer;
 diff --git a/docs/security.md b/docs/security.md
-index f80814b..4f8a4de 100644
+index 3f7da75..ab582e7 100644
 --- a/docs/security.md
 +++ b/docs/security.md
 @@ -85,7 +85,7 @@ How the integration counters the weaknesses of the [CWE Top 25](https://cwe.mitr
@@ -6101,7 +6101,7 @@ index bb851d6..4e0b1fe 100644
    assert.equal(text(card, ".update-badge"), "Update auf 1.5.0");
    assert.deepEqual(cameraRows(card)[0], ["camera problem", "Kamera 1", "Störung", "Störung", "Kalibrieren"]);
 diff --git a/tests/frontend/strategy.test.mjs b/tests/frontend/strategy.test.mjs
-index c69c1af..82ec669 100644
+index 190dc60..bec4c7a 100644
 --- a/tests/frontend/strategy.test.mjs
 +++ b/tests/frontend/strategy.test.mjs
 @@ -427,6 +427,7 @@ test("the dashboard's settings choose the scoreboard's caller, keypad, games and
@@ -6154,7 +6154,7 @@ index c69c1af..82ec669 100644
  test("every board gets a stream overlay that the tabs leave out, with the dashboard's settings", () => {
    const overlay = (config) =>
      dashboardStrategy(hass(board("dev1", "a")), config).views.find((view) => view.path === "overlay");
-@@ -520,3 +549,57 @@ test("without a browser the strategy's own module only loads", () => {
+@@ -617,3 +646,57 @@ test("without a browser the strategy's own module only loads", () => {
    assert.equal(globalThis.window, undefined);
    assert.equal(CARD_MODULE, new URL("../../custom_components/homedarts/frontend/homedarts-card.js", import.meta.url).href);
  });
