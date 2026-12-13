@@ -19,9 +19,12 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Knopf „Pfeile sind raus“ | - | in der Anzeigetafel, solange das Board auf die Entnahme wartet (Schalter `takeout_button`) |
 | Sprachausgabe über Home Assistant | - | Einstellung `caller_tts`, z. B. Piper, für Tablets ohne Browser-Stimme |
 | In-/Out-Modus pro Spieler | - | Plätze 1-4 je „Übungsspiel In-Modus/Out-Modus Spieler N“, Standard „Wie Spiel“ |
-| Out-Modus in der Spielerliste | - | Knopf „Out wie Spiel“ neben den Startpunkten, Tippen wechselt Straight, Double, Master |
+| Out-Modus in der Spielerliste | - | Knopf „OUT / wie Spiel“ neben den Startpunkten, Tippen wechselt Straight, Double, Master |
+| Namen in der Spielerliste | - | Feld „Name suchen oder neu“ filtert bekannte Spieler beim Tippen |
 | Nur das Voice-Pack | `caller_pack_only` | Nur die Aufnahmen des Packs sprechen, fehlende Ansagen bleiben stumm |
 | Rückgängig über mehrere Aufnahmen | eine Aufnahme | Aufnahme für Aufnahme zurück, auch zu früheren Spielern; einzelnen Dart antippen und entfernen (`homedarts.remove_dart`) |
+| Dart nachtragen | nur mit „Übungsspiel manuelle Eingabe“ | „+“ im ersten leeren Dart der Aufnahme, `homedarts.throw_dart` ohne den Schalter |
+| Status beim Herausziehen | springt sofort zurück | „Bereit“ erst nach 1,5 s ohne Hand am Board, kein Flackern |
 | Fehlwurf beim Herausziehen | zählt | „Miss“ ohne Position bei Hand am Board oder bis 3 s nach dem Herausziehen (als erster Dart) wird verworfen |
 | Reihenfolge mischen | - | Knopf in der Spielerliste, Modi wandern mit |
 | Ansicht „Kameras“ | - | Live-Bild je Kamera, Kalibrierung und Erkennungs-Schalter im HomeDarts-Dashboard |

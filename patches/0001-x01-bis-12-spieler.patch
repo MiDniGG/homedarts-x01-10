@@ -19,71 +19,74 @@ Content-Transfer-Encoding: 8bit
 ---
  custom_components/homedarts/bot.py            |  13 +-
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/homedarts-card.js      | 400 +++++++++++++--
- .../homedarts/frontend/text/de.js             |  25 +-
- .../homedarts/frontend/text/en.js             |  25 +-
- .../homedarts/frontend/text/es.js             |  25 +-
- .../homedarts/frontend/text/fr.js             |  25 +-
- .../homedarts/frontend/text/nl.js             |  25 +-
- custom_components/homedarts/games.py          | 104 +++-
+ .../homedarts/frontend/homedarts-card.js      | 574 ++++++++++++++++--
+ .../homedarts/frontend/text/de.js             |  29 +-
+ .../homedarts/frontend/text/en.js             |  29 +-
+ .../homedarts/frontend/text/es.js             |  29 +-
+ .../homedarts/frontend/text/fr.js             |  29 +-
+ .../homedarts/frontend/text/nl.js             |  29 +-
+ custom_components/homedarts/games.py          | 121 ++--
  .../homedarts/games_coordinator.py            |  26 +-
  custom_components/homedarts/icons.json        |  12 +
  custom_components/homedarts/journal.py        |   6 +-
  .../homedarts/local_coordinator.py            |  69 ++-
- custom_components/homedarts/manual.py         |  59 ++-
- custom_components/homedarts/modes.py          |  84 +--
+ custom_components/homedarts/manual.py         |  59 +-
+ custom_components/homedarts/modes.py          |  84 ++-
  custom_components/homedarts/number.py         |  34 +-
- custom_components/homedarts/practice.py       | 228 ++++++++-
+ custom_components/homedarts/practice.py       | 228 ++++++-
  custom_components/homedarts/select.py         |  55 +-
  custom_components/homedarts/services.py       | 102 +++-
  custom_components/homedarts/services.yaml     |  28 +
- custom_components/homedarts/strings.json      |  53 +-
+ custom_components/homedarts/strings.json      |  55 +-
  custom_components/homedarts/text.py           |  10 +-
  custom_components/homedarts/tournament.py     |   3 +
  custom_components/homedarts/training.py       |  49 +-
- .../homedarts/translations/de.json            |  53 +-
- .../homedarts/translations/en.json            |  53 +-
- .../homedarts/translations/es.json            |  53 +-
- .../homedarts/translations/fr.json            |  53 +-
- .../homedarts/translations/nl.json            |  53 +-
- docs/cards.de.md                              |   3 +-
- docs/cards.md                                 |   3 +-
- docs/entities.de.md                           |  17 +-
- docs/entities.md                              |  17 +-
+ .../homedarts/translations/de.json            |  55 +-
+ .../homedarts/translations/en.json            |  55 +-
+ .../homedarts/translations/es.json            |  55 +-
+ .../homedarts/translations/fr.json            |  55 +-
+ .../homedarts/translations/nl.json            |  55 +-
+ docs/cards.de.md                              |   7 +-
+ docs/cards.md                                 |   7 +-
+ docs/entities.de.md                           |  25 +-
+ docs/entities.md                              |  25 +-
+ docs/how-it-works.de.md                       |   2 +-
+ docs/how-it-works.md                          |   2 +-
  docs/security.de.md                           |   2 +-
  docs/security.md                              |   2 +-
  tests/__snapshots__/test_diagnostics.ambr     |   4 +
  tests/__snapshots__/test_local_setup.ambr     |  13 +
  tests/__snapshots__/test_manual_board.ambr    |  13 +
  tests/frontend/building-blocks.test.mjs       |   4 +-
- tests/frontend/caller-voice.test.mjs          |  96 ++++
+ tests/frontend/caller-voice.test.mjs          |  96 +++
  tests/frontend/editors.test.mjs               |  49 +-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
- tests/frontend/live-correct.test.mjs          |   7 +
- tests/frontend/lobby.test.mjs                 |  89 ++++
+ tests/frontend/live-correct.test.mjs          |  52 ++
+ tests/frontend/lobby.test.mjs                 | 143 ++++-
  tests/frontend/manual-board.test.mjs          |   5 +-
- tests/frontend/more-players.test.mjs          |  93 ++++
- tests/frontend/play-comfort.test.mjs          |  37 +-
- tests/frontend/player-modes.test.mjs          | 188 +++++++
+ tests/frontend/more-games-cards.test.mjs      |   2 +-
+ tests/frontend/more-players.test.mjs          |  93 +++
+ tests/frontend/play-comfort.test.mjs          | 127 +++-
+ tests/frontend/player-modes.test.mjs          | 188 ++++++
  tests/frontend/practice.test.mjs              |  26 +-
  tests/frontend/scoreboard-card.test.mjs       |   4 +-
  tests/frontend/status-card.test.mjs           |   6 +-
  tests/frontend/strategy.test.mjs              |  83 +++
- tests/frontend/takeout-button.test.mjs        |  39 ++
+ tests/frontend/takeout-button.test.mjs        |  95 +++
  tests/test_board_manager_2_1.py               |   7 +-
- tests/test_games.py                           |  70 +++
+ tests/test_games.py                           | 115 +++-
  tests/test_journal.py                         |   4 +-
- tests/test_more_players.py                    | 238 +++++++++
+ tests/test_more_players.py                    | 238 ++++++++
  tests/test_party_players.py                   |   6 +-
- tests/test_play_comfort.py                    |  31 ++
- tests/test_player_modes.py                    | 481 ++++++++++++++++++
+ tests/test_play_comfort.py                    |  39 +-
+ tests/test_player_modes.py                    | 481 +++++++++++++++
  tests/test_practice.py                        |   2 +-
  tests/test_practice_rules.py                  |   9 +-
- tests/test_takeout_miss.py                    | 190 +++++++
+ tests/test_takeout_miss.py                    | 190 ++++++
  tests/test_tournament.py                      |   2 +-
  tests/test_training_undo.py                   |  50 +-
- 66 files changed, 3386 insertions(+), 259 deletions(-)
+ 69 files changed, 3884 insertions(+), 312 deletions(-)
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/frontend/player-modes.test.mjs
  create mode 100644 tests/frontend/takeout-button.test.mjs
@@ -166,7 +169,7 @@ index 4aa1ccf..0103421 100644
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
-index ed95c64..fcbfb3f 100644
+index ed95c64..26512d9 100644
 --- a/custom_components/homedarts/frontend/homedarts-card.js
 +++ b/custom_components/homedarts/frontend/homedarts-card.js
 @@ -229,12 +229,20 @@ const LEADERBOARD_DEFAULTS = {
@@ -459,8 +462,14 @@ index ed95c64..fcbfb3f 100644
    } else if ((action === "lower" || action === "raise") && gameGroup(next.game) === "x01" && index in next.players) {
      // A start score of the player's own in steps of 100; the game's start is 0.
      const game = Number(next.game);
-@@ -3095,7 +3183,7 @@ function lobbySuggestions(profiles, names, links, chosen) {
+@@ -3093,9 +3181,13 @@ function lobbySuggestions(profiles, names, links, chosen) {
+   return [...all.filter((person) => person.home), ...all.filter((person) => !person.home)];
+ }
  
++// Whether a suggestion fits what is typed into the name field: any part of the name,
++// regardless of case; an empty field fits everybody.
++const lobbyMatches = (name, draft) => nameKey(name).includes(nameKey(draft).trim());
++
  // The start_game action for a choice; rules the game or the board does not have stay out.
  function startGameData(choice, { entry = null, distance = false, bed = false } = {}) {
 -  const rules = gameRules(choice.game);
@@ -468,7 +477,7 @@ index ed95c64..fcbfb3f 100644
    const players = choice.players.slice(0, rules.maxPlayers - Number(botSeat(choice)));
    const data = { game: choice.game, players: players.length ? players : [""] };
    if (entry) data.config_entry_id = entry;
-@@ -3118,7 +3206,14 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
+@@ -3118,7 +3210,14 @@ function startGameData(choice, { entry = null, distance = false, bed = false } =
    const starts = players.map((_, index) => choice.starts?.[index] ?? 0);
    if (bot && choice.botStart) starts.push(choice.botStart);
    if (rules.x01 && (choice.handicap || starts.some(Boolean))) {
@@ -484,7 +493,7 @@ index ed95c64..fcbfb3f 100644
    }
    // The bot plays its games once chosen, and leaves them with level 0.
    if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
-@@ -3157,7 +3252,7 @@ function lobbyRulesHtml(game, ui) {
+@@ -3157,7 +3256,7 @@ function lobbyRulesHtml(game, ui) {
  // The new game screen: the games by group, the players, the format, the rules and the start.
  function lobbyHtml(choice, ui) {
    const { t } = ui;
@@ -493,7 +502,7 @@ index ed95c64..fcbfb3f 100644
    const text = (key, values) => escapeHtml(values ? fill(t(key), values) : t(key));
    // Every button keeps the focus through the next render, for keyboards and screen readers.
    const button = (action, value, content, extra = "") =>
-@@ -3195,14 +3290,28 @@ function lobbyHtml(choice, ui) {
+@@ -3195,14 +3294,30 @@ function lobbyHtml(choice, ui) {
    const last = choice.players.length - 1;
    // In X01, every player can start from a score of their own.
    const startHtml = (index, who) => {
@@ -515,16 +524,18 @@ index ed95c64..fcbfb3f 100644
 +  const outHtml = (index, who) => {
 +    if (choice.tournament) return "";
 +    const mode = seatMode(choice.outs?.[index]);
-+    const label = mode === "game" ? text("lobby_out_game") : `${text("lobby_out_mode")} ${text(`lobby_${mode}`)}`;
++    const label = mode === "game" ? t("lobby_out_game") : `${t("lobby_out_mode")} ${t(`lobby_${mode}`)}`;
++    // Two short lines keep the button narrow: "Out" above the mode, or above "as game".
++    const value = mode === "game" ? text("lobby_as_game") : text(`lobby_${mode}`);
 +    return button(
 +      "out",
 +      index,
-+      label,
++      `<span class="out-label">${text("lobby_out_mode")}</span> <span class="out-value">${value}</span>`,
 +      ` class="lobby-out${mode === "game" ? "" : " own"}" aria-label="${text("lobby_out_change", { ...who, mode: label })}"`
      );
    };
    const bot = botSeat(choice);
-@@ -3376,6 +3485,10 @@ function lobbyHtml(choice, ui) {
+@@ -3376,6 +3491,10 @@ function lobbyHtml(choice, ui) {
        (players || botRow
          ? `<ol class="lobby-players">${players}${botRow}</ol>`
          : `<p class="lobby-nobody muted">${text("lobby_nobody")}</p>`) +
@@ -535,7 +546,7 @@ index ed95c64..fcbfb3f 100644
          `<div class="suggestions">${suggestions}</div>${entry}`,
        "players-block"
      )}` +
-@@ -3415,7 +3528,7 @@ const lobbyBlocked = (choice) => {
+@@ -3415,7 +3534,7 @@ const lobbyBlocked = (choice) => {
  function lobbyHints(choice, ui) {
    const { t } = ui;
    const hints = [];
@@ -544,7 +555,7 @@ index ed95c64..fcbfb3f 100644
    // The seats of a match: the bot takes one; players beyond them sit out.
    const seats = rules.maxPlayers - Number(botSeat(choice));
    const limit = playerLimit(choice);
-@@ -3628,8 +3741,8 @@ function scoreEntry(view) {
+@@ -3628,8 +3747,8 @@ function scoreEntry(view) {
    if (!practice || practice.winner !== null) return null;
    return {
      from: practice.from,
@@ -555,19 +566,38 @@ index ed95c64..fcbfb3f 100644
      bull: practice.bullMode,
    };
  }
-@@ -3752,8 +3865,10 @@ function padHtml(pad, ui) {
+@@ -3727,7 +3846,13 @@ function padHtml(pad, ui) {
+     `<button type="button" data-pad="${action}"${value === undefined ? "" : ` data-value="${escapeHtml(value)}"`}` +
+     ` data-focus="${escapeHtml(`${action}:${value ?? ""}`)}"` +
+     `${(pad.disabled && action !== "cancel") || off ? " disabled" : ""}${extra}>${content}</button>`;
+-  const title = pad.dart ? fill(t("correct_title"), { dart: pad.dart }) : pad.score ? t("score_title") : t("enter_title");
++  const title = pad.dart
++    ? fill(t("correct_title"), { dart: pad.dart })
++    : pad.add
++      ? fill(t("add_title"), { dart: pad.add })
++      : pad.score
++        ? t("score_title")
++        : t("enter_title");
+   const multipliers = [
+     [1, "pad_single"],
+     [2, "pad_double"],
+@@ -3752,9 +3877,13 @@ function padHtml(pad, ui) {
    ].join("");
    const confirm = (action, key) => escapeHtml(t(pad.confirm === action ? "confirm" : key));
    const confirming = (action) => (pad.confirm === action ? " confirm" : "");
 +  // A dart the board saw twice, or a miss it read at the takeout, comes out with a second tap.
++  const cancel = button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`);
    const actions = pad.dart
 -    ? button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`)
-+    ? button("remove", undefined, confirm("remove", "remove_dart"), ` class="secondary${confirming("remove")}"`) +
-+      button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`)
-     : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
+-    : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
++    ? button("remove", undefined, confirm("remove", "remove_dart"), ` class="secondary${confirming("remove")}"`) + cancel
++    : pad.add
++      ? cancel
++      : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
        (pad.undo === undefined
          ? ""
-@@ -5791,15 +5906,32 @@ function sayWords(text, lang) {
+         : button(
+@@ -5791,15 +5920,32 @@ function sayWords(text, lang) {
    return utterance ? ended(utterance, ["onend", "onerror"], SPEECH_GRACE + text.length * SPEECH_PER_CHARACTER) : null;
  }
  
@@ -601,7 +631,31 @@ index ed95c64..fcbfb3f 100644
      plan = [{ text: words }];
    }
    try {
-@@ -5937,6 +6069,7 @@ const PRACTICE_KEYS = [
+@@ -5912,6 +6058,23 @@ function boardStatus(stateOf) {
+   return ["ready", "status_ready"];
+ }
+ 
++// How long the takeout stays on the status after the board last read it. A hand at the
++// board that the cameras see and lose several times a second would switch the screen
++// between "Ready" and the takeout as often, and the scoreboard would jump with it; the
++// takeout shows at once, and "Ready" only once the board read no takeout for so long.
++const TAKEOUT_HOLD_MS = 1500;
++const HELD_STATUSES = ["status_takeout", "status_hand", "status_full"];
++
++// The status to show at the time now, after the status shown before (hold): what the board
++// reads, or the takeout still, with the milliseconds it stays (wait). A takeout read keeps
++// its time (seen), from which the hold counts.
++function holdStatus(hold, read, now) {
++  const seen = HELD_STATUSES.includes(read[1]) ? now : (hold?.seen ?? -Infinity);
++  const holding = hold && HELD_STATUSES.includes(hold.status[1]) && read[1] === "status_ready";
++  const wait = holding ? seen + TAKEOUT_HOLD_MS - now : 0;
++  return wait > 0 ? { status: hold.status, seen, wait } : { status: read, seen, wait: 0 };
++}
++
+ // Whether detection runs: the detection switch tells, or without it the board status.
+ function detectionRunning(stateOf, status) {
+   const detection = stateOf("detection");
+@@ -5937,6 +6100,7 @@ const PRACTICE_KEYS = [
    "select.practice_out_mode",
    "select.practice_bull_mode",
    "number.practice_max_rounds",
@@ -609,7 +663,7 @@ index ed95c64..fcbfb3f 100644
    "switch.practice_bull_off",
    "switch.practice_bull_off_distance",
    "switch.practice_teams",
-@@ -6013,6 +6146,9 @@ function boardContext(hass, t, deviceId, number, count) {
+@@ -6013,6 +6177,9 @@ function boardContext(hass, t, deviceId, number, count) {
      seats: (key) => bySeat(hass, index[key]),
      // The state of an entity of the board by its key.
      state: (key) => hass.states?.[id(key)],
@@ -619,7 +673,7 @@ index ed95c64..fcbfb3f 100644
      row,
      rows: (keys, section) => keys.map(id).filter(Boolean).map((entity) => row(entity, section)),
      // Several boards get their own set of views.
-@@ -6027,15 +6163,21 @@ const FULL = { grid_options: { columns: "full" } };
+@@ -6027,15 +6194,21 @@ const FULL = { grid_options: { columns: "full" } };
  // rate stay whole on every screen.
  const tile = (row) => ({ type: "tile", ...FULL, ...(typeof row === "string" ? { entity: row } : row) });
  
@@ -644,7 +698,7 @@ index ed95c64..fcbfb3f 100644
    };
  }
  
-@@ -6046,11 +6188,19 @@ function gamesDashboardView(board) {
+@@ -6046,11 +6219,19 @@ function gamesDashboardView(board) {
    const practice = board.rows(PRACTICE_KEYS, "practice");
    const names = board.seats("text.practice_player").map((entity) => board.row(entity, "practice"));
    const starts = board.seats("number.practice_start").map((entity) => board.row(entity, "practice"));
@@ -664,7 +718,7 @@ index ed95c64..fcbfb3f 100644
    ];
    const tournament = board.rows(TOURNAMENT_KEYS, "tournament");
    const stage = board.id("sensor.tournament");
-@@ -6088,6 +6238,10 @@ const STRATEGY_SCOREBOARD = [
+@@ -6088,6 +6269,10 @@ const STRATEGY_SCOREBOARD = [
    "idle_panels",
    "fullscreen_button",
    "keep_awake",
@@ -675,7 +729,7 @@ index ed95c64..fcbfb3f 100644
  ];
  
  // The options set in the dashboard's settings, without the empty ones.
-@@ -6233,6 +6387,57 @@ function boardDashboardView(board) {
+@@ -6233,6 +6418,57 @@ function boardDashboardView(board) {
    };
  }
  
@@ -733,7 +787,7 @@ index ed95c64..fcbfb3f 100644
  // A complete dashboard for every board: live play, the scoreboard, training, players and maintenance.
  function dashboardStrategy(hass, config = {}) {
    const t = (key) => translate(hass, key);
-@@ -6247,15 +6452,19 @@ function dashboardStrategy(hass, config = {}) {
+@@ -6247,15 +6483,19 @@ function dashboardStrategy(hass, config = {}) {
    }
    const options = scoreboardOptions(config);
    const overlay = overlayOptions(config);
@@ -754,7 +808,7 @@ index ed95c64..fcbfb3f 100644
        overlayDashboardView(board, overlay),
      ].filter(Boolean);
    });
-@@ -6285,6 +6494,7 @@ const colorField = (name, defaultColor) => ({
+@@ -6285,6 +6525,7 @@ const colorField = (name, defaultColor) => ({
  const accentField = colorField("accent_color", "primary");
  // The voice pack of the caller, a folder of the media folder.
  const voiceField = { name: "caller_voice", selector: { text: {} } };
@@ -762,7 +816,7 @@ index ed95c64..fcbfb3f 100644
  // Every dart called by its points or its bed, for players who cannot see the board well.
  const dartCallsField = () => dropdown("call_darts", "call_darts", DART_CALLS);
  // Where the overlay of a stream lies in the picture, and the colour that a chroma key takes out.
-@@ -6310,6 +6520,9 @@ const FORM_HELPERS = {
+@@ -6310,6 +6551,9 @@ const FORM_HELPERS = {
    highlight_color: "highlight_color_helper",
    caller_options: "caller_options_helper",
    caller_voice: "caller_voice_helper",
@@ -772,7 +826,7 @@ index ed95c64..fcbfb3f 100644
    call_darts: "call_darts_helper",
    lobby_section: "lobby_section_helper",
    lobby_games: "lobby_games_helper",
-@@ -6463,6 +6676,7 @@ const FORMS = {
+@@ -6463,6 +6707,7 @@ const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -780,7 +834,7 @@ index ed95c64..fcbfb3f 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -6485,6 +6699,8 @@ const FORMS = {
+@@ -6485,6 +6730,8 @@ const FORMS = {
          ),
          dartCallsField(),
          voiceField,
@@ -789,7 +843,7 @@ index ed95c64..fcbfb3f 100644
        ],
      },
      {
-@@ -6520,7 +6736,7 @@ const FORMS = {
+@@ -6520,7 +6767,7 @@ const FORMS = {
        type: "expandable",
        name: "input_section",
        flatten: true,
@@ -798,7 +852,7 @@ index ed95c64..fcbfb3f 100644
      },
      // The overlay of a stream is for a browser source of OBS, not for the screen at the board.
      {
-@@ -6575,12 +6791,18 @@ const FORMS = {
+@@ -6575,12 +6822,18 @@ const FORMS = {
  const strategyForm = (hass) => [
    deviceField,
    titleField,
@@ -818,7 +872,7 @@ index ed95c64..fcbfb3f 100644
        dartCallsField(),
        toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
        { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
-@@ -6630,10 +6852,15 @@ const strategyForm = (hass) => [
+@@ -6630,10 +6883,15 @@ const strategyForm = (hass) => [
  ];
  
  // Labels and help of the dashboard's settings that differ from those of the cards.
@@ -835,7 +889,17 @@ index ed95c64..fcbfb3f 100644
    scoreboard: "strategy_scoreboard_helper",
    overlay_view: "strategy_overlay_helper",
  };
-@@ -7540,6 +7767,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7153,6 +7411,9 @@ ${SUMMARY_CSS}
+   .slot > span { display: block; }
+   button.slot { width: 100%; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+   button.slot:focus-visible { outline: 3px solid var(--ad-accent); outline-offset: 2px; }
++  /* The first empty dart adds a dart the cameras missed: a plus, dashed like darts by hand. */
++  button.slot.add { border-style: dashed; }
++  .slot.add .segment { color: var(--ad-accent-text); }
+   .slot.picked { border-color: var(--ad-accent); box-shadow: inset 0 0 0 2px var(--ad-accent); }
+   /* The pad below the darts fits their column, however wide the card is. */
+   .visit > .pad-area { margin-top: 2px; container-type: inline-size; }
+@@ -7540,6 +7801,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -850,7 +914,7 @@ index ed95c64..fcbfb3f 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -7593,10 +7828,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7593,10 +7862,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -865,7 +929,17 @@ index ed95c64..fcbfb3f 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -7729,6 +7968,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -7699,6 +7972,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+   .visit .dart { container-type: inline-size; }
+   .dart .segment { font-size: clamp(16px, 24cqi, 48px); font-weight: 800; color: var(--primary-text-color); }
+   .dart.empty .segment { color: var(--ad-muted-text); }
++  /* The first empty dart adds a dart the cameras missed: a plus, dashed like darts by hand. */
++  button.dart.add { border-style: dashed; }
++  .dart.add .segment { color: var(--ad-accent-text); }
+   .dart .points { font-size: clamp(11px, 7cqi, 20px); line-height: 1.2; min-height: 1.2em; }
+   .sum .muted { font-size: clamp(11px, 1.6cqi, 20px); min-height: 1.2em; }
+   .dart .points { color: var(--ad-muted-text); }
+@@ -7729,6 +8005,12 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .sum .value { font-size: clamp(22px, 4.2cqi, 56px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
    /* The new game screen: large targets for a finger, readable from the oche. */
    .lobby-toggle, .lobby-cta, .lobby button { font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -878,17 +952,152 @@ index ed95c64..fcbfb3f 100644
    .lobby-toggle {
      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
      font-size: clamp(12px, 1.5cqi, 18px); font-weight: 700; color: var(--ad-accent-text);
-@@ -7805,6 +8050,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
-   .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .85em; color: var(--ad-muted-text); }
+@@ -7799,16 +8081,27 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+   /* In a narrow column the moves go below the name and the start score. */
+   .lobby-player { flex-wrap: wrap; row-gap: 4px; }
+   .lobby-player .who { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+-  .lobby-moves { display: inline-flex; gap: 6px; margin-left: auto; }
+-  .lobby-player button { min-width: 48px; padding: 0; }
++  .lobby-moves { display: inline-flex; gap: 4px; margin-left: auto; }
++  /* The buttons of a player share one height and never wrap their words; the start score
++     and the Out mode keep together, and on a phone the moves take the next line. */
++  .lobby .lobby-player button { min-width: 44px; min-height: 44px; padding: 0; white-space: nowrap; line-height: 1; }
+   .lobby-start { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+-  .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .85em; color: var(--ad-muted-text); }
++  .lobby-start b { min-width: 3.2ch; text-align: center; font-size: .8em; color: var(--ad-muted-text); }
    .lobby-start.own b { color: var(--ad-accent-text); }
-   .lobby-player .lobby-start button { min-width: 40px; }
-+  .lobby-out { font-size: .85em; color: var(--ad-muted-text); white-space: nowrap; }
-+  .lobby-out.own { color: var(--ad-accent-text); }
+-  .lobby-player .lobby-start button { min-width: 40px; }
++  .lobby .lobby-player .lobby-start button { min-width: 36px; }
++  .lobby .lobby-player .lobby-out {
++    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
++    min-width: 5.2em; padding: 0 8px; font-size: .62em; color: var(--ad-muted-text);
++  }
++  .lobby-out .out-label { font-size: .85em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
++  .lobby-out .out-value { font-size: 1.15em; }
++  .lobby .lobby-player .lobby-out.own { color: var(--ad-accent-text); }
 +  .lobby .lobby-shuffle { margin-bottom: 10px; padding: 0 14px; }
    .lobby-from { font-size: .85em; font-weight: 400; color: var(--ad-muted-text); font-variant-numeric: tabular-nums; }
-   .lobby-player .bot-match { padding: 0 12px; }
+-  .lobby-player .bot-match { padding: 0 12px; }
++  .lobby .lobby-player .bot-match { padding: 0 12px; }
    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-@@ -9365,6 +9613,12 @@ function createElements(Base) {
+   .lobby .suggestion { display: inline-flex; align-items: center; border-radius: 999px; }
++  .lobby .suggestion[hidden] { display: none; }
+   .suggestion .home { margin-left: 6px; color: var(--ad-ok-text); }
+   .lobby .suggestion.guest { border-style: dashed; }
+   .name-entry { display: flex; gap: 8px; }
+@@ -8771,6 +9064,8 @@ function createElements(Base) {
+     // A pending confirmation ends with the card, so it shows no "Confirm?" when it returns.
+     disconnectedCallback() {
+       this._hideHint();
++      clearTimeout(this._statusTimer);
++      this._statusTimer = null;
+       clearTimeout(this._confirmTimer);
+       this._confirm = null;
+       this._confirmChanged();
+@@ -8923,8 +9218,19 @@ function createElements(Base) {
+       return this._config.title || device?.name_by_user || device?.name || "HomeDarts";
+     }
+ 
++    // The board status, with the takeout held for a moment after the board last read it;
++    // the card looks again once the hold ends.
+     _status() {
+-      return boardStatus((name) => this._state(name));
++      this._statusHold = holdStatus(this._statusHold, boardStatus((name) => this._state(name)), Date.now());
++      const { wait } = this._statusHold;
++      // A card away from the page sets no timer; it looks again when it returns.
++      if (wait > 0 && !this._statusTimer && this.isConnected) {
++        this._statusTimer = setTimeout(() => {
++          this._statusTimer = null;
++          this._update();
++        }, wait);
++      }
++      return this._statusHold.status;
+     }
+ 
+     // A dartboard without Autodarts, whose darts are all entered by hand.
+@@ -9063,6 +9369,9 @@ function createElements(Base) {
+     _initPad(darts, frame) {
+       this._padFrame = frame;
+       this._pick = null;
++      // A dart added by hand to the visit, from a tap on its first empty dart: the darts of
++      // the visit then, or null while nothing is being added.
++      this._adding = null;
+       this._multiplier = 1;
+       this._padBoard = false;
+       // The score view of the keypad, what is typed there and the question after it.
+@@ -9076,6 +9385,7 @@ function createElements(Base) {
+       darts?.addEventListener("click", (event) => {
+         const dart = event.target.closest("[data-dart]");
+         if (dart) this._pickDart(Number(dart.dataset.dart));
++        if (event.target.closest("[data-add]")) this._addDart();
+         // The last visit beside the darts undoes it.
+         const action = event.target.closest("[data-pad]");
+         if (action) this._padAction(action.dataset.pad);
+@@ -9204,10 +9514,48 @@ function createElements(Base) {
+       const shown = visitThrows(this._state("visit")).find((item) => item.dart === dart);
+       this._pick =
+         this._pick?.dart === dart || !shown ? null : { dart, multiplier: Math.min(Math.max(shown.multiplier, 1), 3) };
++      this._adding = null;
+       if (this._padBoard) this._padZoom = this._openZoom();
+       this._update();
+     }
+ 
++    // A tap on the first empty dart of the visit opens the pad for a dart the cameras
++    // missed; another tap closes it.
++    _addDart() {
++      if (this.preview) return;
++      this._adding = this._adding === null ? visitThrows(this._state("visit")).length : null;
++      this._pick = null;
++      if (this._padBoard) this._padZoom = this._openZoom();
++      this._update();
++    }
++
++    // Whether a tap on an empty dart adds one: with corrections on, in a game, while the
++    // visit has room, holds only darts of its own, none of the bot or of an ended visit,
++    // and nobody else enters its darts, neither the keypad nor the bot. Home Assistant
++    // takes a single dart also with manual entry off. A visit that lost darts since the
++    // pad opened, as one pulled, closes it.
++    _addable(darts) {
++      const view = gameView((name) => this._state(name));
++      const visit = this._state("visit");
++      const count = darts.length;
++      const addable =
++        Boolean(this._config.corrections) &&
++        !this.preview &&
++        view.mode !== "idle" &&
++        Array.isArray(visit?.attributes?.throws) &&
++        count < 3 &&
++        darts.every((dart) => Number.isInteger(dart?.dart) && !dart.bot) &&
++        !this._keypad() &&
++        !botAtBoard(view);
++      if (!addable || count < (this._adding ?? 0)) this._adding = null;
++      return addable;
++    }
++
++    // The pad of a dart added by hand: the keys or the board, and Cancel.
++    _addPad(count, base) {
++      return { dart: null, add: count + 1, multiplier: this._multiplier, disabled: false, ...base };
++    }
++
+     // Where the board to tap opens: on a small screen, zoomed in on where the board saw
+     // the dart being corrected; for darts entered by hand, the whole board.
+     _openZoom() {
+@@ -9350,12 +9698,14 @@ function createElements(Base) {
+       } else if (action === "bed") {
+         this._call("homedarts", "throw_dart", data({ segment: value }));
+         this._multiplier = 1;
++        this._adding = null;
+       } else if (action === "spot") {
+         // The bed follows from the spot, in Home Assistant as on the board.
+         if (!value) return;
+         const [x, y] = value;
+         this._call("homedarts", pick ? "correct_dart" : "throw_dart", data({ ...(pick ? { dart: pick.dart } : {}), x, y }));
+         this._pick = null;
++        this._adding = null;
+       } else if (["digit", "erase", "enter", "answer"].includes(action)) {
+         this._scoreAction(action, value);
+       } else if (action === "board" || action === "keys" || action === "score") {
+@@ -9365,10 +9715,19 @@ function createElements(Base) {
          this._padZoom = this._padBoard ? this._openZoom() : null;
        } else if (action === "zoom") {
          this._padZoom = padViewBox(this._padZoom).size < PAD_VIEW ? null : this._zoomAt(pick?.dart);
@@ -901,13 +1110,60 @@ index ed95c64..fcbfb3f 100644
        } else if (action === "cancel") {
          // The question after a score goes, and the score stays to be changed.
          if (this._asking) this._asking = null;
-@@ -9650,10 +9904,12 @@ function createElements(Base) {
+-        else this._pick = null;
++        else {
++          this._pick = null;
++          this._adding = null;
++        }
+       } else if (this._confirmed(action)) {
+         // Passing the turn and undoing the last visit need a second tap.
+         this._call("homedarts", action === "next" ? "next_player" : "undo_visit", data({}));
+@@ -9588,12 +9947,16 @@ function createElements(Base) {
+       // also while the board is offline; the bot's darts do not.
+       const tappable = c.corrections && !this.preview;
+       if (!tappable) this._pick = null;
++      // The first empty dart adds a dart the cameras missed.
++      const addable = this._addable(darts);
+       // The practice sensor carries one game at a time; a training game comes first.
+       const view = c.show_practice ? gameView((name) => this._state(name)) : { mode: "idle" };
+       const dead = deadDarts(view, darts);
+       this._setHtml(
+         el.slots,
+-        [0, 1, 2].map((index) => this._slotHtml(darts[index], index, darts.length, tappable, dead[index])).join("")
++        [0, 1, 2]
++          .map((index) => this._slotHtml(darts[index], index, darts.length, tappable, dead[index], addable))
++          .join("")
+       );
+       this._updatePad(darts);
+       this._updatePractice(view);
+@@ -9607,9 +9970,17 @@ function createElements(Base) {
+ 
+     // A dart of the visit: its bed and points, and a pencil where a tap corrects it. A dart
+     // that counted nothing in a Cricket game is struck through.
+-    _slotHtml(dart, index, count, tappable, dead = false) {
++    _slotHtml(dart, index, count, tappable, dead = false, addable = false) {
+       const t = (key) => escapeHtml(this._t(key));
+       const head = `<span class="index">${t("dart")} ${index + 1}</span>`;
++      if (!dart && addable && index === count) {
++        const adding = this._adding !== null ? " picked" : "";
++        return (
++          `<button type="button" class="slot empty add tappable${adding}" data-add data-focus="add"` +
++          ` aria-label="${escapeHtml(fill(this._t("add_title"), { dart: index + 1 }))}">${head} ` +
++          `<span class="segment" aria-hidden="true">+</span><span class="value">&nbsp;</span></button>`
++        );
++      }
+       if (!dart) {
+         const unknown = index < count;
+         return (
+@@ -9650,10 +10021,14 @@ function createElements(Base) {
        const disabled = botAtBoard(view);
        let pad = null;
        if (pick) {
 -        pad = { dart: pick.dart, multiplier: pick.multiplier, disabled, ...base };
 +        const confirm = this._confirm === "remove" ? "remove" : null;
 +        pad = { dart: pick.dart, multiplier: pick.multiplier, disabled, confirm, ...base };
++      } else if (this._adding !== null) {
++        pad = this._addPad(darts.length, base);
        } else if (this._keypad() && !this.preview) {
 -        // The last visit can be undone while no dart of the next one is in.
 -        const undo = this._state("practice")?.attributes?.undo === true && !known.length;
@@ -917,7 +1173,7 @@ index ed95c64..fcbfb3f 100644
          const confirm = ["next", "undo"].includes(this._confirm) ? this._confirm : null;
          pad = this._keypadPad(view, disabled, base, { undo, confirm });
        }
-@@ -11270,8 +11526,12 @@ function createElements(Base) {
+@@ -11270,8 +11645,12 @@ function createElements(Base) {
        return bySeat(this._hass, this._index?.["number.practice_start"]);
      }
  
@@ -931,7 +1187,7 @@ index ed95c64..fcbfb3f 100644
      }
  
      _build() {
-@@ -11313,8 +11573,10 @@ function createElements(Base) {
+@@ -11313,8 +11692,10 @@ function createElements(Base) {
                    <a href="${awake}" target="_blank" rel="noreferrer">${t("awake_hint_link")}</a></p>
                </header>
                <div class="banner appear" role="status" hidden></div>
@@ -943,7 +1199,7 @@ index ed95c64..fcbfb3f 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -11331,6 +11593,7 @@ function createElements(Base) {
+@@ -11331,6 +11712,7 @@ function createElements(Base) {
          meta: root.querySelector(".meta"),
          pill: root.querySelector(".pill"),
          banner: root.querySelector(".banner"),
@@ -951,7 +1207,7 @@ index ed95c64..fcbfb3f 100644
          main: root.querySelector(".main"),
          visit: root.querySelector(".visit"),
          caller: root.querySelector(".caller-toggle"),
-@@ -11351,6 +11614,8 @@ function createElements(Base) {
+@@ -11351,6 +11733,8 @@ function createElements(Base) {
        this._callerState = null;
        this._followed = null;
        this._el.caller?.addEventListener("click", () => this._toggleCaller());
@@ -960,7 +1216,18 @@ index ed95c64..fcbfb3f 100644
        this._el.lobby.addEventListener("click", () => this._lobbyAction("open"));
        this._el.fullscreen.addEventListener("click", () => this._toggleFullscreen());
        this._el.board.addEventListener("click", (event) => this._doubleTap(event));
-@@ -11384,7 +11649,7 @@ function createElements(Base) {
+@@ -11364,7 +11748,9 @@ function createElements(Base) {
+         if (plan) this._planAction(plan.dataset.plan, plan.dataset.value);
+       });
+       this._el.main.addEventListener("input", (event) => {
+-        if (this._lobby && event.target.classList.contains("lobby-name")) this._lobby.draft = event.target.value;
++        if (!this._lobby || !event.target.classList.contains("lobby-name")) return;
++        this._lobby.draft = event.target.value;
++        this._findPlayers();
+       });
+       this._el.main.addEventListener("keydown", (event) => {
+         if (event.key !== "Enter" || !event.target.classList.contains("lobby-name")) return;
+@@ -11384,7 +11770,7 @@ function createElements(Base) {
          if (!callerAudio.context && Context) callerAudio.context = new Context();
          callerAudio.context?.resume?.();
          // Speaking inside the tap keeps browsers from blocking later calls.
@@ -969,7 +1236,7 @@ index ed95c64..fcbfb3f 100644
          // Each time the caller is switched on, the pack is asked for anew, with the files
          // copied there since.
          this._voiceFor = undefined;
-@@ -11425,14 +11690,24 @@ function createElements(Base) {
+@@ -11425,14 +11811,24 @@ function createElements(Base) {
        const words = callerText(call, t);
        const voice = this._voice;
        const context = callerAudio.context;
@@ -997,7 +1264,7 @@ index ed95c64..fcbfb3f 100644
        callerVoice.queue = callerVoice.queue.then(() => playCall(plan, words, options));
      }
  
-@@ -11452,7 +11727,14 @@ function createElements(Base) {
+@@ -11452,7 +11848,14 @@ function createElements(Base) {
      }
  
      _speak(text) {
@@ -1013,7 +1280,7 @@ index ed95c64..fcbfb3f 100644
      }
  
      _announce(visit, view, tournament) {
-@@ -11500,6 +11782,7 @@ function createElements(Base) {
+@@ -11500,6 +11903,7 @@ function createElements(Base) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -1021,7 +1288,7 @@ index ed95c64..fcbfb3f 100644
          double_out: !this._state("doubleOut") || on("doubleOut"),
          double_in: on("doubleIn"),
          bull_off: on("bullOff"),
-@@ -11510,6 +11793,7 @@ function createElements(Base) {
+@@ -11510,6 +11914,7 @@ function createElements(Base) {
            const start = Number(this._hass.states[id]?.state);
            return Number.isInteger(start) ? start : 0;
          }),
@@ -1029,7 +1296,36 @@ index ed95c64..fcbfb3f 100644
          format: this._state("tournamentFormat")?.state,
          third_place: on("tournamentThird"),
          random_draw: on("tournamentDraw"),
-@@ -11589,6 +11873,10 @@ function createElements(Base) {
+@@ -11565,7 +11970,11 @@ function createElements(Base) {
+         this._lobby = games.includes(next.game) ? next : lobbyChange(next, "game", games.includes("501") ? "501" : games[0]);
+       } else if (action === "add-name") {
+         const field = this._el.main.querySelector(".lobby-name");
+-        this._lobby = lobbyChange(choice, "add", field.value);
++        // A name HomeDarts knows keeps its spelling, however it was typed.
++        const known = [...this._el.main.querySelectorAll('.suggestion[data-lobby="add"]')].find(
++          (chip) => nameKey(chip.dataset.value) === nameKey(cleanName(field.value))
++        );
++        this._lobby = lobbyChange(choice, "add", known?.dataset.value ?? field.value);
+         // An added name leaves the field; one that cannot be added stays in it.
+         field.value = this._lobby.draft;
+       } else {
+@@ -11575,6 +11984,15 @@ function createElements(Base) {
+       this._update();
+     }
+ 
++    // Typing a name searches the players HomeDarts knows: the suggestions that do not fit
++    // it go. The draft is never part of the markup, so typing does not replace the field
++    // and its keyboard stays; after every render the search applies again.
++    _findPlayers() {
++      for (const chip of this._el.main.querySelectorAll('.suggestion[data-lobby="add"]')) {
++        chip.hidden = !lobbyMatches(chip.dataset.value, this._lobby.draft);
++      }
++    }
++
+     // What a stepper shows after its button, for a screen reader.
+     _lobbyValue(action, value) {
+       const choice = this._lobby;
+@@ -11589,6 +12007,10 @@ function createElements(Base) {
          const name = choice.players[index] || `${this._t("score_player")} ${index + 1}`;
          return `${name} ${choice.starts[index] || choice.game}`;
        }
@@ -1040,7 +1336,7 @@ index ed95c64..fcbfb3f 100644
        return action === "bot" && choice.bot ? `${this._t("bot")} ${choice.bot}` : "";
      }
  
-@@ -11681,7 +11969,10 @@ function createElements(Base) {
+@@ -11681,7 +12103,11 @@ function createElements(Base) {
      _pad(view, darts) {
        const disabled = botAtBoard(view);
        const base = this._padBase(darts);
@@ -1049,10 +1345,11 @@ index ed95c64..fcbfb3f 100644
 +        const confirm = this._confirm === "remove" ? "remove" : null;
 +        return { dart: this._pick.dart, multiplier: this._pick.multiplier, disabled, confirm, ...base };
 +      }
++      if (this._adding !== null) return this._addPad(darts.length, base);
        if (this._keypad()) {
          const confirm = this._confirm === "next" ? "next" : null;
          return this._keypadPad(view, disabled, base, { confirm });
-@@ -11689,9 +11980,10 @@ function createElements(Base) {
+@@ -11689,9 +12115,10 @@ function createElements(Base) {
        return null;
      }
  
@@ -1066,7 +1363,7 @@ index ed95c64..fcbfb3f 100644
      }
  
      // The tile beside the darts: the score of the visit being thrown, or, while the board
-@@ -11700,6 +11992,17 @@ function createElements(Base) {
+@@ -11700,6 +12127,17 @@ function createElements(Base) {
      _visitTile(view, visit, darts, undo) {
        const t = (key) => this._t(key);
        const last = recentVisits(visit?.attributes?.recent_visits, 1)[0];
@@ -1084,7 +1381,7 @@ index ed95c64..fcbfb3f 100644
        if (view.mode !== "idle" && darts.length) {
          return (
            `<div class="sum"><span class="muted">${escapeHtml(t("visit_short"))}</span>` +
-@@ -11905,6 +12208,13 @@ function createElements(Base) {
+@@ -11905,6 +12343,13 @@ function createElements(Base) {
        this.style.setProperty("--ad-accent", cssColor(c.accent_color, "var(--primary-color)"));
        if (overlay) this.style.setProperty("--ad-key", overlay.key);
        if (el.pill) this._showStatus(el.pill, statusText);
@@ -1098,7 +1395,24 @@ index ed95c64..fcbfb3f 100644
  
        const visit = this._state("visit");
        const view = gameView((name) => this._state(name));
-@@ -12015,7 +12325,7 @@ function createElements(Base) {
+@@ -11994,6 +12439,7 @@ function createElements(Base) {
+       this._hints = hints;
+       const field = this._lobby ? el.main.querySelector(".lobby-name") : null;
+       if (field && field !== this.shadowRoot.activeElement) field.value = this._lobby.draft;
++      if (this._lobby) this._findPlayers();
+       // The countdown to the next match changes every second, the rest stays; on the page only,
+       // because nothing but leaving it stops the countdown.
+       const counting = this.isConnected && between && !this._lobby && !panel && tournament.tournament.status === "waiting";
+@@ -12009,19 +12455,30 @@ function createElements(Base) {
+       const darts = visitThrows(visit).slice(-3);
+       // Darts of the current visit correct with a tap; the bot's darts do not.
+       const tappable = c.corrections && !this.preview && !away;
++      // The first empty dart adds a dart the cameras missed.
++      const addable = !away && this._addable(darts);
++      if (!addable) this._adding = null;
+       const pad = this.preview || away ? null : this._pad(view, darts);
+       el.pad.hidden = !pad;
+       el.board.classList.toggle("with-pad", Boolean(pad));
        if (!this._keepPad(pad)) this._setHtml(el.pad, pad ? padHtml(pad, { t }) : "");
        if (!el.visit) return;
        el.visit.hidden = away;
@@ -1107,7 +1421,21 @@ index ed95c64..fcbfb3f 100644
        // A dart that counted nothing in a Cricket game is struck through.
        const dead = deadDarts(view, darts);
        // On a dartboard without Autodarts every dart is entered by hand; only corrections stand out.
-@@ -12711,7 +13021,7 @@ function createElements(Base) {
+       const marked = this._manualBoard() ? ["corrected", "bot"] : ["manual", "corrected", "bot"];
+       const slots = [0, 1, 2].map((index) => {
+         const dart = darts[index];
++        if (!dart && addable && index === darts.length) {
++          const adding = this._adding !== null ? " picked" : "";
++          return (
++            `<button type="button" class="dart empty add tappable${adding}" data-add data-focus="add"` +
++            ` aria-label="${escapeHtml(fill(t("add_title"), { dart: index + 1 }))}">` +
++            `<span class="segment" aria-hidden="true">+</span><span class="points"></span></button>`
++          );
++        }
+         if (!dart) return `<div class="dart empty"><span class="segment">–</span><span class="points"></span></div>`;
+         const flags = marked.filter((flag) => dart[flag] === true);
+         const picked = Boolean(this._pick) && this._pick.dart === dart.dart;
+@@ -12711,7 +13168,7 @@ function createElements(Base) {
          form.addEventListener("value-changed", (event) => {
            event.stopPropagation();
            const config = { ...event.detail.value };
@@ -1116,8 +1444,16 @@ index ed95c64..fcbfb3f 100644
            // Scoreboard options left empty follow the card's defaults.
            const scoreboard = scoreboardOptions(config);
            if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
+@@ -12871,6 +13328,7 @@ export {
+   boardSpot,
+   padViewBox,
+   boardStatus,
++  holdStatus,
+   boardSvg,
+   bullOffLeaders,
+   bullOffView,
 diff --git a/custom_components/homedarts/frontend/text/de.js b/custom_components/homedarts/frontend/text/de.js
-index f2816bd..b51aea4 100644
+index f2816bd..02cc899 100644
 --- a/custom_components/homedarts/frontend/text/de.js
 +++ b/custom_components/homedarts/frontend/text/de.js
 @@ -34,7 +34,7 @@ export default {
@@ -1153,7 +1489,15 @@ index f2816bd..b51aea4 100644
    "show_status": "Board-Status anzeigen",
    "fullscreen_button": "Vollbild-Taste",
    "keep_awake": "Bildschirm im Vollbild eingeschaltet lassen",
-@@ -297,6 +307,7 @@ export default {
+@@ -287,6 +297,7 @@ export default {
+   // Darts auf der Anzeigetafel korrigieren und eingeben
+   "correct_title": "Dart {dart} korrigieren",
+   "enter_title": "Dart eingeben",
++  "add_title": "Dart {dart} nachtragen",
+   "score_title": "Punkte der Aufnahme",
+   "score_erase": "Letzte Ziffer löschen",
+   "score_enter": "OK",
+@@ -297,6 +308,7 @@ export default {
    "pad_double": "Double",
    "pad_treble": "Triple",
    "pad_cancel": "Abbrechen",
@@ -1161,7 +1505,7 @@ index f2816bd..b51aea4 100644
    "pad_board": "Scheibe",
    "pad_score": "Punkte",
    "pad_spot": "Tippe an, wo der Dart steckt",
-@@ -309,7 +320,7 @@ export default {
+@@ -309,7 +321,7 @@ export default {
    "pad_seen": "Wo das Board ihn erkannt hat",
    "next_player": "Nächster Spieler",
    "undo_visit": "Letzte Aufnahme zurück",
@@ -1170,18 +1514,28 @@ index f2816bd..b51aea4 100644
    "corrections": "Darts per Tipp korrigieren",
    "keypad": "Tastenfeld für von Hand eingegebene Darts",
    "keypad_helper": "Erscheint, solange Übungsspiel manuelle Eingabe an ist, und immer an einer Dartscheibe ohne Autodarts.",
-@@ -391,6 +402,10 @@ export default {
+@@ -372,7 +384,7 @@ export default {
+   "lobby_players": "Spieler",
+   "lobby_guest": "Gast",
+   "lobby_add": "Hinzufügen",
+-  "lobby_name": "Name",
++  "lobby_name": "Name suchen oder neu",
+   "lobby_new_player": "Name eines weiteren Spielers",
+   "lobby_home": "zu Hause",
+   "lobby_move_up": "{name} nach oben",
+@@ -391,6 +403,11 @@ export default {
    "lobby_options": "Optionen",
    "lobby_in_mode": "In",
    "lobby_out_mode": "Out",
 +  "lobby_out_game": "Out wie Spiel",
++  "lobby_as_game": "wie Spiel",
 +  "lobby_out_change": "Out-Modus von {name}: {mode}, tippen zum Ändern",
 +  "lobby_shuffle": "Reihenfolge mischen",
 +  "lobby_shuffled": "Neue Reihenfolge: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -726,12 +741,18 @@ export default {
+@@ -726,12 +743,18 @@ export default {
    "view_live": "Live",
    "view_training": "Training",
    "view_board": "Board",
@@ -1201,7 +1555,7 @@ index f2816bd..b51aea4 100644
    "strategy_scoreboard_helper": "Optionen der Anzeigetafel in ihrer Ansicht; was du nicht setzt, bleibt beim Standard der Karte.",
    "strategy_overlay": "Ansicht Stream-Overlay",
 diff --git a/custom_components/homedarts/frontend/text/en.js b/custom_components/homedarts/frontend/text/en.js
-index c856b76..af7125a 100644
+index c856b76..c0de7e8 100644
 --- a/custom_components/homedarts/frontend/text/en.js
 +++ b/custom_components/homedarts/frontend/text/en.js
 @@ -34,7 +34,7 @@ export default {
@@ -1237,7 +1591,15 @@ index c856b76..af7125a 100644
    "show_status": "Show the board status",
    "fullscreen_button": "Full-screen button",
    "keep_awake": "Keep the screen on in full screen",
-@@ -300,6 +310,7 @@ export default {
+@@ -290,6 +300,7 @@ export default {
+   // Correcting and entering darts on the scoreboard
+   "correct_title": "Correct dart {dart}",
+   "enter_title": "Enter a dart",
++  "add_title": "Add dart {dart}",
+   "score_title": "Enter the visit's score",
+   "score_erase": "Delete the last digit",
+   "score_enter": "OK",
+@@ -300,6 +311,7 @@ export default {
    "pad_double": "Double",
    "pad_treble": "Treble",
    "pad_cancel": "Cancel",
@@ -1245,7 +1607,7 @@ index c856b76..af7125a 100644
    "pad_board": "Board",
    "pad_score": "Score",
    "pad_spot": "Tap where the dart is",
-@@ -312,7 +323,7 @@ export default {
+@@ -312,7 +324,7 @@ export default {
    "pad_seen": "Where the board saw it",
    "next_player": "Next player",
    "undo_visit": "Undo last visit",
@@ -1254,18 +1616,28 @@ index c856b76..af7125a 100644
    "corrections": "Correct darts with a tap",
    "keypad": "Keypad for darts entered by hand",
    "keypad_helper": "Shows while Practice manual entry is on, and always on a dartboard without Autodarts.",
-@@ -396,6 +407,10 @@ export default {
+@@ -377,7 +389,7 @@ export default {
+   "lobby_players": "Players",
+   "lobby_guest": "Guest",
+   "lobby_add": "Add",
+-  "lobby_name": "Name",
++  "lobby_name": "Find or add a name",
+   "lobby_new_player": "Name of another player",
+   "lobby_home": "at home",
+   "lobby_move_up": "Move {name} up",
+@@ -396,6 +408,11 @@ export default {
    "lobby_options": "Options",
    "lobby_in_mode": "In",
    "lobby_out_mode": "Out",
 +  "lobby_out_game": "Out as game",
++  "lobby_as_game": "as game",
 +  "lobby_out_change": "Out mode of {name}: {mode}, tap to change",
 +  "lobby_shuffle": "Shuffle order",
 +  "lobby_shuffled": "New order: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -739,12 +754,18 @@ export default {
+@@ -739,12 +756,18 @@ export default {
    "view_live": "Live",
    "view_training": "Training",
    "view_board": "Board",
@@ -1285,7 +1657,7 @@ index c856b76..af7125a 100644
    "strategy_scoreboard_helper": "Options of the scoreboard in its view; options left unset keep the card's defaults.",
    "strategy_overlay": "Stream overlay view",
 diff --git a/custom_components/homedarts/frontend/text/es.js b/custom_components/homedarts/frontend/text/es.js
-index 5d8b61b..e22a8fd 100644
+index 5d8b61b..ecb2dd6 100644
 --- a/custom_components/homedarts/frontend/text/es.js
 +++ b/custom_components/homedarts/frontend/text/es.js
 @@ -34,7 +34,7 @@ export default {
@@ -1321,7 +1693,15 @@ index 5d8b61b..e22a8fd 100644
    "show_status": "Mostrar el estado de la diana",
    "fullscreen_button": "Botón de pantalla completa",
    "keep_awake": "Mantener la pantalla encendida en pantalla completa",
-@@ -296,6 +306,7 @@ export default {
+@@ -286,6 +296,7 @@ export default {
+   "say_target": "Objetivo: {target}",
+   "correct_title": "Corregir el dardo {dart}",
+   "enter_title": "Introducir un dardo",
++  "add_title": "Añadir el dardo {dart}",
+   "score_title": "Puntos de la tirada",
+   "score_erase": "Borrar la última cifra",
+   "score_enter": "OK",
+@@ -296,6 +307,7 @@ export default {
    "pad_double": "Doble",
    "pad_treble": "Triple",
    "pad_cancel": "Cancelar",
@@ -1329,7 +1709,7 @@ index 5d8b61b..e22a8fd 100644
    "pad_board": "Diana",
    "pad_score": "Puntos",
    "pad_spot": "Toca donde está el dardo",
-@@ -308,7 +319,7 @@ export default {
+@@ -308,7 +320,7 @@ export default {
    "pad_seen": "Donde lo vio la diana",
    "next_player": "Siguiente jugador",
    "undo_visit": "Deshacer la última tirada",
@@ -1338,18 +1718,28 @@ index 5d8b61b..e22a8fd 100644
    "corrections": "Corregir dardos con un toque",
    "keypad": "Teclado para dardos introducidos a mano",
    "keypad_helper": "Se muestra mientras Entrada manual de la partida está activada, y siempre en una diana sin Autodarts.",
-@@ -390,6 +401,10 @@ export default {
+@@ -371,7 +383,7 @@ export default {
+   "lobby_players": "Jugadores",
+   "lobby_guest": "Invitado",
+   "lobby_add": "Añadir",
+-  "lobby_name": "Nombre",
++  "lobby_name": "Buscar o añadir nombre",
+   "lobby_new_player": "Nombre de otro jugador",
+   "lobby_home": "en casa",
+   "lobby_move_up": "Mover a {name} hacia arriba",
+@@ -390,6 +402,11 @@ export default {
    "lobby_options": "Opciones",
    "lobby_in_mode": "Entrada",
    "lobby_out_mode": "Salida",
 +  "lobby_out_game": "Salida como el juego",
++  "lobby_as_game": "como juego",
 +  "lobby_out_change": "Modo de salida de {name}: {mode}, toca para cambiar",
 +  "lobby_shuffle": "Mezclar el orden",
 +  "lobby_shuffled": "Nuevo orden: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -724,12 +739,18 @@ export default {
+@@ -724,12 +741,18 @@ export default {
    "view_live": "En directo",
    "view_training": "Entrenamiento",
    "view_board": "Diana",
@@ -1369,7 +1759,7 @@ index 5d8b61b..e22a8fd 100644
    "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
    "strategy_overlay": "Vista de superposición del stream",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index 6518972..7cdbe9e 100644
+index 6518972..ac6289b 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -34,7 +34,7 @@ export default {
@@ -1405,7 +1795,15 @@ index 6518972..7cdbe9e 100644
    "show_status": "Afficher l'état de la cible",
    "fullscreen_button": "Bouton plein écran",
    "keep_awake": "Garder l'écran allumé en plein écran",
-@@ -296,6 +306,7 @@ export default {
+@@ -286,6 +296,7 @@ export default {
+   "say_target": "Cible\u00a0: {target}",
+   "correct_title": "Corriger la fléchette {dart}",
+   "enter_title": "Saisir une fléchette",
++  "add_title": "Ajouter la fléchette {dart}",
+   "score_title": "Points de la volée",
+   "score_erase": "Effacer le dernier chiffre",
+   "score_enter": "OK",
+@@ -296,6 +307,7 @@ export default {
    "pad_double": "Double",
    "pad_treble": "Triple",
    "pad_cancel": "Annuler",
@@ -1413,7 +1811,7 @@ index 6518972..7cdbe9e 100644
    "pad_board": "Cible",
    "pad_score": "Points",
    "pad_spot": "Touchez l'endroit où se trouve la fléchette",
-@@ -308,7 +319,7 @@ export default {
+@@ -308,7 +320,7 @@ export default {
    "pad_seen": "Là où la cible l'a vue",
    "next_player": "Joueur suivant",
    "undo_visit": "Annuler la dernière volée",
@@ -1422,18 +1820,28 @@ index 6518972..7cdbe9e 100644
    "corrections": "Corriger les fléchettes d'un toucher",
    "keypad": "Pavé pour les fléchettes saisies à la main",
    "keypad_helper": "Affiché tant que Saisie manuelle de la partie est activée, et toujours sur une cible sans Autodarts.",
-@@ -390,6 +401,10 @@ export default {
+@@ -371,7 +383,7 @@ export default {
+   "lobby_players": "Joueurs",
+   "lobby_guest": "Invité",
+   "lobby_add": "Ajouter",
+-  "lobby_name": "Nom",
++  "lobby_name": "Chercher ou ajouter un nom",
+   "lobby_new_player": "Nom d'un autre joueur",
+   "lobby_home": "à la maison",
+   "lobby_move_up": "Déplacer {name} vers le haut",
+@@ -390,6 +402,11 @@ export default {
    "lobby_options": "Options",
    "lobby_in_mode": "Entrée",
    "lobby_out_mode": "Sortie",
 +  "lobby_out_game": "Sortie comme le jeu",
++  "lobby_as_game": "comme jeu",
 +  "lobby_out_change": "Mode de sortie de {name}\u00a0: {mode}, touchez pour changer",
 +  "lobby_shuffle": "Mélanger l'ordre",
 +  "lobby_shuffled": "Nouvel ordre\u00a0: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -724,12 +739,18 @@ export default {
+@@ -724,12 +741,18 @@ export default {
    "view_live": "En direct",
    "view_training": "Entraînement",
    "view_board": "Cible",
@@ -1453,7 +1861,7 @@ index 6518972..7cdbe9e 100644
    "strategy_scoreboard_helper": "Options du tableau des scores dans sa vue\u00a0; celles que vous ne définissez pas gardent les valeurs par défaut de la carte.",
    "strategy_overlay": "Vue d'incrustation du stream",
 diff --git a/custom_components/homedarts/frontend/text/nl.js b/custom_components/homedarts/frontend/text/nl.js
-index e32759f..c979cde 100644
+index e32759f..02b868e 100644
 --- a/custom_components/homedarts/frontend/text/nl.js
 +++ b/custom_components/homedarts/frontend/text/nl.js
 @@ -34,7 +34,7 @@ export default {
@@ -1489,7 +1897,15 @@ index e32759f..c979cde 100644
    "show_status": "Bordstatus tonen",
    "fullscreen_button": "Knop voor volledig scherm",
    "keep_awake": "Scherm aan laten bij volledig scherm",
-@@ -296,6 +306,7 @@ export default {
+@@ -286,6 +296,7 @@ export default {
+   "say_target": "Doel: {target}",
+   "correct_title": "Dart {dart} corrigeren",
+   "enter_title": "Dart invoeren",
++  "add_title": "Dart {dart} toevoegen",
+   "score_title": "Score van de beurt",
+   "score_erase": "Laatste cijfer wissen",
+   "score_enter": "OK",
+@@ -296,6 +307,7 @@ export default {
    "pad_double": "Dubbel",
    "pad_treble": "Triple",
    "pad_cancel": "Annuleren",
@@ -1497,7 +1913,7 @@ index e32759f..c979cde 100644
    "pad_board": "Bord",
    "pad_score": "Score",
    "pad_spot": "Tik aan waar de dart zit",
-@@ -308,7 +319,7 @@ export default {
+@@ -308,7 +320,7 @@ export default {
    "pad_seen": "Waar het bord hem zag",
    "next_player": "Volgende speler",
    "undo_visit": "Laatste beurt ongedaan maken",
@@ -1506,18 +1922,28 @@ index e32759f..c979cde 100644
    "corrections": "Darts corrigeren met een tik",
    "keypad": "Toetsenblok voor handmatig ingevoerde darts",
    "keypad_helper": "Zichtbaar zolang Oefenspel handmatige invoer aanstaat, en altijd bij een dartbord zonder Autodarts.",
-@@ -390,6 +401,10 @@ export default {
+@@ -371,7 +383,7 @@ export default {
+   "lobby_players": "Spelers",
+   "lobby_guest": "Gast",
+   "lobby_add": "Toevoegen",
+-  "lobby_name": "Naam",
++  "lobby_name": "Naam zoeken of toevoegen",
+   "lobby_new_player": "Naam van nog een speler",
+   "lobby_home": "thuis",
+   "lobby_move_up": "{name} omhoog",
+@@ -390,6 +402,11 @@ export default {
    "lobby_options": "Opties",
    "lobby_in_mode": "In",
    "lobby_out_mode": "Out",
 +  "lobby_out_game": "Uit zoals spel",
++  "lobby_as_game": "zoals spel",
 +  "lobby_out_change": "Uitmodus van {name}: {mode}, tik om te wijzigen",
 +  "lobby_shuffle": "Volgorde husselen",
 +  "lobby_shuffled": "Nieuwe volgorde: {names}",
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -724,12 +739,18 @@ export default {
+@@ -724,12 +741,18 @@ export default {
    "view_live": "Live",
    "view_training": "Training",
    "view_board": "Bord",
@@ -1537,7 +1963,7 @@ index e32759f..c979cde 100644
    "strategy_scoreboard_helper": "Opties van het scorebord in zijn weergave; wat je niet instelt, houdt de standaard van de kaart.",
    "strategy_overlay": "Weergave stream-overlay",
 diff --git a/custom_components/homedarts/games.py b/custom_components/homedarts/games.py
-index 79d00f4..472a922 100644
+index 79d00f4..84e3d83 100644
 --- a/custom_components/homedarts/games.py
 +++ b/custom_components/homedarts/games.py
 @@ -26,14 +26,14 @@ from .manual import ManualDarts
@@ -1751,7 +2177,44 @@ index 79d00f4..472a922 100644
          return fair_starts(game, averages)
  
      # -- corrections and darts entered by hand -----------------------------------
-@@ -937,13 +967,31 @@ class BoardGames:
+@@ -887,18 +917,17 @@ class BoardGames:
+             raise ActionRefused("bot_dart")
+         self.manual.correct(place, segment, position)
+ 
+-    def _check_entry(self) -> None:
+-        """Darts are entered by hand only with the keypad on, and never for the bot."""
+-        if not self.practice.manual_entry:
+-            raise ActionRefused("manual_entry_off")
++    def _check_bot(self) -> None:
++        """Nobody enters a dart for the bot."""
+         if self.practice.bot_up:
+             raise ActionRefused("bot_turn")
+ 
+     def throw_dart(
+         self, segment: dict[str, Any], position: tuple[float, float] | None = None
+     ) -> None:
+-        """A dart entered by hand, as if the board had detected it there."""
+-        self._check_entry()
++        """A dart entered by hand, as if the board had detected it there: also
++        with manual entry off, for a dart that the cameras missed."""
++        self._check_bot()
+         if len(self.training.visit()) >= BOT_DARTS:
+             raise ActionRefused("visit_full")
+         self.manual.add(segment, position, "manual")
+@@ -915,7 +944,11 @@ class BoardGames:
+         of what is left, while the board in `state` holds no darts of the visit:
+         the darts entered by hand in the visit so far give way to it. The visit
+         ends once it was followed, see AutodartsGamesCoordinator.async_enter_visit."""
+-        self._check_entry()
++        # A visit by its score stands for darts the board never sees, so it
++        # needs manual entry, unlike a single dart the cameras missed.
++        if not self.practice.manual_entry:
++            raise ActionRefused("manual_entry_off")
++        self._check_bot()
+         if self.manual.board_darts(state):
+             raise ActionRefused("visit_on_board")
+         try:
+@@ -937,13 +970,31 @@ class BoardGames:
              return self.drain()
          raise ActionRefused("empty_visit")
  
@@ -3250,7 +3713,7 @@ index db8af97..29bfd77 100644
    fields:
      config_entry_id:
 diff --git a/custom_components/homedarts/strings.json b/custom_components/homedarts/strings.json
-index f5afb00..b37cd98 100644
+index f5afb00..1a5021e 100644
 --- a/custom_components/homedarts/strings.json
 +++ b/custom_components/homedarts/strings.json
 @@ -538,6 +538,24 @@
@@ -3325,7 +3788,7 @@ index f5afb00..b37cd98 100644
          "holes": {
            "name": "Golf holes",
            "description": "Holes of a round of Golf: 9 or 18."
-@@ -1917,6 +1952,20 @@
+@@ -1917,9 +1952,23 @@
          }
        }
      },
@@ -3345,7 +3808,11 @@ index f5afb00..b37cd98 100644
 +    },
      "throw_dart": {
        "name": "Enter dart",
-       "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+-      "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
++      "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Works with manual entry off too, for a dart the cameras missed. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Board",
 @@ -1985,7 +2034,7 @@
      },
      "undo_visit": {
@@ -3531,7 +3998,7 @@ index 5787aaf..991fb6d 100644
                      (
                          kind,
 diff --git a/custom_components/homedarts/translations/de.json b/custom_components/homedarts/translations/de.json
-index 76aaed1..7a57685 100644
+index 76aaed1..ed71869 100644
 --- a/custom_components/homedarts/translations/de.json
 +++ b/custom_components/homedarts/translations/de.json
 @@ -538,6 +538,24 @@
@@ -3606,7 +4073,7 @@ index 76aaed1..7a57685 100644
          "holes": {
            "name": "Golf-Löcher",
            "description": "Löcher einer Runde Golf: 9 oder 18."
-@@ -1917,6 +1952,20 @@
+@@ -1917,9 +1952,23 @@
          }
        }
      },
@@ -3626,7 +4093,11 @@ index 76aaed1..7a57685 100644
 +    },
      "throw_dart": {
        "name": "Dart eingeben",
-       "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Braucht Übungsspiel manuelle Eingabe. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+-      "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Braucht Übungsspiel manuelle Eingabe. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
++      "description": "Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert als von Hand eingegeben. Geht auch bei ausgeschalteter manueller Eingabe, für einen Dart, den die Kameras übersehen haben. Mit x und y wird der Dart an dieser Stelle gespeichert. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Board",
 @@ -1985,7 +2034,7 @@
      },
      "undo_visit": {
@@ -3637,7 +4108,7 @@ index 76aaed1..7a57685 100644
          "config_entry_id": {
            "name": "Board",
 diff --git a/custom_components/homedarts/translations/en.json b/custom_components/homedarts/translations/en.json
-index f5afb00..b37cd98 100644
+index f5afb00..1a5021e 100644
 --- a/custom_components/homedarts/translations/en.json
 +++ b/custom_components/homedarts/translations/en.json
 @@ -538,6 +538,24 @@
@@ -3712,7 +4183,7 @@ index f5afb00..b37cd98 100644
          "holes": {
            "name": "Golf holes",
            "description": "Holes of a round of Golf: 9 or 18."
-@@ -1917,6 +1952,20 @@
+@@ -1917,9 +1952,23 @@
          }
        }
      },
@@ -3732,7 +4203,11 @@ index f5afb00..b37cd98 100644
 +    },
      "throw_dart": {
        "name": "Enter dart",
-       "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+-      "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Needs Practice manual entry. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
++      "description": "Adds a dart to the current visit as if the board had detected it, marked as entered by hand. Works with manual entry off too, for a dart the cameras missed. With x and y, the dart is logged where they say. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Board",
 @@ -1985,7 +2034,7 @@
      },
      "undo_visit": {
@@ -3743,7 +4218,7 @@ index f5afb00..b37cd98 100644
          "config_entry_id": {
            "name": "Board",
 diff --git a/custom_components/homedarts/translations/es.json b/custom_components/homedarts/translations/es.json
-index 98e60a4..24d4539 100644
+index 98e60a4..833bdb2 100644
 --- a/custom_components/homedarts/translations/es.json
 +++ b/custom_components/homedarts/translations/es.json
 @@ -538,6 +538,24 @@
@@ -3818,7 +4293,7 @@ index 98e60a4..24d4539 100644
          "holes": {
            "name": "Hoyos de Golf",
            "description": "Hoyos de una partida de Golf: 9 o 18."
-@@ -1917,6 +1952,20 @@
+@@ -1917,9 +1952,23 @@
          }
        }
      },
@@ -3838,7 +4313,11 @@ index 98e60a4..24d4539 100644
 +    },
      "throw_dart": {
        "name": "Introducir dardo",
-       "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Requiere Entrada manual de la partida. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+-      "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Requiere Entrada manual de la partida. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
++      "description": "Añade un dardo a la tirada actual como si la diana lo hubiera detectado, marcado como introducido a mano. Funciona también con la entrada manual desactivada, para un dardo que las cámaras no vieron. Con x e y, el dardo se guarda en ese punto. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Diana",
 @@ -1985,7 +2034,7 @@
      },
      "undo_visit": {
@@ -3849,7 +4328,7 @@ index 98e60a4..24d4539 100644
          "config_entry_id": {
            "name": "Diana",
 diff --git a/custom_components/homedarts/translations/fr.json b/custom_components/homedarts/translations/fr.json
-index 17b966e..0d11ae5 100644
+index 17b966e..3a3b3eb 100644
 --- a/custom_components/homedarts/translations/fr.json
 +++ b/custom_components/homedarts/translations/fr.json
 @@ -538,6 +538,24 @@
@@ -3924,7 +4403,7 @@ index 17b966e..0d11ae5 100644
          "holes": {
            "name": "Trous de Golf",
            "description": "Nombre de trous d'une partie de Golf\u00a0: 9 ou 18."
-@@ -1917,6 +1952,20 @@
+@@ -1917,9 +1952,23 @@
          }
        }
      },
@@ -3944,7 +4423,11 @@ index 17b966e..0d11ae5 100644
 +    },
      "throw_dart": {
        "name": "Saisir une fléchette",
-       "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Nécessite Saisie manuelle de la partie. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+-      "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Nécessite Saisie manuelle de la partie. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
++      "description": "Ajoute une fléchette à la volée en cours comme si la cible l'avait détectée, marquée comme saisie à la main. Fonctionne aussi avec la saisie manuelle désactivée, pour une fléchette que les caméras n'ont pas vue. Avec x et y, la fléchette est enregistrée à cet endroit. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Cible",
 @@ -1985,7 +2034,7 @@
      },
      "undo_visit": {
@@ -3955,7 +4438,7 @@ index 17b966e..0d11ae5 100644
          "config_entry_id": {
            "name": "Cible",
 diff --git a/custom_components/homedarts/translations/nl.json b/custom_components/homedarts/translations/nl.json
-index e5bf87b..ae90416 100644
+index e5bf87b..2613fbe 100644
 --- a/custom_components/homedarts/translations/nl.json
 +++ b/custom_components/homedarts/translations/nl.json
 @@ -538,6 +538,24 @@
@@ -4030,7 +4513,7 @@ index e5bf87b..ae90416 100644
          "holes": {
            "name": "Golf-holes",
            "description": "Aantal holes van een ronde Golf: 9 of 18."
-@@ -1917,6 +1952,20 @@
+@@ -1917,9 +1952,23 @@
          }
        }
      },
@@ -4050,7 +4533,11 @@ index e5bf87b..ae90416 100644
 +    },
      "throw_dart": {
        "name": "Dart invoeren",
-       "description": "Voegt een dart aan de huidige beurt toe alsof het bord hem had gedetecteerd, gemarkeerd als handmatig ingevoerd. Vereist Oefenspel handmatige invoer. Met x en y wordt de dart op die plek opgeslagen. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
+-      "description": "Voegt een dart aan de huidige beurt toe alsof het bord hem had gedetecteerd, gemarkeerd als handmatig ingevoerd. Vereist Oefenspel handmatige invoer. Met x en y wordt de dart op die plek opgeslagen. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
++      "description": "Voegt een dart aan de huidige beurt toe alsof het bord hem had gedetecteerd, gemarkeerd als handmatig ingevoerd. Werkt ook met handmatige invoer uit, voor een dart die de camera's misten. Met x en y wordt de dart op die plek opgeslagen. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
+       "fields": {
+         "config_entry_id": {
+           "name": "Bord",
 @@ -1985,7 +2034,7 @@
      },
      "undo_visit": {
@@ -4061,10 +4548,35 @@ index e5bf87b..ae90416 100644
          "config_entry_id": {
            "name": "Bord",
 diff --git a/docs/cards.de.md b/docs/cards.de.md
-index ceb6c01..9b3aa28 100644
+index ceb6c01..5b70983 100644
 --- a/docs/cards.de.md
 +++ b/docs/cards.de.md
-@@ -498,7 +498,7 @@ Statt die Karten selbst anzuordnen, kann die Integration ein komplettes Dashboar
+@@ -36,6 +36,7 @@ Die Anleitungen zeigen die Karten im Einsatz: [Spiele und Regeln](games.de.md),
+   - Getroffene Felder blinken in der Hervorhebungsfarbe.
+   - Nummerierte Markierungen zeigen, wo jeder Dart steckt.
+   - Die Scheibe leuchtet in der Statusfarbe deines Designs: grün (Erfolg) für bereit, bernsteinfarben bei der Entnahme, orange (Warnung) bei gestoppter Erkennung, lila bei der Kalibrierung, rot (Fehler) bei einer Störung oder ohne Verbindung.
++  - Eine Hand am Board, die die Kameras mehrmals pro Sekunde sehen und wieder verlieren, hält die Entnahme auf jeder Karte mit dem Status: Sie erscheint sofort, und *Bereit* kommt erst zurück, wenn das Board anderthalb Sekunden lang keine Entnahme gemeldet hat, damit die Anzeigetafel nicht zwischen beiden springt.
+ - **Trainingsstatistik:** Darts, 3-Dart-Average, Triple, Bulls und 180er der Session.
+ - **Verbindungen:** Board Manager, Echtzeit und Kameras, mit den Zeichen der [Statuskarte](#verbindungen): ein gefüllter grüner Punkt, solange eine Verbindung steht, ein Ring, solange sie getrennt ist, ein Strich, solange sie nicht verfügbar ist. Ein Screenreader sagt den Zustand, etwa *Kameras: In Betrieb*. Ein Tipp öffnet die Details.
+ - **Steuerung:** Erkennung starten oder stoppen, zurücksetzen und kalibrieren. Zurücksetzen und Kalibrieren brauchen einen zweiten Tipp zur Bestätigung. Boards ohne Erkennungsschalter bekommen die Start- oder Stopp-Taste, die zum Board-Status passt.
+@@ -272,7 +273,7 @@ Wähle das nächste Spiel direkt am Board, ohne Handy: Tippe zwischen den Spiele
+ <img src="images/de/lobby.webp" alt="Animation: Auf dem Tablet öffnet Neues Spiel die Auswahl, Cricket wird gewählt, Sam kommt zu Alex, die Legs zum Satzgewinn steigen auf drei und das Spiel startet auf der Anzeigetafel" width="760">
+ 
+ - **Spiel:** jedes Spiel von *Übungsspiel*, gruppiert in X01, Cricket, Partyspiele und Trainingsspiele. `lobby_games` schränkt die Auswahl ein.
+-- **Spieler:** bis zu vier, bei einem Partyspiel bis zu acht, in Wurfreihenfolge. Tippe auf einen Namen, um den Spieler hinzuzufügen, auf ▲ und ▼, um ihn zu verschieben, und auf ✕, um ihn zu entfernen. Die Namen kommen aus den Spielerprofilen und den Namensfeldern der Spieler; Spieler, die [mit einer Person verknüpft](entities.de.md#spieler-mit-einer-person-verknüpfen-homedartslink_player) sind, die zu Hause ist, stehen vorn, mit ihrem Bild und ⌂. Tippe einen neuen Namen ein oder füge einen Gast ohne Namen hinzu; ein getippter Name kommt so hinein, wie die Integration ihn behält, ohne geschweifte Klammern, Prozentzeichen und Rauten (*Tom #2* spielt als *Tom 2*), und nur einmal, gleich in welcher Groß- und Kleinschreibung (*WEISS* ist *Weiß*). Ist niemand gewählt, wirft ein Spieler ohne Namen. Bei X01 und den Cricket-Spielen setzt *+ Bot* den [Bot](entities.de.md#bot) nach den Spielern dazu, mit Stärke 60; − und + ändern seine Stärke in Zehnerschritten von 20 bis 120, und ✕ schickt ihn nach Hause. Mit dem Bot spielen bis zu drei Spieler. Killer braucht zwei Spieler; Trainingsspiele nehmen nur den ersten Spieler. Bei X01 stellen − und + neben einem Spieler eigene [Startpunkte](games.de.md#startpunkte-handicap) in Schritten von 100 ein, von 101 bis 1001.
++- **Spieler:** bis zu vier, bei einem Partyspiel bis zu acht, in Wurfreihenfolge. Tippe auf einen Namen, um den Spieler hinzuzufügen, auf ▲ und ▼, um ihn zu verschieben, und auf ✕, um ihn zu entfernen. Die Namen kommen aus den Spielerprofilen und den Namensfeldern der Spieler; Spieler, die [mit einer Person verknüpft](entities.de.md#spieler-mit-einer-person-verknüpfen-homedartslink_player) sind, die zu Hause ist, stehen vorn, mit ihrem Bild und ⌂. Tippen ins Namensfeld sucht unter den Spielern, die HomeDarts kennt: Nur die, deren Name das Getippte enthält, bleiben angeboten, gleich in welcher Groß- und Kleinschreibung, und ein Tipp fügt einen hinzu; ein bekannter Name, ganz getippt, behält seine Schreibweise, und ein Name, den niemand hat, kommt als neuer Spieler hinein. Einen Gast ohne Namen fügt *+ Gast* hinzu; ein getippter Name kommt so hinein, wie die Integration ihn behält, ohne geschweifte Klammern, Prozentzeichen und Rauten (*Tom #2* spielt als *Tom 2*), und nur einmal, gleich in welcher Groß- und Kleinschreibung (*WEISS* ist *Weiß*). Ist niemand gewählt, wirft ein Spieler ohne Namen. Bei X01 und den Cricket-Spielen setzt *+ Bot* den [Bot](entities.de.md#bot) nach den Spielern dazu, mit Stärke 60; − und + ändern seine Stärke in Zehnerschritten von 20 bis 120, und ✕ schickt ihn nach Hause. Mit dem Bot spielen bis zu drei Spieler. Killer braucht zwei Spieler; Trainingsspiele nehmen nur den ersten Spieler. Bei X01 stellen − und + neben einem Spieler eigene [Startpunkte](games.de.md#startpunkte-handicap) in Schritten von 100 ein, von 101 bis 1001, und in einem Match der ersten vier Spieler zeigt der Knopf daneben ihren Out-Modus in zwei kurzen Zeilen, *Out* über *wie Spiel*, *Straight*, *Double* oder *Master*; ein Tipp ändert ihn. Die Knöpfe eines Spielers haben eine Höhe und halten ihre Wörter in einer Zeile; auf einem Handy kommen die Pfeile und ✕ in eine eigene Zeile.
+ - **Format:** Legs zum Satzgewinn und Sätze zum Sieg, für ein Match mehrerer Spieler.
+ - **Optionen:** bei X01 der In- und Out-Modus, *Straight*, *Double* oder *Master*, der Bull-Modus *25/50* oder *50/50* und *Maximale Runden* in Stufen bis 50, bei einem Turnier nur Straight oder Double In und Out; und das Ausbullen für ein Match, mit Ausbullen nach Abstand, wo das Board es anbietet. Mit vier Spielern bei X01 oder einem Cricket-Spiel spielt *Teams* Spieler 1 und 3 gegen 2 und 4. Bei X01 rechnet *Fairer Start* die [Startpunkte](games.de.md#fairer-start) aus den Averages aus.
+ - **Start:** startet das Spiel mit [`homedarts.start_game`](entities.de.md#übungsspiel-starten-homedartsstart_game), und die Anzeigetafel zeigt es, sobald die Integration es gestartet hat. Lehnt die Integration den Start ab, bleibt die Auswahl mit ihren Spielern offen und zeigt über der Taste, warum. Ist die Erkennung gestoppt, schaltet der Start sie ein, sobald das Spiel läuft, denn ohne sie zählt kein Dart; die Auswahl sagt es vorher über der Taste. Die Starttaste bleibt am unteren Bildschirmrand, während die Seite scrollt. Während eines Spiels beendet *Spiel beenden* es nach einem zweiten Tippen.
+@@ -289,6 +290,7 @@ Die Darts der Aufnahme unten sind Tasten, solange `corrections` an ist, und das
+ 
+ <img src="images/de/correct-dart.webp" alt="Animation: Die Anzeigetafel zeigt T20, S20 und T20 für 140; ein Tipp auf den zweiten Dart öffnet das Tastenfeld, ein Tipp auf T und auf 20 korrigiert ihn, und die Aufnahme zeigt 180" width="760">
+ 
++- **Übersehenen Dart nachtragen:** Solange die Aufnahme weniger als drei Darts hat, zeigt ihr erster leerer Dart ein Plus. Ein Tipp öffnet das Tastenfeld mit den Tasten und der Scheibe, für einen Dart, den die Kameras übersehen haben, und [`homedarts.throw_dart`](entities.de.md#dart-eingeben-homedartsthrow_dart) fügt ihn zwischen den Darts ein, die das Board davor und danach erkennt, auch bei ausgeschalteter *Übungsspiel manuelle Eingabe*. Ein zweiter Tipp auf das Plus oder *Abbrechen* schließt das Tastenfeld. Zwischen den Spielen, während der Bot wirft, solange das Tastenfeld zu sehen ist, und mit `corrections: false` gibt es kein Plus.
+ - **Dart korrigieren:** Tippe auf einen Dart, den das Board falsch erkannt hat. Ein Tastenfeld öffnet sich mit S, D und T, den Zahlen 1 bis 20, 25, Bull und Fehlwurf; S, D oder T steht auf dem Feld des Darts. Tippe den Multiplikator und dann die Zahl, oder 25, Bull oder Fehlwurf, und [`homedarts.correct_dart`](entities.de.md#dart-korrigieren-homedartscorrect_dart) legt den Dart dorthin. Restpunkte und Aufnahme folgen sofort. Ein zweiter Tipp auf den Dart oder *Abbrechen* schließt das Tastenfeld. Die Darts des Bots lassen sich nicht korrigieren.
+ - **Wo der Dart steckt:** *Tasten | Scheibe* oben im Tastenfeld wechselt von den Tasten zur Scheibe. Tippe die Stelle an, an der der Dart steckt: Das Feld ergibt sich daraus, und der Dart wird dort in den [Dart-Positionen](how-it-works.de.md#dart-positionen) gespeichert. Der gestrichelte Ring zeigt, wo das Board den Dart gesehen hat. Ein mit den Tasten korrigierter Dart hat keine Position, weil das Board auch die Stelle falsch gesehen hat. Die Scheibe bleibt die Ansicht des Tastenfelds, bis du *Tasten* wählst, und das Tastenfeld für die Eingabe nutzt sie auch.
+ 
+@@ -498,7 +500,7 @@ Statt die Karten selbst anzuordnen, kann die Integration ein komplettes Dashboar
  1. Öffne **Einstellungen → Dashboards → Dashboard hinzufügen**.
  2. Wähle **HomeDarts**.
  
@@ -4073,7 +4585,7 @@ index ceb6c01..9b3aa28 100644
  
  | Ansicht | Tab | Inhalt |
  | --- | --- | --- |
-@@ -508,6 +508,7 @@ Pro Board entstehen bis zu sechs Ansichten in den Tabs und das Stream-Overlay. S
+@@ -508,6 +510,7 @@ Pro Board entstehen bis zu sechs Ansichten in den Tabs und das Stream-Overlay. S
  | **Spieler** | Personengruppe, `mdi:account-group` | Die [Spielerkarte](#spielerkarte) und die [Bestenliste](#bestenliste), sobald der erste benannte Spieler ein Profil hat |
  | **Spieleinstellungen** | Schieberegler, `mdi:tune-variant` | Die Steuerung des Übungsspiels mit Teams und den Optionen für Golf, Count-Up, Bermuda, Round the World und Gotcha, die Spielernamen, ihre Startpunkte und das [Turnier](entities.de.md#turniere) mit seinen Einstellungen und Tasten, für alles, was die Spielauswahl der Anzeigetafel nicht einstellt |
  | **Board** | Herz mit Pulslinie, `mdi:heart-pulse` | Der Board-Status, die Board-Einstellungen, das Board-Manager-Update, der Anteil der Darts, die das Board korrigiert hat, und auf Board Manager 2 sein *Kalibrierungsproblem* und seine *Kalibrierungsabweichung*; eine [Dartscheibe ohne Autodarts](without-autodarts.de.md) hat diese Ansicht nicht |
@@ -4082,10 +4594,35 @@ index ceb6c01..9b3aa28 100644
  
  | Zum Spielen | Spieler, Einstellungen und Board |
 diff --git a/docs/cards.md b/docs/cards.md
-index f52fee9..b5bff26 100644
+index f52fee9..a23e440 100644
 --- a/docs/cards.md
 +++ b/docs/cards.md
-@@ -498,7 +498,7 @@ Instead of arranging the cards yourself, let the integration build a whole dashb
+@@ -36,6 +36,7 @@ The guides show the cards at work: [games and rules](games.md), [scoreboard at t
+   - Hit beds blink in the highlight color.
+   - Numbered markers show where each dart landed.
+   - The board glows in the detection status color of your theme: green (success) when ready, amber during a takeout, orange (warning) when stopped, purple while calibrating, red (error) when offline or when a camera has a problem.
++  - A hand at the board that the cameras see and lose several times a second keeps the takeout on every card with the status: it shows at once, and *Ready* comes back only once the board read no takeout for a second and a half, so the scoreboard doesn't jump between the two.
+ - **Training statistics:** darts, 3-dart average, triples, bulls and 180s of the session.
+ - **Connections:** Board Manager, realtime and cameras, with the marks of the [status card](#connections): a filled green dot while a link is up, a ring while it is down, a dash while it is unavailable. A screen reader says the state, such as *Cameras: Running*. Tap a chip for details.
+ - **Controls:** start or stop detection, reset detection and calibrate. Resetting and calibrating need a second tap to confirm. Boards without a detection switch get the start or stop button that fits the board status.
+@@ -272,7 +273,7 @@ Choose the next game at the board, without a phone: tap **New game** below the s
+ <img src="images/en/lobby.webp" alt="Animation: on the tablet, New game opens the screen, Cricket is chosen, Sam joins Alex, the legs to win a set go up to three and the game starts on the scoreboard" width="760">
+ 
+ - **Game:** every game of *Practice game*, grouped into X01, Cricket, party games and training games. `lobby_games` limits the choice.
+-- **Players:** up to four, in a party game up to eight, in throwing order. Tap a name to add the player, ▲ and ▼ to move them, ✕ to remove them. The names come from the player profiles and the player name fields; players [linked to a person](entities.md#link-a-player-to-a-person-homedartslink_player) who is at home come first, with their picture and ⌂. Type a new name, or add a guest without one; a typed name goes in as the integration keeps it, without curly brackets, percent or number signs (*Tom #2* plays as *Tom 2*), and once in any upper and lower case (*WEISS* is *Weiß*). With nobody chosen, one player without a name throws. In X01 and the Cricket games, *+ Bot* seats the [bot](entities.md#bot) after the players, at level 60; − and + change its level in steps of 10, from 20 to 120, and ✕ sends it home. With the bot, up to three players play. Killer needs two players; training games take the first player only. In X01, − and + beside a player set a [start score](games.md#start-scores-handicap) of their own in steps of 100, from 101 to 1001.
++- **Players:** up to four, in a party game up to eight, in throwing order. Tap a name to add the player, ▲ and ▼ to move them, ✕ to remove them. The names come from the player profiles and the player name fields; players [linked to a person](entities.md#link-a-player-to-a-person-homedartslink_player) who is at home come first, with their picture and ⌂. Typing in the name field searches the players HomeDarts knows: only those whose name holds what is typed stay offered, in any upper and lower case, and a tap adds one; a known name typed in full keeps its spelling, and a name nobody has goes in as a new player. Add a guest without a name with *+ Guest*; a typed name goes in as the integration keeps it, without curly brackets, percent or number signs (*Tom #2* plays as *Tom 2*), and once in any upper and lower case (*WEISS* is *Weiß*). With nobody chosen, one player without a name throws. In X01 and the Cricket games, *+ Bot* seats the [bot](entities.md#bot) after the players, at level 60; − and + change its level in steps of 10, from 20 to 120, and ✕ sends it home. With the bot, up to three players play. Killer needs two players; training games take the first player only. In X01, − and + beside a player set a [start score](games.md#start-scores-handicap) of their own in steps of 100, from 101 to 1001, and in a match of the first four players the button beside it shows their Out mode in two short lines, *Out* above *as game*, *Straight*, *Double* or *Master*; a tap changes it. The buttons of a player share one height and keep their words on one line; on a phone the arrows and ✕ go to a line of their own.
+ - **Format:** legs to win a set and sets to win, for a match of several players.
+ - **Options:** for X01 the in and out mode, *Straight*, *Double* or *Master*, the bull mode *25/50* or *50/50* and *Max rounds* in steps up to 50, a tournament straight or double in and out alone; and the bull-off for a match, with bull-off by distance where the board offers it. With four players of X01 or a Cricket game, *Teams* plays 1 and 3 against 2 and 4. In X01, *Fair start* works the [start scores](games.md#fair-start) out from the averages.
+ - **Start:** starts the game with [`homedarts.start_game`](entities.md#start-a-practice-game-homedartsstart_game), and the scoreboard shows it as soon as the integration started it. If the integration refuses the start, the screen stays with its players and shows why above the button. If detection is stopped, the start switches it on once the game started, because no dart counts without it; the screen says so above the button. The start stays at the bottom of the screen while the page scrolls. During a game, *End game* stops it after a second tap.
+@@ -289,6 +290,7 @@ The darts of the visit along the bottom are buttons while `corrections` is on, w
+ 
+ <img src="images/en/correct-dart.webp" alt="Animation: the scoreboard shows T20, S20 and T20 for 140; a tap on the second dart opens the pad, a tap on T and on 20 corrects it, and the visit reads 180" width="760">
+ 
++- **Add a missed dart:** while the visit has fewer than three darts, its first empty dart shows a plus. A tap opens the pad with the keys and the board, for a dart the cameras missed, and it goes in with [`homedarts.throw_dart`](entities.md#enter-a-dart-homedartsthrow_dart), among the darts the board detects before and after it, also with *Practice manual entry* off. A second tap on the plus, or *Cancel*, closes the pad. The plus stays away between games, while the bot throws, while the keypad shows, and with `corrections: false`.
+ - **Correct a dart:** tap a dart the board read wrong. A pad opens with S, D and T, the numbers 1 to 20, 25, Bull and Miss; S, D or T is set to the dart's bed. Tap the multiplier, then the number, or 25, Bull or Miss, and [`homedarts.correct_dart`](entities.md#correct-a-dart-homedartscorrect_dart) puts the dart there. The remaining score and the visit follow at once. A second tap on the dart, or *Cancel*, closes the pad. The bot's darts cannot be corrected.
+ - **Where the dart is:** *Keys | Board* at the top of the pad switches from the keys to the board. Tap the spot where the dart is: the bed follows from it, and the dart is logged there in the [dart positions](how-it-works.md#dart-positions). The dashed ring shows where the board saw the dart. A dart corrected with the keys has no position, because the board misread the spot as well. The board stays the pad's view until *Keys* is chosen, and the keypad uses it too.
+ 
+@@ -498,7 +500,7 @@ Instead of arranging the cards yourself, let the integration build a whole dashb
  1. Go to **Settings → Dashboards → Add dashboard**.
  2. Choose **HomeDarts**.
  
@@ -4094,7 +4631,7 @@ index f52fee9..b5bff26 100644
  
  | View | Tab | Contents |
  | --- | --- | --- |
-@@ -508,6 +508,7 @@ For every board, the dashboard gets up to six views in its tabs and the stream o
+@@ -508,6 +510,7 @@ For every board, the dashboard gets up to six views in its tabs and the stream o
  | **Players** | Group of people, `mdi:account-group` | The [players card](#players-card) and the [leaderboard](#leaderboard-card), once the first named player has a profile |
  | **Game settings** | Sliders, `mdi:tune-variant` | The practice game controls with teams and the Golf, Count-Up, Bermuda, Round the World and Gotcha options, the player names, their start scores and the [tournament](entities.md#tournaments) with its settings and buttons, for what the scoreboard's new game screen leaves out |
  | **Board** | Heart with a pulse line, `mdi:heart-pulse` | The board status card, the board settings, the Board Manager update, the share of darts the board corrected and, on Board Manager 2, its *Calibration problem* and *Calibration error*; a [dartboard without Autodarts](without-autodarts.md) has no such view |
@@ -4103,9 +4640,45 @@ index f52fee9..b5bff26 100644
  
  | For playing | Players, settings and the board |
 diff --git a/docs/entities.de.md b/docs/entities.de.md
-index db3e8b2..f682f29 100644
+index db3e8b2..023699f 100644
 --- a/docs/entities.de.md
 +++ b/docs/entities.de.md
+@@ -252,7 +252,7 @@ Spiele X01, [Cricket](#cricket) oder ein [Partyspiel](#partyspiele) am lokalen B
+ | Übungsspiel Bermuda halbieren ohne Treffer | Schalter, *Konfiguration* | Ob eine Aufnahme ohne Treffer bei [Bermuda](#partyspiele) die Punkte halbiert, wie bei play.autodarts.io; standardmäßig an. Eine Änderung startet ein Bermuda neu. |
+ | Übungsspiel Round-the-World-Reihenfolge | Auswahl, *Konfiguration* | Die Reihenfolge von [Round the World](#partyspiele) vor dem Bull: `ascending` (1 bis 20, die Vorgabe), `descending` (20 bis 1) oder `random`, in jedem Leg neu. Eine Änderung startet ein Round the World neu. |
+ | Übungsspiel Gotcha-Zielpunktzahl | Zahl, *Konfiguration* | 101–1001, die Punktzahl, bis zu der [Gotcha](#partyspiele) zählt; standardmäßig `301`. Eine Änderung startet ein Gotcha neu; das Leg endet, wie es *Übungsspiel Out-Modus* verlangt. |
+-| Übungsspiel manuelle Eingabe | Schalter, *Konfiguration* | Darts lassen sich [von Hand eingeben](#korrekturen-und-von-hand-eingegebene-darts), mit [`homedarts.throw_dart`](#dart-eingeben-homedartsthrow_dart) oder dem Tastenfeld der Anzeigetafel. Standardmäßig aus. |
++| Übungsspiel manuelle Eingabe | Schalter, *Konfiguration* | Die Anzeigetafel zeigt ihr [Tastenfeld](cards.de.md#darts-korrigieren-und-eingeben) für [von Hand eingegebene](#korrekturen-und-von-hand-eingegebene-darts) Darts, und [`homedarts.enter_visit`](#aufnahmepunkte-eingeben-homedartsenter_visit) nimmt eine Aufnahme mit ihren Punkten. Ein einzelner Dart, den das Board übersehen hat, geht auch ohne. Standardmäßig aus. |
+ | Übungsspiel Bot-Stärke | Zahl, *Konfiguration* | Der 3-Dart-Average, den der [Bot](#bot) spielt, 20–120; `0`, der Standard, spielt ohne Bot. Eine Änderung startet ein neues Match. |
+ | Übungsspiel Bot-Pause | Zahl, *Konfiguration* | Sekunden vor jedem Dart des Bots und bevor seine Aufnahme endet, 0–10 in Schritten von 0,5; standardmäßig `2`. |
+ 
+@@ -274,7 +274,7 @@ Spiele X01, [Cricket](#cricket) oder ein [Partyspiel](#partyspiele) am lokalen B
+ <img src="images/de/correct-dart.webp" alt="Animation: Die Anzeigetafel zeigt T20, S20 und T20 für 140; ein Tipp auf den zweiten Dart öffnet das Tastenfeld, ein Tipp auf T und auf 20 korrigiert ihn, und die Aufnahme zeigt 180" width="760">
+ 
+ - **Dart korrigieren:** Erkennt das Board einen Dart falsch, legt [`homedarts.correct_dart`](#dart-korrigieren-homedartscorrect_dart) oder ein Tipp auf den Dart auf der [Anzeigetafel](cards.de.md#darts-korrigieren-und-eingeben) ihn ins richtige Feld. Übungsspiel und Trainingssession zählen den korrigierten Dart sofort: Restpunkte, Überwerfen oder Sieg, die Marks und die Statistik folgen. Das Board behält seine eigene Erkennung; die Korrektur gilt, bis die Darts gezogen sind oder das Board den Dart selbst korrigiert. `dart_corrected` meldet sie mit `previous` und `manual`. Ein Dart, der in ein anderes Feld korrigiert wird, hat keine Position, weil das Board auch die Stelle falsch gesehen hat, außer die Korrektur sagt, wo er steckt: die Ansicht *Scheibe* im Tastenfeld der Anzeigetafel oder `x` und `y` der Aktion.
+-- **Dart eingeben:** Ist *Übungsspiel manuelle Eingabe* an, fügen [`homedarts.throw_dart`](#dart-eingeben-homedartsthrow_dart) oder das Tastenfeld der Anzeigetafel einen Dart hinzu, den das Board übersehen hat, oder die Darts eines Spielers ohne Kameras, als hätte das Board ihn erkannt, markiert mit `manual`. Die Erkennung muss nicht laufen: Ist sie gestoppt, bilden die eingegebenen Darts die Aufnahme allein. Eine [Dartscheibe ohne Autodarts](without-autodarts.de.md) hat keinen Schalter dafür, weil alle ihre Darts eingegeben werden.
++- **Dart eingeben:** [`homedarts.throw_dart`](#dart-eingeben-homedartsthrow_dart), ein Tipp auf einen leeren Dart der Aufnahme auf der Anzeigetafel oder ihr Tastenfeld bei eingeschalteter *Übungsspiel manuelle Eingabe* fügen einen Dart hinzu, den das Board übersehen hat, oder die Darts eines Spielers ohne Kameras, als hätte das Board ihn erkannt, markiert mit `manual`. Er steht zwischen den Darts, die das Board davor und danach erkennt, und geht auch bei ausgeschalteter *Übungsspiel manuelle Eingabe*. Die Erkennung muss nicht laufen: Ist sie gestoppt, bilden die eingegebenen Darts die Aufnahme allein. Eine [Dartscheibe ohne Autodarts](without-autodarts.de.md) hat keinen Schalter dafür, weil alle ihre Darts eingegeben werden.
+ - **Weitergeben:** [`homedarts.next_player`](#weitergeben-homedartsnext_player) beendet die Aufnahme, ohne die Darts zu ziehen. Die Darts im Board gehören zu keiner Aufnahme, bis sie gezogen sind, und neue Darts zählen für den nächsten Spieler. Ohne Darts setzt der Spieler am Board in X01, den Cricket- und den Partyspielen aus; ein Aussetzen, das die letzte Runde eines Partyspiels beendet, verbucht Leg und Match wie eine Aufnahme mit Darts.
+ - **Aufnahme zurücknehmen:** Wurden die Darts gezogen, bevor jemand die falsche Erkennung bemerkt hat, nimmt [`homedarts.undo_visit`](#aufnahme-zurücknehmen-homedartsundo_visit) die letzte Aufnahme zurück: Das Spiel kehrt zum Stand davor zurück, auch nach einem gewonnenen Leg, und die Darts der Aufnahme verlassen die Trainingssummen und werden wieder die aktuelle Aufnahme, um sie zu korrigieren und die Aufnahme mit *Nächster Spieler* zu beenden. Die Bestleistungen, der Fortschritt der Spieler, der Wochenbericht und der Trainingskalender kehren mit zurück, damit die Aufnahme einmal zählt, wenn sie erneut endet. Aufnahmen des [Bots](#bot) danach werden mit zurückgenommen. `visit_undone` meldet es.
+ 
+@@ -742,7 +742,7 @@ Die Aktion bricht mit einer klaren Meldung ab, die bei einem unbekannten Feld di
+ 
+ ### Dart eingeben: `homedarts.throw_dart`
+ 
+-Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert mit `manual`: einen Dart, den das Board übersehen hat, oder die Darts eines Spielers ohne Kameras. Braucht *Übungsspiel manuelle Eingabe*.
++Fügt der aktuellen Aufnahme einen Dart hinzu, als hätte das Board ihn erkannt, markiert mit `manual`: einen Dart, den das Board übersehen hat, oder die Darts eines Spielers ohne Kameras. Das geht auch bei ausgeschalteter *Übungsspiel manuelle Eingabe*.
+ 
+ | Feld | Werte | Beschreibung |
+ | --- | --- | --- |
+@@ -757,7 +757,7 @@ data:
+   segment: D16
+ ```
+ 
+-Die Aktion bricht mit einer klaren Meldung ab, wenn das Feld unbekannt ist, wenn weder Feld noch eine vollständige Position zwischen -3 und 3 angegeben ist, wenn das Feld nicht das Feld an der Position ist, wenn die manuelle Eingabe aus ist, wenn die Aufnahme schon drei Darts hat, solange der Bot am Board ist oder wenn `player` nicht am Board ist.
++Die Aktion bricht mit einer klaren Meldung ab, wenn das Feld unbekannt ist, wenn weder Feld noch eine vollständige Position zwischen -3 und 3 angegeben ist, wenn das Feld nicht das Feld an der Position ist, wenn die Aufnahme schon drei Darts hat, solange der Bot am Board ist oder wenn `player` nicht am Board ist.
+ 
+ **Antwort:** Mit `response_variable` antwortet die Aktion, statt abzubrechen, damit ein Sprachassistent sagen kann, was passiert ist: `entered` ist `true`, und `message` nennt das Feld, in X01 mit dem Rest, einem Überwerfen oder dem Game Shot, etwa „Triple 20, noch 441.“ oder „Doppel 20. Game shot!“; oder `entered` ist `false`, und `message` sagt, warum, in der Sprache von Home Assistant. Der Blueprint [Enter darts by voice](automations.de.md#enter-darts-by-voice) spricht die Nachricht aus.
+ 
 @@ -810,9 +810,24 @@ action: homedarts.next_player
  
  Nimmt `config_entry_id`, wenn es mehr als ein Board gibt. **Antwort:** Mit `response_variable` sagen `passed` und eine `message`, wer jetzt wirft, in X01, was er braucht, etwa „Sam, du brauchst 501.“, und nach einem Game Shot das Leg oder das Match.
@@ -4133,9 +4706,45 @@ index db3e8b2..f682f29 100644
  ```yaml
  action: homedarts.undo_visit
 diff --git a/docs/entities.md b/docs/entities.md
-index b84a186..5b90a77 100644
+index b84a186..bac9d67 100644
 --- a/docs/entities.md
 +++ b/docs/entities.md
+@@ -252,7 +252,7 @@ Play X01, [Cricket](#cricket) or a [party game](#party-games) on the local board
+ | Practice Bermuda halving on a miss | Switch, *Configuration* | Whether a visit without a hit halves the points in [Bermuda](#party-games), as on play.autodarts.io; on by default. A change starts a game of Bermuda anew. |
+ | Practice Round the World order | Select, *Configuration* | The order of [Round the World](#party-games) before the bull: `ascending` (1 to 20, the default), `descending` (20 to 1) or `random`, new for every leg. A change starts a game of Round the World anew. |
+ | Practice Gotcha target score | Number, *Configuration* | 101–1001, the score [Gotcha](#party-games) counts up to; `301` by default. A change starts a game of Gotcha anew; the leg ends as *Practice out mode* asks. |
+-| Practice manual entry | Switch, *Configuration* | Darts can be [entered by hand](#corrections-and-darts-entered-by-hand), with [`homedarts.throw_dart`](#enter-a-dart-homedartsthrow_dart) or the scoreboard's keypad. Off by default. |
++| Practice manual entry | Switch, *Configuration* | The scoreboard shows its [keypad](cards.md#correcting-and-entering-darts) for darts [entered by hand](#corrections-and-darts-entered-by-hand), and [`homedarts.enter_visit`](#enter-a-visits-score-homedartsenter_visit) takes a visit by its score. A single dart the board missed goes in without it. Off by default. |
+ | Practice bot level | Number, *Configuration* | The 3-dart average the [bot](#bot) plays, 20–120; `0`, the default, plays without the bot. A change starts a new match. |
+ | Practice bot delay | Number, *Configuration* | Seconds before each of the bot's darts and before its visit ends, 0–10 in steps of 0.5; `2` by default. |
+ 
+@@ -274,7 +274,7 @@ Play X01, [Cricket](#cricket) or a [party game](#party-games) on the local board
+ <img src="images/en/correct-dart.webp" alt="Animation: the scoreboard shows T20, S20 and T20 for 140; a tap on the second dart opens the pad, a tap on T and on 20 corrects it, and the visit reads 180" width="760">
+ 
+ - **Correct a dart:** when the board reads a dart wrong, [`homedarts.correct_dart`](#correct-a-dart-homedartscorrect_dart) or a tap on the dart on the [scoreboard](cards.md#correcting-and-entering-darts) puts it into the right bed. The practice game and the training session count the corrected dart at once: the remaining score, a bust or a win, the marks and the statistics follow. The board keeps its own reading; the correction holds until the darts are pulled or until the board corrects the dart itself. `dart_corrected` announces it with `previous` and `manual`. A dart corrected into another bed has no position, because the board misread the spot as well, unless the correction says where it is: the *Board* view of the scoreboard's pad, or `x` and `y` of the action.
+-- **Enter a dart:** with *Practice manual entry* on, [`homedarts.throw_dart`](#enter-a-dart-homedartsthrow_dart) or the scoreboard's keypad adds a dart the board missed, or the darts of a player without cameras, as if the board had detected it, marked `manual`. The detection need not run: while it is stopped, the darts entered make the visit on their own. A [dartboard without Autodarts](without-autodarts.md) has no switch for it, because all its darts are entered.
++- **Enter a dart:** [`homedarts.throw_dart`](#enter-a-dart-homedartsthrow_dart), a tap on an empty dart of the visit on the scoreboard, or its keypad with *Practice manual entry* on, adds a dart the board missed, or the darts of a player without cameras, as if the board had detected it, marked `manual`. It takes its place among the darts the board detects before and after it, and works with *Practice manual entry* off, too. The detection need not run: while it is stopped, the darts entered make the visit on their own. A [dartboard without Autodarts](without-autodarts.md) has no switch for it, because all its darts are entered.
+ - **Next player:** [`homedarts.next_player`](#pass-the-turn-homedartsnext_player) ends the visit without pulling the darts. The darts in the board belong to no visit until they are pulled, and new darts count for the next player. Without darts, the player at the board passes in X01, the Cricket and the party games; a pass that ends the last round of a party game books the leg and the match like a visit with darts.
+ - **Undo a visit:** when the darts were pulled before a wrong reading was noticed, [`homedarts.undo_visit`](#undo-a-visit-homedartsundo_visit) takes the last visit back: the game returns to where it was before it, also after a won leg, and the visit's darts leave the training totals and become the current visit again, to correct them and end the visit with *Next player*. The personal bests, the players' progress, the weekly report and the training calendar return with it, so the visit counts once when it ends again. Visits of the [bot](#bot) after it are taken back with it. `visit_undone` announces it.
+ 
+@@ -742,7 +742,7 @@ The action fails with a clear message, which names the accepted beds, when the b
+ 
+ ### Enter a dart: `homedarts.throw_dart`
+ 
+-Adds a dart to the current visit as if the board had detected it, marked `manual`: a dart the board missed, or the darts of a player without cameras. Needs *Practice manual entry*.
++Adds a dart to the current visit as if the board had detected it, marked `manual`: a dart the board missed, or the darts of a player without cameras. It works with *Practice manual entry* off, too.
+ 
+ | Field | Values | Description |
+ | --- | --- | --- |
+@@ -757,7 +757,7 @@ data:
+   segment: D16
+ ```
+ 
+-The action fails with a clear message when the bed is unknown, when neither a bed nor a whole position between -3 and 3 is given, when the bed is not the bed at the position, when manual entry is off, when the visit already has three darts, while the bot is at the board, or when `player` is not at the board.
++The action fails with a clear message when the bed is unknown, when neither a bed nor a whole position between -3 and 3 is given, when the bed is not the bed at the position, when the visit already has three darts, while the bot is at the board, or when `player` is not at the board.
+ 
+ **Response:** with `response_variable`, the action answers instead of failing, so a voice assistant can say what happened: `entered` is `true` and `message` names the bed, in X01 with what is left, a bust or the game shot, such as "Triple 20, 441 left." or "Double 20. Game shot!"; or `entered` is `false` and `message` says why, in the language of Home Assistant. The blueprint [Enter darts by voice](automations.md#enter-darts-by-voice) says the message.
+ 
 @@ -810,9 +810,24 @@ action: homedarts.next_player
  
  Takes `config_entry_id` when there is more than one board. **Response:** with `response_variable`, `passed` and a `message` say who throws now, in X01 what they require, such as "Sam, you require 501.", and after a game shot the leg or the match.
@@ -4162,6 +4771,32 @@ index b84a186..5b90a77 100644
  
  ```yaml
  action: homedarts.undo_visit
+diff --git a/docs/how-it-works.de.md b/docs/how-it-works.de.md
+index 5545a39..4dce294 100644
+--- a/docs/how-it-works.de.md
++++ b/docs/how-it-works.de.md
+@@ -134,7 +134,7 @@ Stellwürfe gehen auf Singles, Triples und das äußere Bull, nie auf ein Double
+ 
+ - **Die Aufnahme, wie Home Assistant sie kennt.** Übungsspiel und Trainingssession folgen den Darts des Boards zusammen mit den Korrekturen, den von Hand eingegebenen Darts und den Darts des Bots, in der Reihenfolge, in der sie kamen: Ein Dart, der nach dem zweiten Dart des Boards eingegeben wird, ist der dritte Dart der Aufnahme.
+ - **Korrekturen** gelten für Darts der aktuellen Aufnahme. Ein korrigierter Dart zählt überall in seinem neuen Feld: Restpunkte, Überwerfen und Sieg, Cricket-Marks, die Statistik und der Aufnahme-Sensor. Das Board behält seine Erkennung; korrigiert es den Dart später selbst, zählt wieder seine neue Erkennung, und eine Korrektur zurück auf die Erkennung des Boards hebt die Korrektur auf. Ein Dart, der in ein anderes Feld korrigiert wird, verliert die Position des Boards, weil das Board auch die Stelle falsch gesehen hat: Er hat keine Position, wie ein von Hand eingegebener Dart, außer die Korrektur gibt die Stelle an, an der er steckt; daraus ergibt sich dann auch das Feld. Die Darts des Bots lassen sich nicht korrigieren. Eine Korrektur zählt für die Korrekturquote der Erkennung wie eine am Board.
+-- **Von Hand eingegebene Darts** brauchen *Übungsspiel manuelle Eingabe* und eine Aufnahme mit weniger als drei Darts. Sie zählen wie erkannte Darts, für das Spiel, die Trainingssession, die Darts des Tages und die Bestleistungen, aber nicht für die Korrekturquote. Ohne Position messen sie beim Ausbullen nach Abstand nichts und zählen beim Golf als äußeres Single. Solange die Erkennung nicht läuft, bilden die eingegebenen Darts die Aufnahme allein; das Stoppen der Erkennung beendet eine Aufnahme wie immer.
++- **Von Hand eingegebene Darts** brauchen eine Aufnahme mit weniger als drei Darts und keinen Bot am Board; *Übungsspiel manuelle Eingabe* zeigt nur das Tastenfeld und erlaubt eine Aufnahme mit ihren Punkten. Ein Dart, der zwischen erkannten Darts eingegeben wird, behält seinen Platz zwischen ihnen. Sie zählen wie erkannte Darts, für das Spiel, die Trainingssession, die Darts des Tages und die Bestleistungen, aber nicht für die Korrekturquote. Ohne Position messen sie beim Ausbullen nach Abstand nichts und zählen beim Golf als äußeres Single. Solange die Erkennung nicht läuft, bilden die eingegebenen Darts die Aufnahme allein; das Stoppen der Erkennung beendet eine Aufnahme wie immer.
+ - **Nächster Spieler** beendet die Aufnahme wie eine Entnahme. Darts, die noch im Board stecken, bleiben aus jeder Aufnahme heraus, bis sie gezogen sind, auch wenn sie in beliebiger Reihenfolge gezogen werden; neue Darts daneben zählen für den nächsten Spieler. Ohne Darts in der Aufnahme setzt der Spieler am Board in X01, den Cricket- und den Partyspielen aus, und die Aufnahme zählt keine Darts. Das Aussetzen wird wie jede Aufnahme verbucht: Beendet es die letzte Runde eines Partyspiels, zählen Leg und Match für die Profile, den Fortschritt, den Wochenbericht und den Trainingskalender. Ein neues Spiel, geänderte Einstellungen oder eine neue Trainingssession beenden ebenfalls eine Aufnahme mit Darts, die von Hand oder vom Bot kamen.
+ - **Zurücknehmen** nimmt die letzte Aufnahme eines Spielers zurück, zusammen mit den Aufnahmen des Bots danach. Das Spiel kehrt zum Stand zurück, bevor diese Aufnahme verbucht wurde, mit Legs, Sätzen, dem Leg-Verlauf, den Spielerprofilen und dem Match-Verlauf; die Darts der Aufnahme verlassen die Summen der Session, die Treffer, die höchste Aufnahme und die letzten Aufnahmen und werden wieder die aktuelle Aufnahme. Der [Fortschritt](#fortschritt-der-spieler) der Spieler am Board mit seinen Erfolgen, der [Wochenbericht](#wochenbericht) und der [Trainingskalender](#trainingskalender-und-exporte) kehren ebenfalls zurück, damit die Aufnahme einmal zählt, wenn sie erneut verbucht wird; ein Wochenbericht, der dazwischen gemeldet wurde, bleibt, wie er war. Auch die Bestleistungen kehren zu den Werten vor der Aufnahme zurück, während ihre Darts Darts des Tages, der Serie und des Tagesziels bleiben. Was die Aufnahme gemeldet hat, bleibt gemeldet. Eine Aufnahme lässt sich zurücknehmen, solange kein Dart im Board steckt und sich weder das Spiel, seine Einstellungen noch die Trainingssession seitdem geändert haben; eine Aufnahme, die ein Turniermatch entschieden hat, lässt sich nicht zurücknehmen, und ein Neustart vergisst sie.
+ - **Speicher:** Korrekturen, von Hand eingegebene Darts und die zurücknehmbare Aufnahme gelten, bis die Aufnahme endet, und werden nicht gespeichert; nach einem Neustart beginnt die laufende Aufnahme wieder mit den Darts des Boards.
+diff --git a/docs/how-it-works.md b/docs/how-it-works.md
+index eb765a5..657813b 100644
+--- a/docs/how-it-works.md
++++ b/docs/how-it-works.md
+@@ -134,7 +134,7 @@ Setup darts go at singles, triples and the outer bull, never at a double; the tr
+ 
+ - **The visit as Home Assistant knows it.** The practice game and the training session follow the board's darts together with the corrections, the darts entered by hand and the bot's darts, in the order they came: a dart entered after the board's second dart is the third dart of the visit.
+ - **Corrections** apply to darts of the current visit. A corrected dart counts in its new bed everywhere: remaining score, bust and win, Cricket marks, the statistics and the visit sensor. The board keeps its reading; when it corrects the dart itself later, its new reading counts again, and a correction back to the board's reading removes the correction. A dart corrected into another bed leaves the board's position behind, as the board misread the spot too: it has no position, like a dart entered by hand, unless the correction gives the spot where it is, from which the bed follows. The bot's darts cannot be corrected. A correction counts for the detection's correction rate like one made on the board.
+-- **Darts entered by hand** need *Practice manual entry* and a visit with fewer than three darts. They count like detected darts, for the game, the training session, the daily darts and the records, but not for the correction rate. Without a position, they measure nothing in a bull-off by distance and count as outer singles in Golf. While the detection does not run, the darts entered make the visit on their own; stopping the detection ends a visit, as always.
++- **Darts entered by hand** need a visit with fewer than three darts and no bot at the board; *Practice manual entry* only shows the keypad and allows a visit by its score. A dart entered between darts the board detects keeps its place among them. They count like detected darts, for the game, the training session, the daily darts and the records, but not for the correction rate. Without a position, they measure nothing in a bull-off by distance and count as outer singles in Golf. While the detection does not run, the darts entered make the visit on their own; stopping the detection ends a visit, as always.
+ - **Next player** ends the visit like a takeout. Darts still in the board stay out of every visit until they are pulled, also when they are pulled in any order; new darts beside them count for the next player. Without darts in the visit, the player at the board passes in X01, the Cricket and the party games, and the visit counts no darts. The pass is booked like any visit: when it ends the last round of a party game, the leg and the match count for the profiles, the progress, the weekly report and the training calendar. A new game, a change of its settings or a new training session also ends a visit with darts entered by hand or by the bot.
+ - **Undo** takes back the last visit of a player, together with the bot's visits after it. The game returns to where it was before that visit was booked, including legs, sets, the leg history, the player profiles and the match history; the visit's darts leave the session totals, the hits, the highest visit and the recent visits, and become the current visit again. The [progress](#player-progress) of the players at the board with its achievements, the [weekly report](#weekly-report) and the [training calendar](#training-calendar-and-exports) return as well, so the visit counts once when it is booked again; a weekly report that was announced in between stays as it was. The personal bests return to the values before the visit, too, while its darts stay darts of the day, of the streak and of the daily goal. What the visit announced stays announced. One visit can be undone, while no dart is in the board and neither the game, its settings, nor the training session changed since; a visit that decided a tournament match cannot be undone, and a restart forgets it.
+ - **Storage:** corrections, darts entered by hand and the visit to undo live until the visit ends and are not saved; after a restart, the visit in progress starts again from the board's darts.
 diff --git a/docs/security.de.md b/docs/security.de.md
 index e16d2ec..9e4d5dd 100644
 --- a/docs/security.de.md
@@ -4619,7 +5254,7 @@ index 9c0c119..417f97c 100644
  
  test("accent and highlight colours accept only real colours", (t) => {
 diff --git a/tests/frontend/live-correct.test.mjs b/tests/frontend/live-correct.test.mjs
-index 7e40180..4e449e3 100644
+index 7e40180..ce242b1 100644
 --- a/tests/frontend/live-correct.test.mjs
 +++ b/tests/frontend/live-correct.test.mjs
 @@ -72,6 +72,13 @@ test("the darts of the visit on the live card correct with a tap, and show a pen
@@ -4636,8 +5271,57 @@ index 7e40180..4e449e3 100644
  });
  
  test("on the live card the dart goes where a tap or a finger on the pad's board puts it", () => {
+@@ -151,3 +158,48 @@ test("the live card corrects nothing of the bot, without its option or in the ed
+   assert.equal($(card, ".pad-area").hidden, false);
+   assert.deepEqual(slots(card).map(([tag]) => tag), ["button", "button", "div"]);
+ });
++
++test("on the live card the first empty dart adds a dart the cameras missed during a game", () => {
++  const game = {
++    "sensor.practice_remaining": {
++      state: "421",
++      attributes: {
++        game: 501,
++        player: 1,
++        name: "Alex",
++        scores: [
++          { player: 1, name: "Alex", remaining: 421, legs: 0, sets: 0 },
++          { player: 2, name: "Sam", remaining: 501, legs: 0, sets: 0 },
++        ],
++      },
++    },
++  };
++  const { hass, card } = setup(game);
++  assert.deepEqual(slots(card), [
++    ["button", "slot triple tappable", true],
++    ["button", "slot single latest tappable", true],
++    ["button", "slot empty add tappable", false],
++  ]);
++  const add = () => $(card, ".slot[data-add]");
++  assert.equal(add().getAttribute("aria-label"), "Add dart 3");
++  assert.equal(add().textContent.replace(/\s+/g, " ").trim(), "Dart 3 +");
++  add().click();
++  assert.equal(text(card, ".pad .section-label"), "Add dart 3");
++  assert.equal(add().classList.contains("picked"), true);
++  $(card, '[data-pad="bed"][data-value="MISS"]').click();
++  assert.deepEqual(actions(hass), [["throw_dart", { config_entry_id: ENTRY, segment: "MISS" }]]);
++  assert.equal($(card, ".pad-area").hidden, true);
++  // A tap on a dart corrects it instead; the plus opens the pad of the new dart again.
++  add().click();
++  $(card, '.slot[data-dart="1"]').click();
++  assert.equal(text(card, ".pad .section-label"), "Correct dart 1");
++  add().click();
++  assert.equal(text(card, ".pad .section-label"), "Add dart 3");
++  // A full visit has no empty dart, and the pad closes.
++  card.hass = update(hass, visit(...THROWS, dart(5, 1, { dart: 3 })));
++  assert.equal($(card, ".pad-area").hidden, true);
++  assert.equal(add() === null, true);
++  // Without a game the empty darts stay as they are.
++  const idle = setup().card;
++  assert.equal($(idle, ".slot[data-add]") === null, true);
++});
 diff --git a/tests/frontend/lobby.test.mjs b/tests/frontend/lobby.test.mjs
-index 8fbbf3b..65ffd4d 100644
+index 8fbbf3b..8bc1b6e 100644
 --- a/tests/frontend/lobby.test.mjs
 +++ b/tests/frontend/lobby.test.mjs
 @@ -169,8 +169,11 @@ test("the choice starts from what the board has set, with every name once", () =
@@ -4652,7 +5336,75 @@ index 8fbbf3b..65ffd4d 100644
      botStart: 0,
      handicap: false,
      fair_start: false,
-@@ -829,6 +832,8 @@ test("a renamed name or start score field keeps its seat, which its entity tells
+@@ -478,7 +481,7 @@ test("names are typed in, and a player can play only once and four at most", ()
+   tap(card, ".lobby-toggle");
+   const input = () => $(card, ".lobby-name");
+   assert.equal(input().getAttribute("maxlength"), "20");
+-  assert.equal(input().getAttribute("placeholder"), "Name");
++  assert.equal(input().getAttribute("placeholder"), "Find or add a name");
+   assert.equal(input().getAttribute("aria-label"), "Name of another player");
+   input().value = "Tom";
+   input().dispatchEvent(new window.Event("input", { bubbles: true }));
+@@ -509,6 +512,58 @@ test("names are typed in, and a player can play only once and four at most", ()
+   assert.deepEqual(started(hass)[0][2].players, ["Alex", "Sam", "Tom", ""]);
+ });
+ 
++test("typing a name searches the players HomeDarts knows, and a new name still goes in", () => {
++  const { hass, card } = setup();
++  tap(card, ".lobby-toggle");
++  const input = () => $(card, ".lobby-name");
++  const shown = () => $$(card, '.suggestion[data-lobby="add"]:not([hidden])').map((button) => button.dataset.value);
++  const type = (value) => {
++    input().value = value;
++    input().dispatchEvent(new window.Event("input", { bubbles: true }));
++  };
++  // Alex and Sam play already; the others are offered, the ones at home first.
++  assert.deepEqual(shown(), ["Kim", "Lea", "Player 12"]);
++  const field = input();
++  type("L");
++  // Any part of the name fits, regardless of case, and the field stays the same element.
++  assert.deepEqual(shown(), ["Lea", "Player 12"]);
++  assert.equal(input() === field, true);
++  type("le");
++  assert.deepEqual(shown(), ["Lea"]);
++  // Guests and the bot are always offered.
++  assert.equal($(card, ".suggestion.guest").hidden, false);
++  // A new render keeps the search, and the hidden players stay out of sight.
++  card._update();
++  assert.deepEqual(shown(), ["Lea"]);
++  assert.match($(card, "style").textContent, /\.lobby \.suggestion\[hidden\] \{ display: none; \}/);
++  // A tap on a player found adds them, and everybody is offered again.
++  $(card, '.suggestion[data-value="Lea"]').click();
++  assert.deepEqual(players(card), ["Alex", "Sam", "Lea"]);
++  assert.deepEqual(shown(), ["Kim", "Player 12"]);
++  // A known name typed in another case keeps its spelling; nobody fits a new name.
++  type("KIM");
++  lobbyTap(card, "add-name");
++  assert.deepEqual(players(card), ["Alex", "Sam", "Lea", "Kim"]);
++  lobbyTap(card, "remove", "3");
++  type("Tom");
++  assert.deepEqual(shown(), []);
++  lobbyTap(card, "add-name");
++  assert.deepEqual(players(card), ["Alex", "Sam", "Lea", "Tom"]);
++  assert.equal(input().value, "");
++  assert.equal(hass.calls.length, 0);
++});
++
++test("the buttons of a player in the list are tidy: one height, no wrapping, the Out mode in two short lines", () => {
++  const { card } = setup();
++  tap(card, ".lobby-toggle");
++  const out = $(card, ".lobby-out");
++  assert.equal(out.querySelector(".out-label").textContent, "Out");
++  assert.equal(out.querySelector(".out-value").textContent, "as game");
++  const css = $(card, "style").textContent;
++  assert.match(css, /\.lobby \.lobby-player button \{ min-width: 44px; min-height: 44px; padding: 0; white-space: nowrap; line-height: 1; \}/);
++  assert.match(css, /\.lobby \.lobby-player \.lobby-out \{\s+display: inline-flex; flex-direction: column;/);
++});
++
+ test("a party game takes eight players, and in X01 the others sit out", () => {
+   const { hass, card } = setup();
+   tap(card, ".lobby-toggle");
+@@ -829,6 +884,8 @@ test("a renamed name or start score field keeps its seat, which its entity tells
    field("number.dartboard_practice_start_score_player_2", "practice_start", "701", { seat: 2 });
    // A field that does not tell its seat follows the others.
    field("number.dartboard_practice_start_score_player_3", "practice_start", "0", {});
@@ -4661,7 +5413,7 @@ index 8fbbf3b..65ffd4d 100644
    const card = mount("homedarts-scoreboard-card", hass);
    tap(card, ".lobby-toggle");
    assert.deepEqual(players(card), ["Alex", "Sam", "Kim"]);
-@@ -836,9 +841,17 @@ test("a renamed name or start score field keeps its seat, which its entity tells
+@@ -836,9 +893,17 @@ test("a renamed name or start score field keeps its seat, which its entity tells
      $$(card, ".lobby-start b").map((start) => start.textContent),
      ["301", "701", "501"]
    );
@@ -4679,7 +5431,7 @@ index 8fbbf3b..65ffd4d 100644
  });
  
  test("the new game screen speaks German and names newer games as Home Assistant does", () => {
-@@ -1546,3 +1559,79 @@ test("the new game screen with a fair start and the bot's level passes axe-core'
+@@ -1546,3 +1611,79 @@ test("the new game screen with a fair start and the bot's level passes axe-core'
    assert.deepEqual(Array.from(result.violations, (rule) => rule.id), []);
    assert.ok(Array.from(result.passes, (rule) => rule.id).includes("button-name"));
  });
@@ -4782,6 +5534,19 @@ index d07b12a..bcdf4b6 100644
    assert.equal($(card, '[data-pad="undo"]').disabled, true);
    // Switched off in the card's settings, and in the preview of the card editor, it stays away.
    assert.equal($(mount("homedarts-card", hass, { keypad: false }), ".pad-area").hidden, true);
+diff --git a/tests/frontend/more-games-cards.test.mjs b/tests/frontend/more-games-cards.test.mjs
+index 994dcf4..d2f1468 100644
+--- a/tests/frontend/more-games-cards.test.mjs
++++ b/tests/frontend/more-games-cards.test.mjs
+@@ -164,7 +164,7 @@ test("a dart that counted nothing in Cricket is struck through on both cards", (
+     [
+       ["slot triple tappable", null],
+       ["slot single latest dead tappable", "Counted nothing"],
+-      ["slot empty", null],
++      ["slot empty add tappable", null],
+     ]
+   );
+   // Without corrections, the darts are no buttons and keep the hint.
 diff --git a/tests/frontend/more-players.test.mjs b/tests/frontend/more-players.test.mjs
 new file mode 100644
 index 0000000..dcb24bc
@@ -4882,7 +5647,7 @@ index 0000000..dcb24bc
 +  assert.deepEqual(order(scoreboard(10, { visit_on_top: true, show_visit: false })), ["main"]);
 +});
 diff --git a/tests/frontend/play-comfort.test.mjs b/tests/frontend/play-comfort.test.mjs
-index ede9b84..b830ed9 100644
+index ede9b84..992713f 100644
 --- a/tests/frontend/play-comfort.test.mjs
 +++ b/tests/frontend/play-comfort.test.mjs
 @@ -179,9 +179,18 @@ test("the pad corrects a dart or enters one, with the next player and the undo b
@@ -4904,7 +5669,7 @@ index ede9b84..b830ed9 100644
    pad.innerHTML = padHtml({ dart: null, multiplier: 1, undo: true, confirm: "undo", disabled: true }, { t: T });
    assert.equal(pad.querySelector(".section-label").textContent, "Enter a dart");
    assert.deepEqual(
-@@ -262,6 +271,15 @@ test("a tap on a dart of the visit corrects it", () => {
+@@ -262,12 +271,111 @@ test("a tap on a dart of the visit corrects it", () => {
    $(card, '[data-dart="3"]').click();
    $(card, '[data-pad="cancel"]').click();
    assert.equal($(card, ".pad-area").hidden, true);
@@ -4920,7 +5685,103 @@ index ede9b84..b830ed9 100644
    // A dart that left the visit closes its pad.
    $(card, '[data-dart="3"]').click();
    card.hass = update(hass, visit(...throws.slice(0, 2)));
-@@ -325,7 +343,7 @@ test("a tap on the board of the pad says where the dart is", () => {
+   assert.equal($(card, ".pad-area").hidden, true);
+ });
+ 
++test("a tap on the first empty dart adds a dart the cameras missed, also without the keypad", () => {
++  const throws = [dart(20, 3, { dart: 1 })];
++  const { hass, card } = setup({ ...visit(...throws), "switch.practice_manual_entry": "off" });
++  // Only the first empty dart takes a tap; it shows a plus and says what it does.
++  assert.deepEqual(chips(card), [
++    ["button", "dart tappable", "1"],
++    ["button", "dart empty add tappable", null],
++    ["div", "dart empty", null],
++  ]);
++  const add = () => $(card, ".visit [data-add]");
++  assert.equal(add().getAttribute("aria-label"), "Add dart 2");
++  assert.equal(add().textContent, "+");
++  assert.equal($(card, ".pad-area").hidden, true);
++  add().click();
++  assert.equal($(card, ".pad-area").hidden, false);
++  assert.equal(text(card, ".pad .section-label"), "Add dart 2");
++  assert.equal(add().classList.contains("picked"), true);
++  // The pad has the keys and the board, and Cancel, but neither Next player nor the score.
++  assert.equal($(card, '.pad [data-pad="cancel"]') !== null, true);
++  assert.equal($(card, '.pad [data-pad="next"]') === null, true);
++  assert.equal($(card, '.pad [data-pad="undo"]') === null, true);
++  assert.equal($(card, '.pad [data-pad="score"]') === null, true);
++  $(card, '[data-pad="multiplier"][data-value="2"]').click();
++  $(card, '.pad-number[data-value="D16"]').click();
++  assert.deepEqual(actions(hass), [["throw_dart", { config_entry_id: ENTRY, segment: "D16" }]]);
++  assert.equal($(card, ".pad-area").hidden, true);
++  // The next dart starts from a single again; a second tap on the plus closes the pad, and so does Cancel.
++  add().click();
++  assert.equal(text(card, '.pad [aria-pressed="true"]'), "S");
++  add().click();
++  assert.equal($(card, ".pad-area").hidden, true);
++  add().click();
++  $(card, '[data-pad="cancel"]').click();
++  assert.equal($(card, ".pad-area").hidden, true);
++  // On the board, a tap sets the dart where it is.
++  add().click();
++  $(card, '[data-pad="board"]').click();
++  tapAt(laidOut($(card, ".pad-board")), 0, 103);
++  assert.equal(actions(hass).at(-1)[0], "throw_dart");
++  assert.equal($(card, ".pad-area").hidden, true);
++  // A tap on a dart switches from adding to correcting it, and back, on the board as well.
++  add().click();
++  $(card, '[data-dart="1"]').click();
++  assert.equal(text(card, ".pad .section-label"), "Correct dart 1");
++  add().click();
++  assert.equal(text(card, ".pad .section-label"), "Add dart 2");
++  $(card, '[data-pad="keys"]').click();
++  // A pulled dart closes the pad; so does a full visit, which has no empty dart.
++  card.hass = update(hass, visit());
++  assert.equal($(card, ".pad-area").hidden, true);
++  add().click();
++  assert.equal(text(card, ".pad .section-label"), "Add dart 1");
++  card.hass = update(hass, visit(dart(20, 3, { dart: 1 }), dart(20, 3, { dart: 2 }), dart(20, 3, { dart: 3 })));
++  assert.equal($(card, ".pad-area").hidden, true);
++  assert.equal(add() === null, true);
++});
++
++test("no empty dart adds one for the bot, between games, with the keypad, without corrections or in a preview", () => {
++  // The bot at the board.
++  assert.equal($(setup(practice({ player: 2, name: null })).card, ".visit [data-add]") === null, true);
++  // A bot's dart in the visit.
++  assert.equal($(setup(visit(dart(20, 3, { dart: 1, bot: true }))).card, ".visit [data-add]") === null, true);
++  // Between games.
++  const idle = setup({ "sensor.practice_remaining": { state: "unknown", attributes: {} } }).card;
++  assert.equal($(idle, ".visit [data-add]") === null, true);
++  // The keypad enters every dart already.
++  const keypad = setup({ "switch.practice_manual_entry": "on" }, { keypad: true }).card;
++  assert.equal($(keypad, ".visit [data-add]") === null, true);
++  assert.equal(text(keypad, ".pad .section-label"), "Enter a dart");
++  assert.equal($(setup({}, { corrections: false }).card, ".visit [data-add]") === null, true);
++  // An integration without the darts of the visit.
++  const old = setup({ "sensor.local_visit_score": { state: "0", attributes: {} } }).card;
++  assert.equal($(old, ".visit [data-add]") === null, true);
++  const { hass, card } = setup();
++  card.preview = true;
++  card.hass = update(hass, { "sensor.training_darts": "1" });
++  card._update();
++  assert.equal($(card, ".visit [data-add]") === null, true);
++  card._addDart();
++  assert.equal($(card, ".pad-area").hidden, true);
++  // The new game screen takes the room of the pad, and closes it.
++  const { card: lobby } = setup({ "select.practice_game": { state: "301", attributes: { options: ["off", "301"] } } });
++  $(lobby, ".visit [data-add]").click();
++  assert.equal($(lobby, ".pad-area").hidden, false);
++  $(lobby, ".lobby-toggle").click();
++  assert.equal($(lobby, ".pad-area").hidden, true);
++  $(lobby, '[data-lobby="close"]').click();
++  assert.equal($(lobby, ".pad-area").hidden, true);
++});
++
+ // A board laid out as a square of 460 pixels at (100, 50): a pixel is a millimetre.
+ const laidOut = (element, width = 460, height = 460) => {
+   element.getBoundingClientRect = () => ({ left: 100, top: 50, width, height });
+@@ -325,7 +433,7 @@ test("a tap on the board of the pad says where the dart is", () => {
    assert.equal(pad.querySelector(".spot.seen title").textContent, "pad_seen");
    assert.deepEqual(
      [...pad.querySelectorAll(".pad-extra button")].map((button) => button.dataset.pad),
@@ -4929,7 +5790,7 @@ index ede9b84..b830ed9 100644
    );
    // While the bot throws, the board takes no taps.
    pad.innerHTML = padHtml({ dart: null, multiplier: 1, board: true, pins: [], disabled: true }, { t: T });
-@@ -644,8 +662,12 @@ test("the keypad enters darts while manual entry is on", () => {
+@@ -644,8 +752,12 @@ test("the keypad enters darts while manual entry is on", () => {
    assert.equal(text(card, ".visit .sum"), "Undo?–");
    $(card, '.visit [data-pad="undo"]').click();
    assert.deepEqual(actions(hass).at(-1), ["undo_visit", { config_entry_id: ENTRY }]);
@@ -4943,7 +5804,7 @@ index ede9b84..b830ed9 100644
  });
  
  test("while the bot throws the keypad waits, and it makes room for the other screens", () => {
-@@ -710,8 +732,17 @@ test("without the keypad, a tap on the last visit beside the darts undoes it", (
+@@ -710,8 +822,17 @@ test("without the keypad, a tap on the last visit beside the darts undoes it", (
    assert.deepEqual(actions(hass), []);
    tile().click();
    assert.deepEqual(actions(hass), [["undo_visit", { config_entry_id: ENTRY }]]);
@@ -5353,21 +6214,22 @@ index c69c1af..82ec669 100644
 +});
 diff --git a/tests/frontend/takeout-button.test.mjs b/tests/frontend/takeout-button.test.mjs
 new file mode 100644
-index 0000000..f677f81
+index 0000000..24c21f0
 --- /dev/null
 +++ b/tests/frontend/takeout-button.test.mjs
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,95 @@
 +// The button of the scoreboard that tells the board its darts are out, while it waits for them.
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +
-+import { $, READY, loadCards, makeHass, mount, update } from "./dom.mjs";
++import { $, READY, loadCards, text, makeHass, mount, update } from "./dom.mjs";
 +
-+await loadCards();
++const { holdStatus } = await loadCards();
 +
 +const button = (card) => $(card, ".takeout-done");
 +
-+test("while the board waits for its darts, a button tells it they are out", () => {
++test("while the board waits for its darts, a button tells it they are out", (t) => {
++  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
 +  const hass = makeHass({ states: READY });
 +  const card = mount("homedarts-scoreboard-card", hass);
 +  assert.equal(button(card).hidden, true);
@@ -5376,9 +6238,64 @@ index 0000000..f677f81
 +  assert.equal(button(card).hidden, false);
 +  button(card).click();
 +  assert.deepEqual(card._hass.calls.at(-1), ["button", "press", { entity_id: "button.dartboard_reset" }]);
-+  // Once the board is free again, the button goes.
++  // Once the board is free again, the button goes, a moment later.
 +  card.hass = update(card._hass, { "sensor.local_status": "Throw", "sensor.num_throws": "0" });
++  t.mock.timers.tick(1500);
 +  assert.equal(button(card).hidden, true);
++});
++
++test("a hand that the cameras see and lose keeps the takeout on the screen", (t) => {
++  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
++  const hass = makeHass({ states: READY });
++  const card = mount("homedarts-scoreboard-card", hass, { show_status: true });
++  const pill = () => text(card, ".pill");
++  assert.equal(pill(), "Ready");
++  // The takeout shows at once.
++  card.hass = update(card._hass, { "binary_sensor.hand_detected": "on" });
++  assert.equal(pill(), "Hand at the board");
++  assert.equal(button(card).hidden, false);
++  // The hand flickers several times a second: the screen stays as it is.
++  for (let flip = 0; flip < 6; flip++) {
++    t.mock.timers.tick(200);
++    card.hass = update(card._hass, { "binary_sensor.hand_detected": flip % 2 ? "on" : "off" });
++    assert.equal(pill(), "Hand at the board");
++    assert.equal(button(card).hidden, false);
++  }
++  // Ready comes back once the board read no takeout for a second and a half.
++  card.hass = update(card._hass, { "binary_sensor.hand_detected": "off" });
++  t.mock.timers.tick(1499);
++  assert.equal(pill(), "Hand at the board");
++  t.mock.timers.tick(1);
++  assert.equal(pill(), "Ready");
++  assert.equal(button(card).hidden, true);
++  // Other states, such as stopped detection, show at once.
++  card.hass = update(card._hass, { "binary_sensor.hand_detected": "on" });
++  card.hass = update(card._hass, { "sensor.local_status": "Stopped" });
++  assert.equal(pill(), "Detection stopped");
++});
++
++test("the hold of the takeout ends with the card on the page", (t) => {
++  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
++  const card = mount("homedarts-scoreboard-card", makeHass({ states: READY }));
++  card.hass = update(card._hass, { "binary_sensor.hand_detected": "on" });
++  card.hass = update(card._hass, { "binary_sensor.hand_detected": "off" });
++  card.remove();
++  // A card away from the page holds without a timer of its own.
++  card.hass = update(card._hass, { "binary_sensor.hand_detected": "on" });
++  card.hass = update(card._hass, { "binary_sensor.hand_detected": "off" });
++  assert.equal(card._statusTimer, null);
++});
++
++test("the status to show holds only the takeout, and only for a moment", () => {
++  const ready = ["ready", "status_ready"];
++  const hand = ["takeout", "status_hand"];
++  const stopped = ["stopped", "status_stopped"];
++  assert.deepEqual(holdStatus(undefined, ready, 0), { status: ready, seen: -Infinity, wait: 0 });
++  const held = holdStatus(undefined, hand, 1000);
++  assert.deepEqual(held, { status: hand, seen: 1000, wait: 0 });
++  assert.deepEqual(holdStatus(held, ready, 1400), { status: hand, seen: 1000, wait: 1100 });
++  assert.deepEqual(holdStatus(held, ready, 2500), { status: ready, seen: 1000, wait: 0 });
++  assert.deepEqual(holdStatus(held, stopped, 1100), { status: stopped, seen: 1000, wait: 0 });
 +});
 +
 +test("the button stays away when switched off, without a reset, in a preview and on a board without Autodarts", () => {
@@ -5422,10 +6339,10 @@ index 53fa68a..acaf799 100644
                  await hass.async_block_till_done()
      visits = [
 diff --git a/tests/test_games.py b/tests/test_games.py
-index 3931758..f4529c4 100644
+index 3931758..b78167b 100644
 --- a/tests/test_games.py
 +++ b/tests/test_games.py
-@@ -221,6 +221,76 @@ def test_an_undone_visit_comes_back_with_the_game_from_before_it():
+@@ -221,6 +221,75 @@ def test_an_undone_visit_comes_back_with_the_game_from_before_it():
      assert refusal(lambda: games.undo_visit(NOW)) == ("undo_unavailable", {})
  
  
@@ -5486,7 +6403,6 @@ index 3931758..f4529c4 100644
 +
 +def test_a_dart_entered_by_hand_comes_out_but_the_bots_stay():
 +    games = match("Alex")
-+    games.practice.manual_entry = True
 +    games.throw_dart(single_20())
 +    games.throw_dart(single_20())
 +    play(games, board(), source="manual")
@@ -5502,6 +6418,66 @@ index 3931758..f4529c4 100644
  def test_a_change_made_in_home_assistant_cannot_be_undone_visit_by_visit():
      games = match("Alex", "Kim")
      visit(games, T20, T20, T20)
+@@ -254,16 +323,56 @@ def test_the_next_player_pulls_no_darts_of_the_visit():
+     assert games.practice.thrower == "Kim"
+ 
+ 
+-def test_darts_entered_by_hand_need_the_keypad_and_a_visit_with_room():
++def test_darts_entered_by_hand_need_a_visit_with_room_but_no_keypad():
+     games = match("Alex", "Kim")
+-    assert refusal(lambda: games.throw_dart(single_20())) == ("manual_entry_off", {})
+-    games.practice.manual_entry = True
++    assert games.practice.manual_entry is False
+     for _ in range(3):
+         games.throw_dart(single_20())
+         play(games, board(), source="manual")
+     assert refusal(lambda: games.throw_dart(single_20())) == ("visit_full", {})
+ 
+ 
++def test_a_dart_the_cameras_missed_takes_its_place_among_the_boards_darts():
++    games = match("Alex", "Kim")
++    # The board sees the first dart, misses the second and sees the third.
++    play(games, board(T20))
++    games.throw_dart(single_20())
++    announced, data = play(games, board(T20), source="manual")
++    assert ("dart_detected", "manual") in kinds(announced)
++    announced, data = play(games, board(T20, T20))
++    assert [throw["segment"]["name"] for throw in data["throws"]] == [
++        "T20",
++        "S20",
++        "T20",
++    ]
++    assert [throw.get("manual", False) for throw in data["throws"]] == [
++        False,
++        True,
++        False,
++    ]
++    assert ("visit_thrown", "websocket") in kinds(announced)
++    assert refusal(lambda: games.throw_dart(single_20())) == ("visit_full", {})
++    # The takeout books the visit with the dart entered by hand.
++    announced = play(games, takeout(), board())[0]
++    completed = next(a for kind, a, _ in announced if kind == "visit_completed")
++    assert completed["darts"] == 3 and completed["score"] == 140
++    assert remaining(games) == [361, 501]
++    assert games.practice.thrower == "Kim"
++
++
++def test_a_visit_by_its_score_needs_manual_entry_and_never_for_the_bot():
++    games = match("Alex", bot_level=5)
++    assert refusal(lambda: games.enter_visit(board(), 60)) == ("manual_entry_off", {})
++    games.practice.manual_entry = True
++    games.enter_visit(board(), 60)
++    play(games, board(), source="manual")
++    games.manual.end_visit()
++    play(games, board(), source="manual")
++    assert games.practice.bot_up
++    assert refusal(lambda: games.enter_visit(board(), 60)) == ("bot_turn", {})
++    assert refusal(lambda: games.throw_dart(single_20())) == ("bot_turn", {})
++
++
+ def test_a_visit_entered_as_its_score_needs_an_x01_visit_without_darts_on_the_board():
+     games = BoardGames(Reports(), NOW)
+     games.practice.manual_entry = True
 diff --git a/tests/test_journal.py b/tests/test_journal.py
 index 3fda8bc..e53ed71 100644
 --- a/tests/test_journal.py
@@ -5787,10 +6763,27 @@ index c738a04..38fd6c6 100644
  
  async def test_eight_named_players_start_killer_and_x01_refuses_a_fifth(
 diff --git a/tests/test_play_comfort.py b/tests/test_play_comfort.py
-index 78cea49..a9d1fa7 100644
+index 78cea49..80b09f3 100644
 --- a/tests/test_play_comfort.py
 +++ b/tests/test_play_comfort.py
-@@ -308,6 +308,37 @@ async def test_undo_the_last_visit_to_correct_it(hass, aioclient_mock):
+@@ -130,14 +130,11 @@ async def test_corrections_that_cannot_be_made(hass, aioclient_mock):
+     assert events == []
+ 
+ 
+-async def test_darts_entered_by_hand_need_the_switch(hass, aioclient_mock):
++async def test_darts_entered_by_hand_need_no_switch(hass, aioclient_mock):
+     entry = await setup_local(hass, aioclient_mock, state=board())
+     coordinator = entry.runtime_data.local
++    # A dart the cameras missed goes in with manual entry off.
+     assert state(hass, "switch", "practice_manual_entry") == "off"
+-    with pytest.raises(ServiceValidationError) as error:
+-        await act(hass, "throw_dart", segment="T20")
+-    assert error.value.translation_key == "manual_entry_off"
+-    await switch(hass, "practice_manual_entry", True)
+     await start(hass, players=["Alex", "Lea"])
+     events = record(hass, coordinator)
+     for bed in ("T20", "T20", "bull"):
+@@ -308,6 +305,38 @@ async def test_undo_the_last_visit_to_correct_it(hass, aioclient_mock):
      assert training["visits"] == 1
  
  
@@ -5799,7 +6792,8 @@ index 78cea49..a9d1fa7 100644
 +):
 +    entry = await setup_local(hass, aioclient_mock, state=board())
 +    coordinator = entry.runtime_data.local
-+    await switch(hass, "practice_manual_entry", True)
++    # Undoing, taking a dart out and entering one need no manual entry.
++    assert state(hass, "switch", "practice_manual_entry") == "off"
 +    await start(hass, "501", players=["Alex", "Lea", "Kim"])
 +    # Alex's visit holds a miss the board read twice; Lea and Kim throw after it.
 +    receive(coordinator, board(T20), board(T20, MISS), board(T20, MISS, MISS), board())
