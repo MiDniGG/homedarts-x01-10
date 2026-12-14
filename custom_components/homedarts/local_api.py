@@ -449,7 +449,8 @@ class AutodartsLocalClient:
                 "cpu_percent": number(stats.get("cpuPercent")),
                 "memory_bytes": number(stats.get("memoryBytes")),
                 "update_available": version_text(raw.get("updateAvailable")),
-                "cloud_link": _text(raw.get("link")),
+                # Board Manager 2.2 and later name the link "cloud" instead.
+                "cloud_link": _text(raw.get("link") or raw.get("cloud")),
                 "calibrating_cameras": number(raw.get("calibratingCams")),
                 # Whether the board holds a calibration, and what it names as its
                 # blocker, such as "none", in its own words.
