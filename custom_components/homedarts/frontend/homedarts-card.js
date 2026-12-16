@@ -621,6 +621,19 @@ function formatter(kind, locale, options) {
   return cached;
 }
 
+// The cards run in every browser that loads them, also in one older than the browsers
+// they are made for: the browser of an older Chromecast, for example, comes with its
+// firmware and stays old, and Home Assistant Cast shows the scoreboard with it. Such a
+// browser lacks the newer Object.hasOwn and Array.prototype.at, so the cards ask the
+// older way (tests/frontend/browser-floor.test.mjs and old-browsers.test.mjs).
+function hasOwn(object, key) {
+  return Object.prototype.hasOwnProperty.call(object, key);
+}
+
+function lastOf(list) {
+  return list[list.length - 1];
+}
+
 // Number formats of the user profile, as Home Assistant maps them to locales.
 const NUMBER_LOCALES = {
   comma_decimal: ["en-US", "en"],
@@ -637,7 +650,7 @@ function formatNumber(hass, value, digits = 0) {
   if (locale.number_format === "none") {
     return formatter("number", "en-US", { ...options, useGrouping: false }).format(value);
   }
-  const target = Object.hasOwn(NUMBER_LOCALES, locale.number_format)
+  const target = hasOwn(NUMBER_LOCALES, locale.number_format)
     ? NUMBER_LOCALES[locale.number_format]
     : locale.language || hass?.language;
   return formatter("number", target, options).format(value);
@@ -688,7 +701,7 @@ function formatDateTime(hass, time) {
     hourCycle: twelve ? "h12" : "h23",
     ...(server && locale.time_zone !== "local" ? { timeZone: server } : {}),
   });
-  if (!Object.hasOwn(DATE_ORDERS, locale.date_format)) return format.format(moment);
+  if (!hasOwn(DATE_ORDERS, locale.date_format)) return format.format(moment);
   const order = DATE_ORDERS[locale.date_format];
   // The language's separators stay; day and month take the places of the profile's order.
   const parts = format.formatToParts(moment);
@@ -1566,7 +1579,7 @@ function offeredPlan(offer, config) {
   return !wanted || offer.drills.every((drill) => wanted.includes(drill)) ? offer : null;
 }
 
-const planName = (plan, ui) => (Object.hasOwn(PLAN_PRESETS, plan.key) ? ui.t(PLAN_PRESETS[plan.key]) : plan.name);
+const planName = (plan, ui) => (hasOwn(PLAN_PRESETS, plan.key) ? ui.t(PLAN_PRESETS[plan.key]) : plan.name);
 
 // "Step 2 of 4: Bob's 27".
 const planTitle = (plan, ui) =>
@@ -2938,7 +2951,7 @@ function lobbyChoice(board, games) {
     in_mode: inModeOf(board),
     out_mode: outModeOf(board),
     bull_mode: board.bull_mode === "50_50" ? "50_50" : "25_50",
-    max_rounds: Number.isInteger(board.max_rounds) ? Math.min(Math.max(board.max_rounds, 0), ROUND_STEPS.at(-1)) : 0,
+    max_rounds: Number.isInteger(board.max_rounds) ? Math.min(Math.max(board.max_rounds, 0), lastOf(ROUND_STEPS)) : 0,
     bull_off: board.bull_off === true,
     bull_off_distance: board.bull_off_distance === true,
     three_in_a_bed: board.three_in_a_bed !== false,
@@ -3030,7 +3043,7 @@ function fairLineup(choice) {
   }
   return {
     starts: choice.players.map((_, index) => (index < seated.length ? starts[index] : 0)),
-    botStart: bot ? starts.at(-1) : 0,
+    botStart: bot ? lastOf(starts) : 0,
   };
 }
 
@@ -3136,7 +3149,7 @@ function lobbyChange(choice, action, value) {
   } else if (action === "max_rounds") {
     // The next step up or down; a limit of the board between steps goes to its neighbours.
     const steps = index > 0 ? ROUND_STEPS.filter((step) => step > next.max_rounds) : ROUND_STEPS.filter((step) => step < next.max_rounds);
-    next.max_rounds = (index > 0 ? steps[0] : steps.at(-1)) ?? next.max_rounds;
+    next.max_rounds = (index > 0 ? steps[0] : lastOf(steps)) ?? next.max_rounds;
   } else if (action === "toggle" && [...LOBBY_OPTIONS, "third_place", "random_draw"].includes(value)) {
     next[value] = !next[value];
   } else if (action === "bot") {
@@ -3241,7 +3254,7 @@ const RULES_DOCS = {
 // card does not know.
 function lobbyRulesHtml(game, ui) {
   const key = gameGroup(game) === "x01" ? "x01" : game;
-  if (!Object.hasOwn(TEXT.en, `rules_${key}`)) return "";
+  if (!hasOwn(TEXT.en, `rules_${key}`)) return "";
   const anchor = RULES_DOCS[key] ?? key.replaceAll("_", "-");
   const [en, de] = Array.isArray(anchor) ? anchor : [anchor, anchor];
   const link = documentation([`games.html#${en}`, `de/games.html#${de}`]);
@@ -3396,7 +3409,7 @@ function lobbyHtml(choice, ui) {
       ? stepper("groups", "tournament_groups", {
           shown: grouping.groups || fill(t("tournament_auto"), { count: grouping.shown }),
           lowest: grouping.groups === 0,
-          highest: grouping.groups === grouping.options.at(-1),
+          highest: grouping.groups === lastOf(grouping.options),
         }) +
         stepper("advance", "tournament_advance", {
           shown: grouping.advance,
@@ -3430,7 +3443,7 @@ function lobbyHtml(choice, ui) {
             "max_rounds",
             1,
             "+",
-            ` aria-label="${text("lobby_increase", limit)}"${choice.max_rounds >= ROUND_STEPS.at(-1) ? " disabled" : ""}`
+            ` aria-label="${text("lobby_increase", limit)}"${choice.max_rounds >= lastOf(ROUND_STEPS) ? " disabled" : ""}`
           ) +
           `</span></div>`)
     : "";
@@ -4402,7 +4415,7 @@ function freshSlots(before, after) {
 function tournamentBracket(view, ui, fresh = new Set()) {
   const { t } = ui;
   const live = (view.status === "waiting" ? view.next : view.current)?.match ?? null;
-  const crown = view.winner ? view.bracket.filter((round) => round.stage !== "third_place").at(-1)?.stage : null;
+  const crown = view.winner ? lastOf(view.bracket.filter((round) => round.stage !== "third_place"))?.stage : null;
   const widest = Math.max(0, ...view.bracket.map((round) => round.matches.length));
   const size = widest > 8 ? " huge" : widest > 4 ? " big" : "";
   const box = (match, stage, index) => {
@@ -4748,7 +4761,7 @@ function badgesView(achievements) {
           lower: item.lower === true,
           value,
           share: measurable ? Math.min(1, Math.max(0, value / goal)) : null,
-          date: dates.at(-1) ?? null,
+          date: lastOf(dates) ?? null,
           dates,
         };
       });
@@ -4907,7 +4920,7 @@ function sparkline(values) {
   const gaps = [];
   known.slice(1).forEach((item, at) => {
     const before = known[at];
-    if (item[0] === before[0] + 1) runs.at(-1).push(item);
+    if (item[0] === before[0] + 1) lastOf(runs).push(item);
     else {
       gaps.push([before, item]);
       runs.push([item]);
@@ -4918,8 +4931,7 @@ function sparkline(values) {
     known.length === 1
       ? line([known[0], known[0]], "dot")
       : [...gaps.map((pair) => line(pair, "gap")), ...runs.filter((run) => run.length > 1).map((run) => line(run))].join("");
-  const last = values.findLastIndex((value) => value !== null);
-  const end = `${x(last)},${y(values[last])}`;
+  const end = point(lastOf(known));
   return (
     `<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">` +
     `${lines}<polyline class="dot last" points="${end} ${end}"/></svg>`
@@ -9338,7 +9350,8 @@ function createElements(Base) {
       const top = tapped?.getBoundingClientRect().top;
       const parsed = element.cloneNode(false);
       parsed.innerHTML = html;
-      element.replaceChildren(...parsed.childNodes);
+      element.textContent = "";
+      element.append(...parsed.childNodes);
       element._adHtml = html;
       if (top >= 0 && top < window.innerHeight) this._keepPlace(element, tapped.dataset.focus, top);
       if (!focus) return;
@@ -9601,7 +9614,7 @@ function createElements(Base) {
     // on the bull without a dart that has a position.
     _zoomAt(dart) {
       const darts = visitThrows(this._state("visit")).filter((item) => Number.isFinite(item.x) && Number.isFinite(item.y));
-      const at = darts.find((item) => item.dart === dart) ?? (dart === undefined ? darts.at(-1) : null);
+      const at = darts.find((item) => item.dart === dart) ?? (dart === undefined ? lastOf(darts) : null);
       if (dart !== undefined && !at) return null;
       return { scale: PAD_ZOOM, x: (at?.x ?? 0) * NORM, y: -(at?.y ?? 0) * NORM };
     }
