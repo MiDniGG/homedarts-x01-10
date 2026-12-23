@@ -41,6 +41,7 @@ import { scoreboardCard } from "./scoreboard-card.js";
 import { playersCard } from "./players-card.js";
 import { leaderboardCard } from "./leaderboard-card.js";
 import { doublesCard } from "./doubles-card.js";
+import { watchUpdates } from "./update-reload.js";
 
 // Every file of the cards, the ones that others need first; none of them imports this one. The
 // tests read the functions of the cards from here.
@@ -70,6 +71,7 @@ export * from "./scoreboard-card.js";
 export * from "./players-card.js";
 export * from "./leaderboard-card.js";
 export * from "./doubles-card.js";
+export * from "./update-reload.js";
 
 export function createElements(Base) {
   const { CardBase, PadCard } = cardBases(Base);
@@ -158,4 +160,9 @@ export async function frontendReady(timeout = 30000) {
   clearTimeout(timer);
 }
 
-if (globalThis.window?.customElements) frontendReady().then(register);
+if (globalThis.window?.customElements) {
+  frontendReady().then(() => {
+    register();
+    watchUpdates();
+  });
+}

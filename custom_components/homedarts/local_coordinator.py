@@ -84,6 +84,9 @@ STREAM_WARN_ATTEMPTS = 5
 # 2.5 seconds, so one that holds ten seconds without a hand at the board is
 # stuck, while a player who waits for the board hardly notices the delay.
 STUCK_TAKEOUT_SECONDS = 10
+# With a hand that the board sees all the while, such as one that came back right after
+# the takeout: it sees no dart until a reset, and the next player is about to throw.
+HELD_TAKEOUT_SECONDS = 5
 # Resets in a row, a period apart, before a board that stays stuck is left to
 # its player; a dart on the board allows them again.
 STUCK_TAKEOUT_RESETS = 3
@@ -323,6 +326,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         self.free_stuck_takeout = True
         self._takeout_unsub: CALLBACK_TYPE | None = None
         # Resets of a stuck takeout since the last dart on the board.
+        self._takeout_held = False
         self._takeout_resets = 0
         # A hand Board Manager 2.1 sees all the time, and the wait for it to count so.
         self._hand = HandWatch()
@@ -767,6 +771,19 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         finally:
             self._clearing = False
 
+    async def async_next_player(self) -> None:
+        """End the visit or pass; a board that waits on without darts starts afresh,
+        or it would see none of the next player."""
+        waits = not self.games.training.visit() and self._empty_takeout(self.data or {})
+        await super().async_next_player()
+        if waits:
+            try:
+                await self.client.command("reset")
+            except AutodartsApiError as err:
+                _LOGGER.debug("The board took no reset: %s", _error_name(err))
+            else:
+                await self.async_request_refresh()
+
     async def async_darts_out(self) -> None:
         """The visit ends, and the board starts afresh: it still waits for darts
         that are out already."""
@@ -893,38 +910,46 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
     # -- stuck takeouts ----------------------------------------------------------
 
     def _takeout_stuck(self, data: dict[str, Any]) -> bool:
-        """The board shows a takeout without darts and no hand at it, and the
-        switch to free such a takeout is on."""
+        """The board shows a takeout without darts, and the switch to free such a
+        takeout is on."""
+        return self.free_stuck_takeout and self._empty_takeout(data)
+
+    def _empty_takeout(self, data: dict[str, Any]) -> bool:
+        """The board shows a takeout without darts, in which it sees no dart."""
         state = data.get("local") or {}
         status = str(state.get("status", "")).lower()
         count = state.get("numThrows")
         return (
-            self.free_stuck_takeout
-            and state.get("running") is True
+            state.get("running") is True
             and status not in LIFECYCLE_STATUSES
             and "takeout in progress" in (status, str(state.get("event", "")).lower())
             and type(count) is int
             and count == 0
-            and (self.readings.get("motion") or {}).get("isHand") is not True
         )
 
     @callback
     def _watch_takeout(self, data: dict[str, Any]) -> None:
         """Time a stuck takeout from the state that first shows it; any other
-        state, a hand at the board or the switch turned off ends the wait."""
+        state or the switch turned off ends the wait. A hand at the board starts a
+        shorter one, which goes on while the hand flickers."""
         count = (data.get("local") or {}).get("numThrows")
         if type(count) is int and count > 0:
             # The board counts darts again, so a later takeout may be freed anew.
             self._takeout_resets = 0
-        if not self._takeout_stuck(data):
+        hand = self._hand_seen(self.readings.get("motion"))
+        if not self._takeout_stuck(data) or (hand and not self._takeout_held):
             self._cancel_takeout()
-        elif (
-            self._takeout_unsub is None
+        if (
+            self._takeout_stuck(data)
+            and self._takeout_unsub is None
             and self._takeout_resets < STUCK_TAKEOUT_RESETS
             and not self._shutting_down
         ):
+            self._takeout_held = hand
             self._takeout_unsub = async_call_later(
-                self.hass, STUCK_TAKEOUT_SECONDS, self._async_free_takeout
+                self.hass,
+                HELD_TAKEOUT_SECONDS if hand else STUCK_TAKEOUT_SECONDS,
+                self._async_free_takeout,
             )
 
     @callback
@@ -952,7 +977,8 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         # The wait runs on during this look: what ends it meanwhile also ends this,
         # and a wait that starts anew meanwhile has its own timer.
         waiting = self._takeout_unsub
-        hand = await self._hand_may_have_come()
+        held = self._takeout_held
+        hand = not held and await self._hand_may_have_come()
         if self._takeout_unsub is not waiting:
             return
         self._takeout_unsub = None
@@ -975,7 +1001,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
             _LOGGER.info(
                 "Board Manager kept a takeout on the empty board for %s seconds, "
                 "counting no darts; reset the board (%s of %s in a row)",
-                STUCK_TAKEOUT_SECONDS,
+                HELD_TAKEOUT_SECONDS if held else STUCK_TAKEOUT_SECONDS,
                 self._takeout_resets,
                 STUCK_TAKEOUT_RESETS,
             )

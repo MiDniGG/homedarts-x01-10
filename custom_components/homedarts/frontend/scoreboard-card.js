@@ -94,6 +94,9 @@ import {
 } from "./caller.js";
 
 // Two tiles beside each other on a narrow screen, an odd last one in the middle.
+// How long after a change of the turn a tap on the button still means the player before.
+const TURN_MS = 1000;
+
 const PAIRS = `.players:is(.n3, .n4, .n5, .n6, .n7, .n8) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .players:is(.n3, .n4, .n5, .n6, .n7, .n8) > .player:nth-child(n) { grid-column: auto / span 2; }
     .players:is(.n3, .n5, .n7) > .player:last-child { grid-column: 2 / span 2; }`;
@@ -1941,29 +1944,28 @@ export function scoreboardCard(PadCard) {
       this._update();
     }
 
-    // The button below the header: "out" while the board waits for its darts to be
-    // pulled, "next" while a player of a game is up, whatever the board saw of the darts,
-    // and null without either, or where the keypad has its own.
+    // The button below the header: "next" while a player of a game is up, whatever the board
+    // saw of the darts and whatever it waits for, "out" while it waits for its darts to be
+    // pulled otherwise, and null without either, or where the keypad has its own.
     _turnButton(status, view) {
       const c = this._config;
       if (c.takeout_button === false || this._overlay || this._manualBoard()) return null;
-      if (status === "takeout") return this._ids.reset ? "out" : null;
       const up = ["x01", "cricket", "party"].includes(view.mode) && gameState(view) === "running" && !botAtBoard(view);
-      return up && c.corrections && !this._keypad() && !this._lobby && !this._idle ? "next" : null;
+      if (up && c.corrections && !this._keypad() && !this._lobby && !this._idle) return "next";
+      return status === "takeout" && this._ids.reset ? "out" : null;
     }
 
-    // Ends the visit. One with fewer than three darts asks for a second tap, as it may
-    // still go on. With darts, the board starts afresh too, as it may have missed that
-    // they are out; without one, the player passes.
+    // Ends the visit with one tap, which undoing takes back. With darts, the board starts
+    // afresh too, as it may have missed that they are out; without one, the player passes.
+    // A tap right after the turn changed was meant for the player before.
     _nextTurn() {
-      if (this.preview) return;
+      if (this.preview || Date.now() - this._turnAt < TURN_MS) return;
       const out = this._turn === "out";
       const darts = visitThrows(this._state("visit")).filter((dart) => Number.isInteger(dart.dart)).length;
-      if (out || darts >= 3 || this._confirmed("turn")) {
-        this._pick = null;
-        this._adding = null;
-        this._call("homedarts", "next_player", { ...this._entryData(), ...(out || darts ? { darts_out: true } : {}) });
-      }
+      this._turnAt = Date.now();
+      this._pick = null;
+      this._adding = null;
+      this._call("homedarts", "next_player", { ...this._entryData(), ...(out || darts ? { darts_out: true } : {}) });
       this._update();
     }
 
@@ -2279,12 +2281,15 @@ export function scoreboardCard(PadCard) {
       if (el.pill) this._showStatus(el.pill, statusText);
       const visit = this._state("visit");
       const view = gameView((name) => this._state(name));
+      const player = this._state("practice")?.attributes?.player;
+      if (this._turnOf !== undefined && this._turnOf !== player) this._turnAt = Date.now();
+      this._turnOf = player;
       const turn = this._turnButton(status, view);
       this._turn = turn;
       el.takeout.hidden = !turn;
       if (turn) {
         el.takeout.classList.toggle("quiet", turn === "next");
-        this._text(el.takeout, t(turn === "out" ? "takeout_done" : this._confirm === "turn" ? "confirm" : "next_player"));
+        this._text(el.takeout, t(turn === "out" ? "takeout_done" : "next_player"));
       }
       const ui = { ...this._ui(), name: this._deviceName(), stats: this._stats() };
       const summary = this._matchSummary(view);
