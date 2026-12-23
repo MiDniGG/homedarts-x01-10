@@ -41,7 +41,6 @@ async def async_setup_entry(
 
 class AutodartsCamera(AutodartsBoardEntity, Camera):
     _attr_entity_registry_enabled_default = False
-    _attr_translation_key = "board_camera"
 
     def __init__(self, coordinator: AutodartsLocalCoordinator, index: int) -> None:
         Camera.__init__(self)

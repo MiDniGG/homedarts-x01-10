@@ -24,8 +24,8 @@ STORAGE_VERSION = 1
 # Raised with each change of the stored layout; every part restores older
 # layouts itself, see _async_migrate_func. 2: version 1.6 added the progress,
 # the tournament, the match summary and the bot. 3: the switch that frees a
-# stuck takeout.
-STORAGE_MINOR_VERSION = 3
+# stuck takeout. 4: whether the last calibration failed.
+STORAGE_MINOR_VERSION = 4
 # A change of the training is saved this many seconds after it, together
 # with those that follow.
 TRAINING_SAVE_DELAY = 5

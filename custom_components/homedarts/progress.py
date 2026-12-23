@@ -62,10 +62,6 @@ PROFILE_FIELDS = {
     "legs": "legs_played",
     "legs_won": "legs_won",
 }
-# The bests among the sums of a week and the counters, where 0 is none: the
-# fewest darts, and the highest values besides those of a week.
-FEWEST = ("best_501", "around_the_clock")
-HIGHEST = ("high_finish", "bobs_27")
 COUNTERS = (
     "darts",
     "maximums",
@@ -79,10 +75,9 @@ COUNTERS = (
     "bobs_27",
     "plans",
 )
-
-
-# The sums of a week and the counters that are bests, of which two names of
-# one player keep the higher, or the lower where fewer is better; 0 is none.
+# The sums of a week and the counters that are bests, of which two names of a
+# player, or a player on two boards, keep the higher, or the lower where fewer is
+# better; 0 is none.
 HIGHER = frozenset(("highest_checkout", "best_mpr", "high_finish", "bobs_27"))
 FEWER = frozenset(("best_501", "around_the_clock"))
 
@@ -92,7 +87,7 @@ def _key(name: str) -> str:
 
 
 def _joined(name: str, mine: int, other: int) -> int:
-    """A sum or a counter of two names of one player as one."""
+    """A sum of a week or a counter of one player from two names or two boards."""
     if name in HIGHER:
         return max(mine, other)
     if name in FEWER:
@@ -113,16 +108,6 @@ def _day(value: object) -> date | None:
         return date.fromisoformat(value) if isinstance(value, str) else None
     except ValueError:
         return None
-
-
-def _merged(field: str, mine: int, theirs: int) -> int:
-    """A sum of a week or a counter from two boards. A best, where 0 is none,
-    is the better one: the fewer darts, else the higher value."""
-    if field in FEWEST and mine and theirs:
-        return min(mine, theirs)
-    if field in (*BESTS, *FEWEST, *HIGHEST):
-        return max(mine, theirs)
-    return mine + theirs
 
 
 def _profile_counts(profiles: Profiles) -> dict[str, list[int]]:
@@ -199,14 +184,24 @@ class PlayerProgress:
 
     def absorb(self, other: PlayerProgress) -> None:
         """Take over the progress of another name of the same player, as if
-        one name had thrown every dart: counts, hits and the sums of every
-        week add up, the bests stay, the darts of the one who threw last come
-        last, the training days make one streak where they meet, and each tier
-        of a badge keeps the date it was first unlocked."""
-        self.hits.update(other.hits)
+        one name had thrown every dart: the darts of the one who threw last
+        come last."""
         newer, older = (other, self) if self._threw_before(other) else (self, other)
         newer.log.join(older.log)
         self.log = newer.log
+        self._add(other)
+
+    def merge(self, other: PlayerProgress) -> None:
+        """Take over what the same player threw on another board: its positions
+        come before those of this one, which stay the newest."""
+        self.log.join(other.log)
+        self._add(other)
+
+    def _add(self, other: PlayerProgress) -> None:
+        """Counts, hits and the sums of every week add up, the bests stay, the
+        training days make one streak where they meet, and each tier of a badge
+        keeps the date it was first unlocked."""
+        self.hits.update(other.hits)
         for week, sums in other.weeks.items():
             kept = self.weeks.setdefault(week, [0] * len(WEEK_FIELDS))
             for name, index in WEEK.items():
@@ -214,7 +209,10 @@ class PlayerProgress:
         self.weeks = dict(sorted(self.weeks.items())[-TREND_WEEKS:])
         for name, count in other.counters.items():
             self.counters[name] = _joined(name, self.counters[name], count)
-        self._join_streaks(newer, older)
+        if self._threw_before(other):
+            self._join_streaks(other, self)
+        else:
+            self._join_streaks(self, other)
         for key, dates in other.badges.items():
             mine = self.badges.get(key, [])
             longer, shorter = sorted((mine, dates), key=len, reverse=True)
@@ -230,9 +228,9 @@ class PlayerProgress:
         )
 
     def _join_streaks(self, newer: PlayerProgress, older: PlayerProgress) -> None:
-        """The streak of the training days of two names of one player, of
-        which the newer threw last: the older one's days continue it where
-        they reach it."""
+        """The streak of the training days of one player from two names or two
+        boards, of which the newer threw last: the older one's days continue it
+        where they reach it."""
         best = max(newer.best_streak, older.best_streak)
         streak = newer.streak
         if newer.last_day is not None and older.last_day is not None:
@@ -243,35 +241,6 @@ class PlayerProgress:
             streak = (newer.last_day - start).days + 1
         self.streak, self.last_day = streak, newer.last_day
         self.best_streak = max(best, streak)
-
-    def merge(self, other: PlayerProgress) -> None:
-        """Add what the same player threw on another board: the sums of every
-        week, the hits and the counters add up, the bests among them and the
-        longest streak are the better of both, and each tier of a badge counts
-        from the day it was first unlocked. The positions of the other board
-        come before those of this one, which stay the newest."""
-        self.hits.update(other.hits)
-        log = DartLog(PLAYER_DARTS)
-        for x, y, aim in (*other.log.darts, *self.log.darts):
-            log.add((x, y), aim)
-        self.log = log
-        for week, theirs in other.weeks.items():
-            ours = self.weeks.setdefault(week, [0] * len(WEEK_FIELDS))
-            for index, (mine, value) in enumerate(zip(ours, theirs, strict=True)):
-                ours[index] = _merged(WEEK_FIELDS[index], mine, value)
-        self.weeks = dict(sorted(self.weeks.items())[-TREND_WEEKS:])
-        for key, count in other.counters.items():
-            self.counters[key] = _merged(key, self.counters[key], count)
-        self.best_streak = max(self.best_streak, other.best_streak)
-        if other.last_day and (not self.last_day or other.last_day > self.last_day):
-            self.streak, self.last_day = other.streak, other.last_day
-        for key, theirs_dates in other.badges.items():
-            ours_dates = self.badges.get(key, [])
-            longer = max(ours_dates, theirs_dates, key=len)
-            self.badges[key] = [
-                *map(min, ours_dates, theirs_dates),
-                *longer[min(len(ours_dates), len(theirs_dates)) :],
-            ]
 
     def stored(self) -> dict[str, Any]:
         return {

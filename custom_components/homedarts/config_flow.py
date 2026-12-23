@@ -27,13 +27,22 @@ from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
     ObjectSelector,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from yarl import URL
 
-from . import granboard, takeover
+from . import bluetooth_boards, takeover
+from .bluetooth_boards.model import BoardModel
+from .bluetooth_boards.smartboard import button_number
 from .const import (
     CONF_API_GENERATION,
+    CONF_BLUETOOTH,
+    CONF_BLUETOOTH_MODEL,
     CONF_BOARD_ID,
+    CONF_BUTTON_NUMBER,
     CONF_GRANBOARD,
     CONF_HOST,
     CONF_MANUAL_BOARD,
@@ -43,7 +52,7 @@ from .const import (
     DEFAULT_PORT,
     DOMAIN,
 )
-from .discovery import async_discover_boards, is_board_address
+from .discovery import async_discover_boards, board_port, is_board_address
 from .errors import AutodartsApiError, AutodartsConnectionError
 from .local_api import AutodartsLocalAuthError, AutodartsLocalClient, board_generation
 from .online import (
@@ -76,6 +85,23 @@ def _valid_host(host: str) -> bool:
     return True
 
 
+def _entered_address(text: str, port: int) -> tuple[str, int]:
+    """The host and the port of an address from the browser, such as
+    http://192.0.2.10:3180/monitor or 192.0.2.10:3180. Any other text stays as it
+    is, with the port of the form, for _valid_host to judge."""
+    text = text.strip().lower()
+    if _valid_host(text) or any(char.isspace() for char in text):
+        return text, port
+    try:
+        url = URL(text if "://" in text else f"http://{text}")
+    except ValueError:
+        return text, port
+    # The board is reached over plain HTTP and without a login.
+    if url.scheme != "http" or not url.host or url.user is not None:
+        return text, port
+    return url.host, url.explicit_port or port
+
+
 def _announced_host(discovery_info: ZeroconfServiceInfo) -> str | None:
     """The board's address; its own "ip" property only if it is the sender's.
 
@@ -94,28 +120,19 @@ def _announced_host(discovery_info: ZeroconfServiceInfo) -> str | None:
     return str(usable[0]) if usable else None
 
 
-def _announced_port(discovery_info: ZeroconfServiceInfo) -> int:
-    """Board Manager 2 may announce its HTTPS port; the plain HTTP one is used."""
-    for value in (discovery_info.properties.get("insecurePort"), discovery_info.port):
-        if isinstance(value, str) and value.isdigit():
-            value = int(value)
-        if type(value) is int and 0 < value < 65536:
-            return value
-    return DEFAULT_PORT
-
-
-# The name a dartboard without Autodarts gets unless the user chooses another,
-# and the one it gets with a Granboard.
+# The name a dartboard without Autodarts gets unless the user chooses another;
+# one with Bluetooth gets the name of its make.
 MANUAL_BOARD_NAME = "Dartboard"
-GRANBOARD_NAME = "Granboard"
+# The keys of the settings that the entry keeps of its dartboard with Bluetooth.
+BLUETOOTH_KEYS = (CONF_GRANBOARD, CONF_BLUETOOTH, CONF_BLUETOOTH_MODEL)
 
 
 def _menu_options(manual: bool = False) -> list[str]:
     """Search the network or enter an address, and a dartboard without
-    Autodarts, with or without a Granboard, when one is set up."""
+    Autodarts, with or without Bluetooth, when one is set up."""
     options = ["discover", "local"]
     if manual:
-        options.extend(("granboard", "manual"))
+        options.extend(("bluetooth_board", "manual"))
     return options
 
 
@@ -128,6 +145,19 @@ def _name_schema(default: str) -> vol.Schema:
             )
         }
     )
+
+
+def _button_number_field(default: int) -> dict[vol.Marker, Any]:
+    """The number beside the button of a board whose ring of numbers turns,
+    chosen from the numbers 1 to 20."""
+    return {
+        vol.Required(CONF_BUTTON_NUMBER, default=str(default)): SelectSelector(
+            SelectSelectorConfig(
+                options=[str(number) for number in range(1, 21)],
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        )
+    }
 
 
 class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -151,8 +181,10 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._discovered: dict[str, Any] = {}
         # Names the board search reported, by board ID.
         self._names: dict[str, str] = {}
-        # The Bluetooth address of the Granboard being set up.
-        self._granboard = ""
+        # The dartboard with Bluetooth being set up, and the makes of the
+        # boards that the form offers, by their addresses.
+        self._bluetooth: tuple[BoardModel, str] | None = None
+        self._seen: dict[str, BoardModel] = {}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -244,58 +276,83 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_bluetooth(
         self, discovery_info: BluetoothServiceInfoBleak
     ) -> ConfigFlowResult:
-        """A Granboard that Home Assistant's Bluetooth found."""
-        await self.async_set_unique_id(granboard.board_id(discovery_info.address))
+        """A dartboard with Bluetooth that Home Assistant's Bluetooth found."""
+        model = bluetooth_boards.model_of(discovery_info)
+        if model is None:
+            return self.async_abort(reason="not_supported")
+        await self.async_set_unique_id(
+            bluetooth_boards.board_id(model, discovery_info.address)
+        )
         self._abort_if_unique_id_configured()
-        self._granboard = discovery_info.address
+        self._bluetooth = (model, discovery_info.address)
         self.context["title_placeholders"] = {"name": discovery_info.name}
-        return await self.async_step_granboard_confirm()
+        return await self.async_step_bluetooth_board_confirm()
 
-    async def async_step_granboard(
+    async def async_step_bluetooth_board(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """One of the Granboards that Home Assistant's Bluetooth sees, for a
+        """One of the dartboards that Home Assistant's Bluetooth sees, for a
         board whose discovery was dismissed, or to set it up before it shows."""
         if user_input is not None:
             address = user_input[CONF_ADDRESS]
+            model = self._seen[address]
             await self.async_set_unique_id(
-                granboard.board_id(address), raise_on_progress=False
+                bluetooth_boards.board_id(model, address), raise_on_progress=False
             )
             self._abort_if_unique_id_configured()
-            self._granboard = address
-            return await self.async_step_granboard_confirm()
+            self._bluetooth = (model, address)
+            return await self.async_step_bluetooth_board_confirm()
         configured = self._async_current_ids(include_ignore=False)
         found = {
-            info.address: f"{info.name} ({info.address})"
-            for info in granboard.async_discovered(self.hass)
-            if granboard.board_id(info.address) not in configured
+            info.address: (model, f"{model.name}: {info.name} ({info.address})")
+            for model, info in bluetooth_boards.async_discovered(self.hass)
+            if bluetooth_boards.board_id(model, info.address) not in configured
         }
         if not found:
-            return self.async_abort(reason="no_granboards")
+            return self.async_abort(reason="no_bluetooth_boards")
+        self._seen = {address: model for address, (model, _label) in found.items()}
         return self.async_show_form(
-            step_id="granboard",
-            data_schema=vol.Schema({vol.Required(CONF_ADDRESS): vol.In(found)}),
+            step_id="bluetooth_board",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_ADDRESS): vol.In(
+                        {address: label for address, (_model, label) in found.items()}
+                    )
+                }
+            ),
         )
 
-    async def async_step_granboard_confirm(
+    async def async_step_bluetooth_board_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """A dartboard without Autodarts that receives the darts of the Granboard."""
+        """A dartboard without Autodarts that receives the darts of the board
+        with Bluetooth; a board whose ring of numbers turns says which number
+        is beside its button."""
+        assert self._bluetooth is not None
+        model, address = self._bluetooth
         if user_input is not None:
             name = user_input[CONF_NAME]
+            options = {}
+            if model.rotatable:
+                options[CONF_BUTTON_NUMBER] = int(user_input[CONF_BUTTON_NUMBER])
             return self.async_create_entry(
                 title=name,
                 data={
                     CONF_BOARD_ID: self.unique_id,
                     CONF_MANUAL_BOARD: True,
                     CONF_NAME: name,
-                    CONF_GRANBOARD: self._granboard,
+                    CONF_BLUETOOTH: address,
+                    CONF_BLUETOOTH_MODEL: model.key,
                 },
+                options=options,
             )
+        schema = _name_schema(model.name)
+        if model.rotatable:
+            schema = schema.extend(_button_number_field(button_number({})))
         return self.async_show_form(
-            step_id="granboard_confirm",
-            data_schema=_name_schema(GRANBOARD_NAME),
-            description_placeholders={"address": self._granboard},
+            step_id="bluetooth_board_confirm",
+            data_schema=schema,
+            description_placeholders={"address": address, "model": model.name},
         )
 
     async def _async_identify(self, host: str, port: int) -> dict[str, Any]:
@@ -350,10 +407,6 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Offer the boards Autodarts lists for this network."""
         if user_input is not None:
             board = self._found[user_input[CONF_BOARD_ID]]
-            # The address form keeps the found address if the board does not answer.
-            self._user_input.update(
-                {CONF_HOST: board["host"], CONF_PORT: board["port"]}
-            )
             return await self.async_step_local(
                 {CONF_HOST: board["host"], CONF_PORT: board["port"]}
             )
@@ -406,7 +459,9 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
         host = _announced_host(discovery_info)
         if host is None:
             return self.async_abort(reason="cannot_connect_local")
-        port = _announced_port(discovery_info)
+        port = board_port(
+            discovery_info.properties.get("insecurePort"), discovery_info.port
+        )
         try:
             identity = await self._async_identify(host, port)
         except (AutodartsApiError, ValueError):
@@ -422,7 +477,7 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
             async_offer_address(self.hass, entry, host, port)
         self._abort_if_unique_id_configured()
         self._async_abort_entries_match({CONF_BOARD_ID: identity["board_id"]})
-        self.context["title_placeholders"] = {"name": host}
+        self.context["title_placeholders"] = {"name": f"Autodarts Board {host}"}
         if self._held_by_old_integration(board_id):
             # A board of the integration under its former name: take it over.
             return await self.async_step_takeover()
@@ -470,8 +525,11 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Create a local entry, or update an existing entry's local address."""
         errors = {"base": error} if error else {}
         if user_input is not None:
-            host = user_input[CONF_HOST].strip().lower()
-            port = user_input.get(CONF_PORT, DEFAULT_PORT)
+            host, port = _entered_address(
+                user_input[CONF_HOST], user_input.get(CONF_PORT, DEFAULT_PORT)
+            )
+            # After an error, the form shows what was entered, to be corrected.
+            self._user_input = {CONF_HOST: host, CONF_PORT: port}
             if not _valid_host(host):
                 errors[CONF_HOST] = "invalid_host"
             else:
@@ -562,8 +620,11 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
         old = entry.data[CONF_BOARD_ID]
         entities = er.async_get(self.hass)
         for item in er.async_entries_for_config_entry(entities, entry.entry_id):
-            if item.unique_id == f"{old}_granboard_connected":
-                # The Autodarts board has no Granboard, so its sensor goes.
+            if item.unique_id in (
+                f"{old}_granboard_connected",
+                f"{old}_bluetooth_connected",
+            ):
+                # The Autodarts board has no Bluetooth, so its sensor goes.
                 entities.async_remove(item.entity_id)
                 continue
             unique_id = board_id + item.unique_id.removeprefix(old)
@@ -578,8 +639,8 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
             **{
                 key: value
                 for key, value in entry.data.items()
-                # A Granboard gives way to the board's own detection.
-                if key not in (CONF_MANUAL_BOARD, CONF_GRANBOARD)
+                # A dartboard with Bluetooth gives way to the board's own detection.
+                if key not in (CONF_MANUAL_BOARD, *BLUETOOTH_KEYS)
             },
             CONF_BOARD_ID: board_id,
             CONF_HOST: host,
@@ -588,14 +649,24 @@ class AutodartsConfigFlow(ConfigFlow, domain=DOMAIN):
         if generation := board_generation(identity.get("version")):
             data[CONF_API_GENERATION] = generation
         return self.async_update_reload_and_abort(
-            entry, unique_id=board_id, data=data, reason="board_connected"
+            entry,
+            unique_id=board_id,
+            data=data,
+            # The number beside the button was the Bluetooth board's alone.
+            options={
+                key: value
+                for key, value in entry.options.items()
+                if key != CONF_BUTTON_NUMBER
+            },
+            reason="board_connected",
         )
 
 
 class AutodartsOptionsFlow(OptionsFlowWithReload):
-    """Name the power and the light of the board, keep its own training plans
-    and, for a board with a host, switch the bridge for online matches on or off
-    and show its address."""
+    """Name the power and the light of the board, keep its own training plans,
+    for a board with a host, switch the bridge for online matches on or off and
+    show its address, and for a board whose ring of numbers turns, say which
+    number is beside its button."""
 
     def __init__(self) -> None:
         self._options: dict[str, Any] = {}
@@ -605,6 +676,13 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
         """The bridge delivers its moments as events of the local board; a
         dartboard without Autodarts has none, so nothing would receive them."""
         return bool(self.config_entry.data.get(CONF_HOST))
+
+    @property
+    def _rotatable(self) -> bool:
+        """Whether the dartboard with Bluetooth of the entry has a ring of
+        numbers that turns against its sensors."""
+        setting = bluetooth_boards.configured(self.config_entry.data)
+        return bool(setting and setting.model.rotatable)
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -626,6 +704,8 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
             except PlanError as error:
                 return self._options_form(values, error)
             self._options = {**_without_controls(options), **controls}
+            if self._rotatable:
+                self._options[CONF_BUTTON_NUMBER] = int(user_input[CONF_BUTTON_NUMBER])
             if plans:
                 self._options[CONF_PLANS] = plans
             else:
@@ -688,8 +768,11 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
         stay in the form to be corrected. The power and the light show for every
         board, as optional pickers whose value suggests the saved one, so that
         emptying one removes it. The fields of the bridge show only for a board
-        with a host, the plans for every board."""
+        with a host, the number beside the button only for a board whose ring of
+        numbers turns, the plans for every board."""
         schema: dict[vol.Marker, Any] = {}
+        if self._rotatable:
+            schema.update(_button_number_field(button_number(values)))
         for key, domains in CONTROL_DOMAINS.items():
             schema[
                 vol.Optional(key, description={"suggested_value": values.get(key)})
@@ -706,7 +789,11 @@ class AutodartsOptionsFlow(OptionsFlowWithReload):
                 )
             ] = bool
             if self.config_entry.options.get(CONF_WEBHOOK_ID):
-                schema[vol.Required(CONF_NEW_ADDRESS, default=False)] = bool
+                schema[
+                    vol.Required(
+                        CONF_NEW_ADDRESS, default=values.get(CONF_NEW_ADDRESS, False)
+                    )
+                ] = bool
         schema[vol.Optional(CONF_PLANS, default=values.get(CONF_PLANS, []))] = (
             ObjectSelector()
         )

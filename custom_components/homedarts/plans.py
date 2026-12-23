@@ -453,8 +453,9 @@ class PlanRunner:
         step = self.step
         self._narrow(practice, step.low, step.high)
         self.darts, self.visits = 0, 0
-        # One player: a training game is for player 1.
-        practice.play(step.drill, 1)
+        # For player 1, like every training game; the others keep their seats for
+        # the next match.
+        practice.play(step.drill)
 
     @staticmethod
     def _narrow(practice: PracticeGame, low: int, high: int) -> None:

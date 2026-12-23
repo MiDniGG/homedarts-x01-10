@@ -9,14 +9,15 @@ knows it; the grouping of the darts at one bed is worked out from them.
 from __future__ import annotations
 
 import math
-from collections import deque
-from collections.abc import Callable, Iterable, Sequence
+from collections import Counter, deque
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import median
 from typing import Any
 
 from .aim import MIN_DARTS, ErrorModel, best_aim
-from .board import RADIUS_MM, aim_point
+from .board import RADIUS_MM, aim_point, top_bed
+from .cricket import MARKS_TO_CLOSE
 from .doubles import aimed_at
 from .scoring import BULL_25_50, DOUBLE, VISIT_DARTS, score
 
@@ -27,8 +28,9 @@ AIMS = (
     *(f"T{number}" for number in range(1, 21)),
     *(f"D{number}" for number in range(1, 21)),
 )
-# X01 visits that no checkout can finish aim at the treble 20.
-SCORING_AIM = "T20"
+# X01 visits that no checkout can finish and no setup prepares aim at the treble
+# 20, for its 60 points.
+SCORING_AIM, SCORING_POINTS = "T20", 60
 # Positions further out than this are no darts on the board.
 MAX_DISTANCE = 3.0
 # A grouping needs this many darts; the trend compares two halves of them.
@@ -63,12 +65,13 @@ def x01_aims(
 ) -> list[str | None]:
     """The bed each dart of an X01 visit was aimed at, where it is known.
 
-    With double out, a score one double finishes aims at that double; a score
-    no checkout can finish with the darts left is a scoring visit at the treble
-    20; otherwise the first bed of the route. `opening` is the place of the
-    double or treble that opens the leg with double or master in, while the leg
-    still needs one: darts up to it aim at any. Darts at a single, and darts
-    after a bust or the finish, have no aim either.
+    With double out, a score one double finishes aims at that double, and
+    otherwise a dart at the first bed of `route`: the way the cards show for the
+    darts left, a checkout or a setup. Without one, it is a scoring visit at the
+    treble 20, unless that is more than is left: then nobody knows. `opening` is
+    the place of the double or treble that opens the leg with double or master
+    in, while the leg still needs one: darts up to it aim at any. Darts at a
+    single, and darts after a bust or the finish, have no aim either.
     """
     aims: list[str | None] = []
     remaining: int | None = start
@@ -77,7 +80,8 @@ def x01_aims(
         if remaining is not None and (opening is None or index > opening):
             finish = aimed_at(remaining) if out_mode == DOUBLE else None
             path = route(remaining, VISIT_DARTS - index)
-            aim = finish or (path[0] if path else SCORING_AIM)
+            scoring = SCORING_AIM if remaining >= SCORING_POINTS else None
+            aim = finish or (path[0] if path else scoring)
         aims.append(aim if aim in AIMS else None)
         if remaining is None or (opening is not None and index < opening):
             continue
@@ -86,6 +90,55 @@ def x01_aims(
         # bust with double or master out, and without them a single, no aim.
         remaining = left if left > 1 else None
     return aims
+
+
+def cricket_aims(
+    darts: Sequence[dict[str, Any]],
+    positions: Sequence[tuple[float, float] | None],
+    marks: Mapping[int, int],
+    scoring: Collection[int],
+) -> list[str | None]:
+    """The bed each dart of a Cricket visit was aimed at, where it is known.
+
+    Players throw at one number until it is closed, in an order of their own, so
+    the game can't tell the number but the visit can: the one whose treble, or
+    bullseye, most of its darts landed closest to, two of them at least. The
+    others missed it, and count with how far. `marks` are those the player had on
+    every number before the visit; a number closed by then, or during the visit,
+    is aimed at only while it scores, as another player has it still open, which
+    `scoring` lists.
+    """
+    near = [
+        _closest(dart, position, marks)
+        for dart, position in zip(darts, positions, strict=True)
+    ]
+    votes = Counter(number for number in near if number is not None)
+    number, count = votes.most_common(1)[0] if votes else (0, 0)
+    if count < 2:
+        return [None] * len(darts)
+    held = marks[number]
+    aims: list[str | None] = []
+    for dart in darts:
+        open_ = held < MARKS_TO_CLOSE or number in scoring
+        aims.append(top_bed(number) if open_ else None)
+        if dart["number"] == number:
+            held += dart["multiplier"]
+    return aims
+
+
+def _closest(
+    dart: dict[str, Any],
+    position: tuple[float, float] | None,
+    numbers: Iterable[int],
+) -> int | None:
+    """The number whose treble, or bullseye, a dart landed closest to; without a
+    position the number it hit, if the game plays it."""
+    if position is None:
+        return dart["number"] if dart["number"] in numbers else None
+    x, y = (value * RADIUS_MM for value in position)
+    return min(
+        numbers, key=lambda number: math.dist((x, y), aim_point(top_bed(number)))
+    )
 
 
 def _percentile(distances: list[float], share: float) -> float:

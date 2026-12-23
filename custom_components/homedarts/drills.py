@@ -120,6 +120,12 @@ class Drill(ABC):
         self.results.insert(0, {**result, "ended": stamp(now)})
         del self.results[RESULTS:]
 
+    def _values(self, key: str) -> list[int]:
+        """A number of each of the last results, for the best of them. The best
+        ever is a personal best, see PersonalRecords.best_of."""
+        numbers = (result.get(key) for result in self.results)
+        return [number for number in numbers if type(number) is int]
+
     def track(self, visit: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
         self._visit = list(visit)
         self._skip = min(self._skip, len(self._visit))
@@ -258,7 +264,6 @@ class TargetDrill(Drill):
         name = None
         if target is not None:
             name = double_of(target) if self.doubles else str(target)
-        finished = [result["darts"] for result in self.results]
         return {
             **super().snapshot(),
             "target": name,
@@ -267,7 +272,7 @@ class TargetDrill(Drill):
             "darts": self.darts + darts,
             "hits": hits,
             "hit_rate": rate(hits, self.darts + darts),
-            "best": min(finished) if finished else None,
+            "best": min(self._values("darts"), default=None),
         }
 
 
@@ -345,7 +350,6 @@ class BobsDrill(Drill):
     def snapshot(self) -> dict[str, Any]:
         hits = 0 if self.finished else self._visit_hits()
         target = TARGETS[self.index]
-        scores = [result["score"] for result in self.results if "score" in result]
         return {
             **super().snapshot(),
             "target": None
@@ -362,7 +366,7 @@ class BobsDrill(Drill):
                 self.hits + hits,
                 self.darts + (0 if self.finished else len(self._thrown())),
             ),
-            "best": max(scores) if scores else None,
+            "best": max(self._values("score"), default=None),
         }
 
 
@@ -468,10 +472,17 @@ class CheckoutDrill(Drill):
     def snapshot(self) -> dict[str, Any]:
         remaining, outcome, _ = evaluate_visit(self.start, self._thrown(), DOUBLE)
         thrown = len(self._thrown())
+        finished = [
+            result["target"]
+            for result in self.results
+            if result.get("success") is True and type(result.get("target")) is int
+        ]
         return {
             **super().snapshot(),
             "target": str(self.target),
             **_finish(remaining, outcome, thrown, self.visits, CHECKOUT_VISITS),
+            # The highest finish checked out in the last results, see _values.
+            "best": max(finished, default=None),
             "attempts": self.attempts,
             "successes": self.successes,
             "rate": rate(self.successes, self.attempts),
@@ -526,14 +537,6 @@ class LadderDrill(CheckoutDrill):
     def _attempt(self, result: dict[str, Any]) -> dict[str, Any]:
         return {**super()._attempt(result), "next": self.target}
 
-    def snapshot(self) -> dict[str, Any]:
-        reached = [
-            result["target"]
-            for result in self.results
-            if result.get("success") is True and type(result.get("target")) is int
-        ]
-        return {**super().snapshot(), "best": max(reached) if reached else None}
-
 
 def catch_points(darts: int, target: int) -> int:
     """Catch 40 points for checking the target out in this many darts: 3 in
@@ -580,8 +583,9 @@ class CatchDrill(Drill):
     def _book(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
         remaining, outcome, darts = evaluate_visit(self.start, self._thrown(), DOUBLE)
         self.visits += 1
-        # A bust ends the visit: a finish can only come with the next one.
-        self.target_darts += VISIT_DARTS if outcome == "bust" else darts
+        # A visit without the finish takes its three darts, also after a bust or
+        # when the board missed one that bounced out: the next one is the fourth.
+        self.target_darts += darts if outcome == "won" else VISIT_DARTS
         self.darts += darts
         if outcome != "won" and self.visits < CATCH_VISITS:
             self.start = remaining
@@ -628,12 +632,11 @@ class CatchDrill(Drill):
         }
 
     def snapshot(self) -> dict[str, Any]:
-        scores = [result["score"] for result in self.results if "score" in result]
         common = {
             **super().snapshot(),
             "progress": self.index + int(self.finished),
             "targets": len(CATCH_TARGETS),
-            "best": max(scores) if scores else None,
+            "best": max(self._values("score"), default=None),
         }
         if self.finished:
             return {
@@ -769,7 +772,6 @@ class JdcDrill(Drill):
         if step < len(JDC_STEPS):
             kind, number = JDC_STEPS[step]
             target = str(number) if kind == "shanghai" else double_of(number)
-        scores = [result["score"] for result in self.results if "score" in result]
         return {
             **super().snapshot(),
             "target": target,
@@ -779,7 +781,7 @@ class JdcDrill(Drill):
             "score": sum(parts),
             "parts": parts,
             "darts": self.darts + darts,
-            "best": max(scores) if scores else None,
+            "best": max(self._values("score"), default=None),
         }
 
 
@@ -851,7 +853,6 @@ class SinglesDrill(Drill):
     def snapshot(self) -> dict[str, Any]:
         points, hits = (0, 0) if self.finished else self._scored()
         darts = self.darts + (0 if self.finished else len(self._thrown()))
-        scores = [result["score"] for result in self.results if "score" in result]
         return {
             **super().snapshot(),
             "target": None if self.finished else str(TARGETS[self.index]),
@@ -861,7 +862,7 @@ class SinglesDrill(Drill):
             "darts": darts,
             "hits": self.hits + hits,
             "hit_rate": rate(self.hits + hits, darts),
-            "best": max(scores) if scores else None,
+            "best": max(self._values("score"), default=None),
         }
 
 

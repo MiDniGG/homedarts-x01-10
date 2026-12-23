@@ -23,15 +23,16 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
+from .card_bundle import ENTRY as CARD
+from .card_bundle import bundle
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-# Every file of the cards: the two modules and the texts that the card module imports,
-# one module per language in text/.
+# Every file of the cards: the small module of every page, and the many that become the card
+# module, with the texts of each language in text/. A page gets that one, all cards in one
+# file, from the small module on the first use of a card.
 FRONTEND = Path(__file__).parent / "frontend"
-# All cards. The module below imports it on the first use of a card on a page.
-CARD = "homedarts-card.js"
 # What Home Assistant loads on every page, whether it shows a card or not: small stand-ins
 # for the cards and the dashboard strategy, which is there before Home Assistant stops
 # waiting for it.
@@ -65,8 +66,8 @@ async def async_register_card(hass: HomeAssistant) -> None:
     version = (await async_get_integration(hass, DOMAIN)).version
     files, digest = await hass.async_add_executor_job(_load)
     # Version and content change the addresses, so browsers never keep a stale card.
-    # The whole folder has the version in its address: the relative imports of a
-    # module, of the card by the stand-ins and of the texts by the card, keep it.
+    # The whole folder has the version in its address: the relative import of the
+    # card module by the stand-ins keeps it.
     tag = f"{version}-{digest}"
     for name, (content, compressed) in files.items():
         hass.http.register_view(FileView(name, content, compressed, tag))
@@ -188,10 +189,9 @@ class FileView(HomeAssistantView):
     downloads them on its first visit and after every update.
 
     The file is served in the folder of any version, such as
-    /homedarts/1.16.0-0123abcd/text/de.js, and without one, at /homedarts/text/de.js.
-    The folder of a version that has gone serves today's file, as a page that Home
-    Assistant sent before an update still asks for it; its imports, relative to it,
-    then come from the same folder and are of today too.
+    /homedarts/1.16.0-0123abcd/homedarts-card.js, and without one, at
+    /homedarts/homedarts-card.js. The folder of a version that has gone serves today's
+    file, as a page that Home Assistant sent before an update still asks for it.
     """
 
     # Like every other frontend file: the dashboards load it before anyone logs in.
@@ -257,19 +257,19 @@ def _accepts_gzip(accept_encoding: str) -> bool:
 
 
 def _load() -> tuple[dict[str, tuple[bytes, bytes]], str]:
-    """Read every file of the cards, compress each and digest them together.
+    """Read every file of the cards, join those of the card module and compress both.
 
     The files go into the digest in the order of their paths, so a change of any of
-    them, such as a text of one language, moves every address to a new folder.
+    them, such as a text of one language, moves both addresses to a new folder.
     """
     files = {
         path.relative_to(FRONTEND).as_posix(): path.read_bytes()
         for path in FRONTEND.rglob("*.js")
     }
-    names = sorted(files)
-    content = hashlib.sha256(b"".join(files[name] for name in names))
+    digest = hashlib.sha256(b"".join(files[name] for name in sorted(files)))
+    served = {STRATEGY: files[STRATEGY], CARD: bundle(files)}
     # Without a time stamp the same file always compresses to the same bytes.
     return {
-        name: (files[name], gzip.compress(files[name], compresslevel=9, mtime=0))
-        for name in names
-    }, content.hexdigest()[:8]
+        name: (content, gzip.compress(content, compresslevel=9, mtime=0))
+        for name, content in served.items()
+    }, digest.hexdigest()[:8]

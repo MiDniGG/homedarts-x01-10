@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.translation import async_get_translations
 
+from .calls import speaks
 from .const import CONF_BOARD_ID, CONTROL_DOMAINS, DOMAIN
 from .games_coordinator import AutodartsGamesCoordinator
 from .plans import (
@@ -171,26 +172,28 @@ async def ws_plans(
     try:
         plans = read_plans(board.plan_options)
     except PlanError as error:
-        language = msg.get("language") or hass.config.language
-        connection.send_error(
-            msg["id"],
-            websocket_api.ERR_INVALID_FORMAT,
-            await _plan_error(hass, error, language),
-        )
+        await _refuse_plans(hass, connection, msg, error)
         return
     connection.send_result(
         msg["id"], {"plans": own_stored(plans), "limits": PLAN_LIMITS}
     )
 
 
-async def _plan_error(hass: HomeAssistant, error: PlanError, language: str) -> str:
-    """The error of the options that tells which plan and step is wrong, in
-    the language of the user, with its placeholders filled in."""
+async def _refuse_plans(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    error: PlanError,
+) -> None:
+    """Refuse plans with the error of the options that tells which plan and step
+    is wrong, in the language of the user, such as German for de-CH, with its
+    placeholders filled in."""
+    language = speaks(msg.get("language") or hass.config.language)
     texts = await async_get_translations(hass, language, "options", [DOMAIN])
     text = texts.get(f"component.{DOMAIN}.options.error.{error.reason}", error.reason)
     for key, value in error.placeholders().items():
         text = text.replace(f"{{{key}}}", value)
-    return text
+    connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, text)
 
 
 @websocket_api.websocket_command(
@@ -217,12 +220,7 @@ async def ws_save_plans(
     try:
         plans = read_plans(msg["plans"])
     except PlanError as error:
-        language = msg.get("language") or hass.config.language
-        connection.send_error(
-            msg["id"],
-            websocket_api.ERR_INVALID_FORMAT,
-            await _plan_error(hass, error, language),
-        )
+        await _refuse_plans(hass, connection, msg, error)
         return
     await board.async_save_plans(plans)
     connection.send_result(msg["id"], {"plans": own_stored(plans)})

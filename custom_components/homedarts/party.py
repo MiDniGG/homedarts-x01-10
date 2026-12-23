@@ -18,7 +18,15 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .board import RADIUS_MM, TREBLE_MM, distance_mm
-from .scoring import BULL, MODES, STRAIGHT, fits, score
+from .scoring import (
+    BULL,
+    MODES,
+    STRAIGHT,
+    fits,
+    score,
+    seat_after,
+    visits_after,
+)
 from .training import hit_key
 
 PARTY_GAMES = (
@@ -287,6 +295,22 @@ class PartyGame(ABC):
     def next(self, player: int) -> int:
         return (player + 1) % self.players
 
+    def last_visit(self, player: int) -> bool:
+        """Whether the visit of the player at the board completes the last round,
+        so that the leg is decided with it."""
+        return self.rounds is not None and self.turns + 1 >= self.rounds * self.players
+
+    def leave(self, player: int) -> None:
+        """The leg goes on without a player, as if they had never thrown."""
+        self.turns = visits_after(self.turns, player, self.starter, self.players)
+        self.starter = seat_after(self.starter, player, self.players)
+        del self.points[player], self.hits[player]
+        self.players -= 1
+
+    def turn(self, player: int) -> int:
+        """Who throws after somebody left, where `player` is next in the seats."""
+        return player
+
     def _best(self) -> int | None:
         """The most points win; more hits break a tie, otherwise nobody wins."""
         ranking = sorted(
@@ -487,6 +511,11 @@ class Killer(PartyGame):
             return Visit(
                 list(self.points), None, lives, killers, numbers, darts=len(darts)
             )
+        if len(self.alive) == 1:
+            # The others went home: whoever is left has won without another dart.
+            return Visit(
+                list(self.points), self.alive[0], lives, killers, numbers, darts=0
+            )
         won, counted = None, len(darts)
         for count, dart in enumerate(darts, 1):
             if lives[player] == 0:
@@ -531,6 +560,20 @@ class Killer(PartyGame):
             elif self.lives[following] > 0:
                 return following
         return player
+
+    @property
+    def alive(self) -> list[int]:
+        """The players still in the game."""
+        return [index for index, lives in enumerate(self.lives) if lives > 0]
+
+    def leave(self, player: int) -> None:
+        """While the numbers are chosen, the player was never there; after that, they
+        are out of the game, with their number, which nobody else can take."""
+        if self.choosing:
+            super().leave(player)
+            del self.numbers[player], self.lives[player], self.killers[player]
+        else:
+            self.lives[player], self.killers[player] = 0, False
 
     def details(self, player: int) -> dict[str, Any]:
         return {
@@ -638,6 +681,10 @@ class RoundTheWorld(PartyGame):
         result = super().book(player, darts)
         self.progress = result.progress
         return result
+
+    def leave(self, player: int) -> None:
+        super().leave(player)
+        del self.progress[player]
 
     def details(self, player: int) -> dict[str, Any]:
         return {"progress": self.progress[player]}
@@ -822,6 +869,27 @@ class RoundsGame(PartyGame):
 
     def next(self, player: int) -> int:
         return self.lineup[self.thrown]
+
+    def last_visit(self, player: int) -> bool:
+        return self.current_round >= self.length and self.lineup[self.thrown :] == [
+            player
+        ]
+
+    def leave(self, player: int) -> None:
+        super().leave(player)
+        thrown = self.lineup[: self.thrown]
+        self.thrown -= player in thrown
+        self.lineup = [
+            index - (index > player) for index in self.lineup if index != player
+        ]
+        del self.scorecard[player]
+        if self.thrown == len(self.lineup):
+            # Everybody else has thrown in this round, which is not the last one.
+            self.current_round += 1
+            self.thrown = 0
+
+    def turn(self, player: int) -> int:
+        return self.next(player)
 
     def details(self, player: int) -> dict[str, Any]:
         return {"scorecard": list(self.scorecard[player])}

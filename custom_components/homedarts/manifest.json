@@ -14,6 +14,22 @@
     {
       "connectable": true,
       "service_uuid": "442f1570-8a00-9a28-cbe1-e1d4212d53eb"
+    },
+    {
+      "connectable": true,
+      "local_name": "joofunn Dartboard*"
+    },
+    {
+      "connectable": true,
+      "local_name": "DARTSLIVE*"
+    },
+    {
+      "connectable": true,
+      "local_name": "Smartness*"
+    },
+    {
+      "connectable": true,
+      "local_name": "SDB-BT*"
     }
   ],
   "codeowners": [
@@ -25,7 +41,7 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Dennis-Otto/homedarts-for-autodarts/issues",
   "requirements": [],
-  "version": "2.6.2.1",
+  "version": "2.11.0.1",
   "zeroconf": [
     "_autodarts-board._tcp.local."
   ]

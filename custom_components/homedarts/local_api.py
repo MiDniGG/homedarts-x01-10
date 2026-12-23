@@ -123,10 +123,14 @@ def version_text(value: object) -> str | None:
 
 
 def number(value: object) -> int | float | None:
-    """A finite number; booleans, NaN and infinity read as unknown."""
+    """A finite number; booleans, NaN, infinity and integers beyond any float read
+    as unknown."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return value if math.isfinite(value) else None
+    try:
+        return value if math.isfinite(value) else None
+    except OverflowError:
+        return None
 
 
 def stats_summary(raw: object) -> dict[str, Any]:
@@ -555,6 +559,8 @@ class AutodartsLocalClient:
             ) from err
         finally:
             self._open_socket = self.socket_path = None
+            # A first socket that broke while it was left is no longer left.
+            self._leaving_first_socket = False
 
     async def _connect_socket(self) -> aiohttp.ClientWebSocketResponse:
         """The socket of this board: the second of Board Manager 2.1, and the first

@@ -53,7 +53,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-from .const import CONF_BOARD_ID, CONF_GRANBOARD, CONF_MANUAL_BOARD, DOMAIN
+from .bluetooth_boards import configured
+from .const import CONF_BOARD_ID, CONF_MANUAL_BOARD, DOMAIN
 from .export import ExportFolderError, allowed_path, media_folder, offer_download
 from .journal import TrainingJournal
 from .profiles import Profiles
@@ -114,10 +115,9 @@ def _board_folder(config: Config, entry: ConfigEntry) -> Path:
 
 def _by_hand(entry: ConfigEntry) -> bool:
     """Whether the board is a dartboard without Autodarts whose board ID is new
-    with every setup: one without a Granboard, whose address names it."""
-    return bool(entry.data.get(CONF_MANUAL_BOARD)) and not entry.data.get(
-        CONF_GRANBOARD
-    )
+    with every setup: one without a dartboard with Bluetooth, whose address
+    names it."""
+    return bool(entry.data.get(CONF_MANUAL_BOARD)) and configured(entry.data) is None
 
 
 def _board_name(entry: ConfigEntry) -> str:
@@ -180,12 +180,19 @@ def _write(folder: Path, name: str, backup: dict[str, Any]) -> Path:
     """Write the backup and remove the oldest beyond the newest five of the
     board; runs in the executor."""
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{name}.json"
-    if path.exists():
-        # A second backup in the same second.
-        path = folder / f"{name}-{backup['id'][:6]}.json"
-    with path.open("x", encoding="utf-8") as file:
-        json.dump(backup, file, ensure_ascii=False)
+    # Under a name of its own until it is whole: half a backup, as of a full disk,
+    # would count among the newest five.
+    partial = folder / f"{backup['id']}.partial"
+    try:
+        with partial.open("x", encoding="utf-8") as file:
+            json.dump(backup, file, ensure_ascii=False)
+        path = folder / f"{name}.json"
+        if path.exists():
+            # A second backup in the same second.
+            path = folder / f"{name}-{backup['id'][:6]}.json"
+        partial.rename(path)
+    finally:
+        partial.unlink(missing_ok=True)
     # The new backup stays whatever the clock of the file system says.
     older = sorted(
         (found for found in folder.glob("*.json") if found != path),
@@ -548,11 +555,12 @@ def _with_data(path: Path) -> dict[str, Any] | None:
 def _newest(folders: Iterable[Path]) -> tuple[Path, float, dict[str, Any]] | None:
     """The newest backup in the folders that holds player data, when it was
     written and what it holds; runs in the executor."""
-    found = [
-        (path.stat().st_mtime, path)
-        for folder in folders
-        for path in folder.glob("*.json")
-    ]
+    found = []
+    for folder in folders:
+        for path in folder.glob("*.json"):
+            # A link to nowhere, or a file on a share that goes away meanwhile.
+            with suppress(OSError):
+                found.append((path.stat().st_mtime, path))
     for modified, path in sorted(found, reverse=True):
         if (backup := _with_data(path)) is not None:
             return path, modified, backup

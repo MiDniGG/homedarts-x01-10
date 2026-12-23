@@ -3,7 +3,9 @@ blueprint:
   description: >-
     Starts the dart detection when someone is at the board and stops it
     after the presence has been off for a while. The cameras and the board PC
-    rest in between. A detection you start by hand while the presence is off
+    rest in between. When someone arrives while the board is still off, the
+    detection starts once the board answers.
+    A detection you start by hand while the presence is off
     keeps running, also when you save this automation, until Home Assistant
     restarts: then it stops after "Stop after".
 
@@ -59,6 +61,16 @@ triggers:
     entity_id: !input presence
     to: "off"
     for: !input stop_after
+  # A board that was still away when someone arrived, such as one whose PC
+  # starts with the light of the room. A board that starts its detection itself
+  # gets a moment to do so.
+  - trigger: state
+    id: answered
+    entity_id: !input detection
+    from: unavailable
+    to: "off"
+    for:
+      seconds: 5
   # A restart of Home Assistant, or saving this automation, forgets the
   # waiting of "left": it starts over then.
   - trigger: homeassistant
@@ -73,6 +85,14 @@ variables:
   detection: !input detection
 
 conditions:
+  # A board that only goes away for a moment while someone is there keeps the
+  # detection as it was, perhaps stopped by hand.
+  - alias: Answered only for someone who arrived while the board was away
+    condition: template
+    value_template: >-
+      {{ trigger.id != 'answered'
+         or is_state(presence, 'on')
+            and states[presence].last_changed >= trigger.from_state.last_changed }}
   # Nobody is there and the detection runs. A reload, which also comes when
   # another automation is saved, only counts when it set up this automation
   # anew while the presence was off, and only if the detection was on before
@@ -98,7 +118,9 @@ actions:
   - choose:
       - conditions:
           - condition: trigger
-            id: arrived
+            id:
+              - arrived
+              - answered
           - condition: state
             entity_id: !input detection
             state: "off"

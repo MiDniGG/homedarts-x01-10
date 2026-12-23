@@ -28,9 +28,18 @@ Event = tuple[str, dict[str, Any]]
 # How a game is played, as game_started tells it.
 MODES = ("practice", "match", "party", "training", "tournament")
 # Why a game ended, as game_ended tells it.
-REASONS = ("won", "stopped", "replaced", "idle")
+REASONS = ("won", "drawn", "stopped", "replaced", "idle")
+# The reasons of a match that is over: won, or ended in a draw.
+DECIDED = REASONS[:2]
 # What the store keeps of the game that started last, for its game_ended.
 KEPT = ("game", "mode", "players", "names", "bot_player", "started")
+
+
+def _decided(practice: PracticeGame) -> str | None:
+    """Why the match on the board is over: won or drawn; None while it is not."""
+    if practice.tied:
+        return "drawn"
+    return None if practice.winner is None else "won"
 
 
 def mode(practice: PracticeGame, tournament: bool) -> str:
@@ -80,11 +89,18 @@ class GameLifecycle:
         a new board, adopts nothing: its first game starts as usual."""
         set_up = practice.kind is not None or practice.drill is not None
         self.serial = practice.serial if set_up else None
-        self.ended = None if practice.winner is None else "won"
+        self.ended = _decided(practice)
         self.game = self._details(practice, tournament, now) if set_up else {}
 
     def stored(self) -> dict[str, Any]:
         return {"serial": self.serial, "ended": self.ended, "game": dict(self.game)}
+
+    def lineup_changed(self, practice: PracticeGame) -> None:
+        """A player left the game being played: who is left ends it."""
+        lineup = practice.lineup()
+        self.game.update(
+            {key: lineup[key] for key in ("players", "names", "bot_player")}
+        )
 
     def follow(
         self,
@@ -109,18 +125,18 @@ class GameLifecycle:
         if self.running:
             if not same:
                 events.append(self._end("replaced" if set_up else "stopped"))
-            elif practice.winner is not None:
-                events.append(self._end("won", practice.victor()))
+            elif (reason := _decided(practice)) is not None:
+                events.append(self._end(reason, practice.victor()))
             elif idle:
                 events.append(self._end("idle"))
         elif (
             same
-            and practice.winner is None
-            and (self.ended == "won" or (self.ended == "idle" and darts))
+            and not practice.over
+            and (self.ended in DECIDED or (self.ended == "idle" and darts))
         ):
-            # The winning visit was undone, or a dart came after the idle end.
+            # The deciding visit was undone, or a dart came after the idle end.
             events.append(self._start(practice, tournament, now, resumed=True))
-        if set_up and not same and practice.winner is None:
+        if set_up and not same and not practice.over:
             events.append(self._start(practice, tournament, now))
         return events
 

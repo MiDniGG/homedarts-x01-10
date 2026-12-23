@@ -114,8 +114,11 @@ variables:
     {{ 0 if state_attr(today_sensor, 'goal_reached')
        else [goal - darts_today, 0] | max }}
   streak: "{{ states(streak_sensor) | int(0) }}"
-  # A streak ends at midnight without a dart today.
-  streak_ends: "{{ darts_today == 0 and streak >= minimum_streak }}"
+  # A streak ends at midnight without a dart today, which the sensor of the streak
+  # knows as well, should the one of the darts be disabled.
+  streak_ends: >-
+    {{ darts_today == 0 and streak >= minimum_streak
+       and not state_attr(streak_sensor, 'trained_today') }}
   # In the language of Home Assistant from the sensors; in English where they
   # have no reminder, as with a release before the one that added it.
   reminder: >-

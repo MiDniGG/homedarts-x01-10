@@ -34,7 +34,7 @@ from homeassistant.config_entries import (
     ConfigEntryChange,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -166,7 +166,9 @@ async def async_take_over(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Move the board of the old entry to this one, before it sets up.
 
     The old entry is unloaded first, which saves its stores, so that their copy
-    misses nothing; its removal then deletes what is left of it.
+    misses nothing; its removal then deletes what is left of it. A copy that could
+    not be saved, such as on a full disk, stops the takeover before anything of
+    the old entry is gone, and Home Assistant tries again.
 
     The takeover leaves the data of the entry only when nothing of it is left for
     this board: at once while other old boards remain, since the last of them
@@ -185,8 +187,8 @@ async def async_take_over(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if (old := hass.config_entries.async_get_entry(old_id)) is not None:
         if old.state.recoverable:
             await hass.config_entries.async_unload(old_id)
-        _move_registries(hass, old, entry.entry_id)
         await _async_copy_stores(hass, old_id, entry.entry_id)
+        _move_registries(hass, old, entry.entry_id)
         await hass.config_entries.async_remove(old_id)
     if not _boards(hass) and not await _async_try_finish(
         hass, f"when {entry.title} sets up again"
@@ -238,7 +240,8 @@ def _move_registries(hass: HomeAssistant, old: ConfigEntry, new_id: str) -> None
 
 async def _async_copy_stores(hass: HomeAssistant, old_id: str, new_id: str) -> None:
     """The training, the games and the reports of the old entry, loaded as the old
-    integration saved them and saved for the new entry."""
+    integration saved them and saved for the new entry. A store only logs that it
+    could not write, so each copy is read back."""
     pairs = [
         (TrainingStore(hass, old_id, OLD_DOMAIN), TrainingStore(hass, new_id)),
         *(
@@ -250,8 +253,13 @@ async def _async_copy_stores(hass: HomeAssistant, old_id: str, new_id: str) -> N
         ),
     ]
     for old, new in pairs:
-        if (data := await old.async_load()) is not None:
-            await new.async_save(data)
+        if (data := await old.async_load()) is None:
+            continue
+        await new.async_save(data)
+        if await new.async_load() != data:
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN, translation_key="takeover_not_saved"
+            )
 
 
 async def async_finish_left(hass: HomeAssistant) -> None:
@@ -368,28 +376,38 @@ def _report_references(hass: HomeAssistant, references: list[str]) -> None:
 
 def _move_media(roots: list[str]) -> None:
     """The highlights, exports and voice packs of the old integration move to the
-    folders of this one; what is there already stays, and so does the old folder
-    with what could not move. A folder that is read-only or full, or a file that
-    cannot move, stays with a warning: it stops neither the rest of the media nor
-    the dashboards, the repairs and the removal of the old integration."""
+    folders of this one, also into those that a board set up anew has filled
+    meanwhile. A folder that is read-only or full, or a file that cannot move or
+    whose name is taken, stays with a warning: it stops neither the rest of the
+    media nor the dashboards, the repairs and the removal of the old integration."""
     for root in roots:
         old = Path(root, OLD_DOMAIN)
         if not old.is_dir():
             continue
-        new = Path(root, DOMAIN)
-        try:
-            new.mkdir(exist_ok=True)
-            items = list(old.iterdir())
-        except OSError as err:
-            _LOGGER.warning("The media in %s stay where they are: %s", old, err)
-            continue
-        for item in items:
-            if not (new / item.name).exists():
-                _move(item, new / item.name)
+        _move_folder(old, Path(root, DOMAIN))
         for marker in Path(root, VOICES).glob(f"*/{OLD_MARK}"):
             _move(marker, marker.with_name(MARK))
-        with suppress(OSError):
-            old.rmdir()
+
+
+def _move_folder(old: Path, new: Path) -> None:
+    """Move what a folder holds into another one, and the folder goes once it is
+    empty."""
+    try:
+        new.mkdir(exist_ok=True)
+        items = list(old.iterdir())
+    except OSError as err:
+        _LOGGER.warning("The media in %s stay where they are: %s", old, err)
+        return
+    for item in items:
+        target = new / item.name
+        if item.is_dir() and target.is_dir():
+            _move_folder(item, target)
+        elif target.exists():
+            _LOGGER.warning("%s stays where it is: %s exists", item, target)
+        else:
+            _move(item, target)
+    with suppress(OSError):
+        old.rmdir()
 
 
 def _move(source: Path, target: Path) -> None:
@@ -406,7 +424,8 @@ async def _async_update_dashboards(hass: HomeAssistant) -> list[str]:
     if (lovelace := hass.data.get(LOVELACE_DATA)) is None:
         return []
     left = []
-    for url_path, dashboard in lovelace.dashboards.items():
+    # A copy: a dashboard may come or go while another one loads.
+    for url_path, dashboard in list(lovelace.dashboards.items()):
         try:
             config = await dashboard.async_load(False)
         except HomeAssistantError:
@@ -468,7 +487,7 @@ def _is_old_folder(folder: Path) -> bool:
     return (
         isinstance(manifest, dict)
         and manifest.get("domain") == OLD_DOMAIN
-        and "@Dennis-Otto" in manifest.get("codeowners", [])
+        and "@Dennis-Otto" in (manifest.get("codeowners") or [])
     )
 
 

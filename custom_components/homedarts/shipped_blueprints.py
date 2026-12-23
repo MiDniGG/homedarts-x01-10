@@ -178,8 +178,15 @@ def state(old: bytes, new: bytes, versions: list[str]) -> State:
 
 
 def _write(path: Path, content: bytes) -> None:
+    """Write a blueprint as a whole or not at all: half a file, as on a full disk or
+    when Home Assistant stops meanwhile, would count as one that the user changed."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
+    partial = path.with_name(f"{path.name}.partial")
+    try:
+        partial.write_bytes(content)
+        partial.replace(path)
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def _repair(name: str, new: bytes) -> tuple[str, dict[str, str]]:
@@ -260,7 +267,18 @@ def _flag_edited(
 
 
 async def async_install_blueprints(hass: HomeAssistant) -> None:
-    """Bring the blueprints of the release into the configuration, once a start."""
+    """Bring the blueprints of the release into the configuration, once a start,
+    or log why not: they are an extra, without which every board works."""
+    try:
+        await _async_install(hass)
+    except Exception:
+        _LOGGER.exception(
+            "The blueprints of the release are not installed; the next start of "
+            "Home Assistant tries again"
+        )
+
+
+async def _async_install(hass: HomeAssistant) -> None:
     store: Store[dict[str, list[str]]] = Store(hass, 1, STORAGE_KEY)
     installed = set((await store.async_load() or {}).get("installed", []))
     outcome = await hass.async_add_executor_job(_install, folder(hass), installed)

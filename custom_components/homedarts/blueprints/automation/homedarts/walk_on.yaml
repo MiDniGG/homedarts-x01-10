@@ -228,6 +228,15 @@ actions:
                     - if: "{{ wait.trigger is not none }}"
                       then:
                         - stop: The first dart or visit ends the walk-ons.
+                  # The first player walks on in silence, so the song of the last
+                  # winner, if it still plays, ends here.
+                  else:
+                    - if: "{{ repeat.first and playing }}"
+                      then:
+                        - action: media_player.media_stop
+                          continue_on_error: true
+                          target:
+                            entity_id: !input speakers
       - alias: The song of the winner
         conditions:
           - condition: template
@@ -258,10 +267,13 @@ actions:
                     continue_on_error: true
                     target:
                       entity_id: !input speakers
-      - alias: A game that ends otherwise stops its walk-ons
+      # The next match can start with its first dart, or the winning visit can be
+      # undone, while the song of the winner plays: this run took the place of
+      # the one that would have stopped it.
+      - alias: A game that ends otherwise, or goes on, stops the music
         conditions:
           - condition: template
-            value_template: "{{ kind == 'game_ended' and reason != 'won' and playing }}"
+            value_template: "{{ playing and (kind == 'game_started' or reason != 'won') }}"
         sequence:
           - action: media_player.media_stop
             continue_on_error: true

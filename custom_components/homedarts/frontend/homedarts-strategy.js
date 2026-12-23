@@ -2,14 +2,13 @@
  * All that every page of Home Assistant loads of HomeDarts: the seven cards and the
  * dashboard strategy "custom:homedarts" as small stand-ins, registered at once.
  *
- * Home Assistant loads the module of an integration on every page and on every start of
- * its app, for every user, whether the page shows a darts card or not. homedarts-card.js
- * is more than half a megabyte for the browser to parse, so a page gets it only when
- * something asks for a card: the settings, the state or the place on the page of a card,
- * its form, its stub in the card picker or the automatic dashboard. Until it is there,
- * the stand-in keeps what it is given and answers Home Assistant's questions about its
- * size with what its card answers. Then it becomes that card, as the same element, and
- * every further element of its type becomes one as soon as it is made.
+ * Home Assistant loads the module of an integration on every page, for every user, whether
+ * the page shows a darts card or not. homedarts-card.js is more than half a megabyte for
+ * the browser to parse, so a page gets it only when something asks for a card: the settings,
+ * the state or the place on the page of a card, its form, its stub in the card picker or the
+ * automatic dashboard. Until it is there, the stand-in keeps what it is given and answers
+ * for its size as its card does. Then it becomes that card, as the same element, and every
+ * further element of its type becomes one as soon as it is made.
  *
  * This also keeps the strategy in time: Home Assistant waits five seconds for the element
  * of a dashboard strategy and then shows "Timeout waiting for strategy element" until the
@@ -33,8 +32,8 @@ const CARDS = [
   { type: "homedarts-doubles-card", key: "doubles", size: 6, columns: 12, docs: ["cards.html#doubles-card", "de/cards.html#doubles-karte"] },
   { type: "homedarts-leaderboard-card", key: "leaderboard", size: 5, columns: 12, docs: ["cards.html#leaderboard-card", "de/cards.html#bestenliste"] },
 ];
-// The texts of the pickers, for pages that have loaded no text of the cards: the copy of
-// those in text/ that `python scripts/sync_translations.py` writes here, so change them
+// The texts of the pickers and of a card that did not load, for pages without the texts of
+// the cards: `python scripts/sync_translations.py` copies them from text/, so change them
 // there. tests/test_sync_translations.py fails when the two differ.
 const PICKER_TEXT = {
   "de": {
@@ -52,7 +51,8 @@ const PICKER_TEXT = {
     "picker_doubles_description": "Die Quote jedes Doubles der Scheibe, für alle oder einen Spieler, mit dem Lieblingsdouble.",
     "picker_leaderboard": "HomeDarts-Bestenliste",
     "picker_leaderboard_description": "Rekorde aller Spieler: bester Average, höchster Checkout, meiste 180er, wenigste Darts und mehr, gesamt, in den letzten vier Wochen oder in dieser Woche.",
-    "picker_strategy_description": "Live-, Anzeigetafel-, Trainings-, Spieler- und Board-Ansicht für jedes Board, automatisch erstellt."
+    "picker_strategy_description": "Live-, Anzeigetafel-, Trainings-, Spieler- und Board-Ansicht für jedes Board, automatisch erstellt.",
+    "not_loaded": "Diese Karte wurde nicht geladen. Tippe, um die Seite neu zu laden."
   },
   "en": {
     "picker_live": "HomeDarts",
@@ -69,7 +69,8 @@ const PICKER_TEXT = {
     "picker_doubles_description": "The hit rate of every double on the board, for everybody or one player, with the favorite double.",
     "picker_leaderboard": "HomeDarts leaderboard",
     "picker_leaderboard_description": "Records across all players: best average, highest checkout, most 180s, fewest darts and more, for all time, the last four weeks or this week.",
-    "picker_strategy_description": "Live, scoreboard, training, players and board views for every board, built automatically."
+    "picker_strategy_description": "Live, scoreboard, training, players and board views for every board, built automatically.",
+    "not_loaded": "This card did not load. Tap to reload the page."
   },
   "es": {
     "picker_live": "HomeDarts",
@@ -86,7 +87,8 @@ const PICKER_TEXT = {
     "picker_doubles_description": "El porcentaje de aciertos de cada doble de la diana, para todos o para un jugador, con el doble favorito.",
     "picker_leaderboard": "Clasificación HomeDarts",
     "picker_leaderboard_description": "Los récords de todos los jugadores (mejor media, cierre más alto, más 180, menos dardos y otros) en el histórico, las últimas cuatro semanas o esta semana.",
-    "picker_strategy_description": "Vistas en directo, de marcador, de entrenamiento, de jugadores y de la diana, creadas automáticamente para cada diana."
+    "picker_strategy_description": "Vistas en directo, de marcador, de entrenamiento, de jugadores y de la diana, creadas automáticamente para cada diana.",
+    "not_loaded": "Esta tarjeta no se ha cargado. Toca para recargar la página."
   },
   "fr": {
     "picker_live": "HomeDarts",
@@ -103,7 +105,8 @@ const PICKER_TEXT = {
     "picker_doubles_description": "Le taux de réussite sur chaque double de la cible, pour tous les joueurs ou un seul, avec le double préféré.",
     "picker_leaderboard": "Classement HomeDarts",
     "picker_leaderboard_description": "Les records de tous les joueurs\u00a0: meilleure moyenne, meilleur finish, le plus de 180, le moins de fléchettes et plus encore, depuis toujours, sur les quatre dernières semaines ou cette semaine.",
-    "picker_strategy_description": "Vues En direct, Tableau des scores, Entraînement, Joueurs et Cible pour chaque cible, créées automatiquement."
+    "picker_strategy_description": "Vues En direct, Tableau des scores, Entraînement, Joueurs et Cible pour chaque cible, créées automatiquement.",
+    "not_loaded": "Cette carte ne s'est pas chargée. Touchez pour recharger la page."
   },
   "nl": {
     "picker_live": "HomeDarts",
@@ -120,7 +123,8 @@ const PICKER_TEXT = {
     "picker_doubles_description": "Het trefferpercentage van elke dubbel op het bord, voor iedereen of één speler, met de favoriete dubbel.",
     "picker_leaderboard": "HomeDarts-ranglijst",
     "picker_leaderboard_description": "Records van alle spelers: beste gemiddelde, hoogste uitgooi, meeste 180's, minste darts en meer, van aller tijden, van de laatste vier weken of van deze week.",
-    "picker_strategy_description": "Live-, scorebord-, trainings-, spelers- en bordweergaven voor elk bord, automatisch opgebouwd."
+    "picker_strategy_description": "Live-, scorebord-, trainings-, spelers- en bordweergaven voor elk bord, automatisch opgebouwd.",
+    "not_loaded": "Deze kaart is niet geladen. Tik om de pagina opnieuw te laden."
   }
 };
 
@@ -185,6 +189,7 @@ function upgrade(element, Card, kept) {
   const properties = Object.entries(element);
   for (const [name] of properties) delete element[name];
   waiting.delete(element);
+  element.textContent = "";
   become(element, Card);
   try {
     if ("config" in kept) element.setConfig(kept.config);
@@ -196,6 +201,20 @@ function upgrade(element, Card, kept) {
   if ("hass" in kept) element.hass = kept.hass;
   for (const [name, value] of properties) element[name] = value;
   if (element.isConnected) element.connectedCallback();
+}
+
+// In the place of a card that did not load: on an iPhone, a module that failed once stays
+// away until the page loads again. The picture of a stream stays clean.
+function offerReload(element, config) {
+  if (element.firstChild || ["chroma", "transparent"].includes(config?.overlay)) return;
+  const card = document.createElement("ha-card");
+  card.setAttribute("role", "alert");
+  const button = card.appendChild(document.createElement("button"));
+  button.textContent = pageText("not_loaded");
+  button.style.cssText =
+    "width:100%;padding:16px;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer";
+  button.addEventListener("click", () => window.location.reload());
+  element.append(card);
 }
 
 function cardStandIn(Base, { type, size, columns }) {
@@ -214,6 +233,7 @@ function cardStandIn(Base, { type, size, columns }) {
       (module) => upgrade(element, cardOf(module), kept),
       (error) => {
         kept.woken = false;
+        offerReload(element, kept.config);
         if (!warned) console.warn("HomeDarts: the card module did not load", error);
         warned = true;
       }

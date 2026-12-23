@@ -69,7 +69,7 @@ PHOTO_NAME = re.compile(
     r"(?:_(?P<checkout>checkout-)?(?P<score>\d{1,3}))?"
     r"(?: \(\d+\))?$"
 )
-MONTH = re.compile(r"^\d{4}-\d{2}$")
+MONTH = re.compile(r"\d{4}-(?:0[1-9]|1[0-2])")
 MONTHS = {
     "en": [
         "January",
@@ -229,8 +229,11 @@ def _month_title(month: str, language: str) -> str:
 
 
 def _inside(folder: Path, path: Path) -> bool:
-    """A file of the folder itself; a link out of it does not count."""
-    return path.is_file() and path.resolve().parent == folder.resolve()
+    """A file of the folder itself; a link out of it does not count. Only a link
+    is followed: that takes several looks at the disk, for every photo."""
+    return path.is_file() and (
+        not path.is_symlink() or path.resolve().parent == folder.resolve()
+    )
 
 
 def highlight(path: Path) -> Highlight | None:
@@ -261,6 +264,16 @@ def highlight(path: Path) -> Highlight | None:
         score=int(match["score"]) if match["score"] else None,
         checkout=bool(match["checkout"]),
     )
+
+
+def _listed(folder: Path, path: Path) -> Highlight | None:
+    """What the gallery shows of a file of the folder, or None for any other file
+    and for one that was deleted since the folder was read, as older highlights are
+    after a new one."""
+    try:
+        return highlight(path) if _inside(folder, path) else None
+    except OSError:
+        return None
 
 
 def _media_name(name: str, types: dict[str, str] = MEDIA_TYPES) -> bool:
@@ -364,7 +377,7 @@ class HighlightSource(MediaSource):
         photos = [
             photo
             for path in folder.iterdir()
-            if _inside(folder, path) and (photo := highlight(path)) is not None
+            if (photo := _listed(folder, path)) is not None
         ]
         # A clip comes right before its photo, whatever the kind of the picture;
         # the dot of the suffix keeps a photo before its copies, such as " (2)".
@@ -429,7 +442,7 @@ class HighlightSource(MediaSource):
                     for month, cover in covers.items()
                 ],
             )
-        if not MONTH.match(item.identifier):
+        if not MONTH.fullmatch(item.identifier):
             raise BrowseError(f"Unknown highlight month: {item.identifier}")
         return BrowseMediaSource(
             domain=DOMAIN,

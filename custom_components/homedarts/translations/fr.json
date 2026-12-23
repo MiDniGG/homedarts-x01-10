@@ -10,7 +10,7 @@
           "discover": "Rechercher des cibles sur ce réseau",
           "local": "Saisir l'adresse de la cible",
           "manual": "Cible sans Autodarts\u00a0: saisir soi-même chaque fléchette",
-          "granboard": "Granboard via Bluetooth (expérimental)"
+          "bluetooth_board": "Cible via Bluetooth (expérimental)"
         }
       },
       "reconfigure": {
@@ -31,13 +31,13 @@
       },
       "local": {
         "title": "Connecter une cible locale",
-        "description": "Saisissez l'adresse IP ou le nom d'hôte de Board Manager, sans http:// ni numéro de port. La cible doit déjà être configurée dans Board Manager.",
+        "description": "Saisissez l'adresse IP ou le nom d'hôte du PC sur lequel tourne Board Manager. La cible doit déjà être configurée dans Board Manager.",
         "data": {
           "host": "IP ou nom d'hôte de la cible",
           "port": "Port"
         },
         "data_description": {
-          "host": "Adresse IP ou nom d'hôte du PC sur lequel tourne Autodarts Board Manager, par exemple 192.168.1.50. Sans http:// ni numéro de port.",
+          "host": "Adresse IP ou nom d'hôte du PC sur lequel tourne Autodarts Board Manager, par exemple 192.168.1.50. Vous pouvez aussi coller l'adresse de Board Manager depuis votre navigateur.",
           "port": "Port de l'API Board Manager, en général 3180."
         }
       },
@@ -51,24 +51,26 @@
           "name": "Nomme la cible, son appareil et ses entités, par exemple Cible ou Garage."
         }
       },
-      "granboard": {
-        "title": "Granboard via Bluetooth",
-        "description": "Choisissez le Granboard que le Bluetooth de Home Assistant voit. Ses fléchettes comptent comme sur une cible sans Autodarts.",
+      "bluetooth_board": {
+        "title": "Cible via Bluetooth",
+        "description": "Choisissez la cible que le Bluetooth de Home Assistant voit\u00a0: un Granboard, une Unicorn Smartboard, une DARTSLIVE Home, une cible Smartness ou une cible de l'app SDBplay. Ses fléchettes comptent comme sur une cible sans Autodarts.",
         "data": {
-          "address": "Granboard"
+          "address": "Cible"
         },
         "data_description": {
           "address": "Allumez la cible\u00a0: Home Assistant la trouve par un adaptateur Bluetooth ou un proxy Bluetooth ESPHome à portée."
         }
       },
-      "granboard_confirm": {
-        "title": "Granboard via Bluetooth (expérimental)",
-        "description": "Home Assistant reçoit les fléchettes du Granboard à l'adresse {address} et joue avec elles les jeux, l'entraînement et les statistiques, comme sur une cible sans Autodarts. Le bouton de la cible passe au joueur suivant, et le pavé des cartes corrige toujours une fléchette. La prise en charge du Granboard est expérimentale\u00a0: signalez un secteur qui compte mal.",
+      "bluetooth_board_confirm": {
+        "title": "Cible via Bluetooth (expérimental)",
+        "description": "Home Assistant reçoit les fléchettes de la cible à l'adresse {address} ({model}) et joue avec elles les jeux, l'entraînement et les statistiques, comme sur une cible sans Autodarts. Le bouton de la cible passe au joueur suivant, et le pavé des cartes corrige toujours une fléchette. La prise en charge des cibles Bluetooth est expérimentale, sauf pour l'Unicorn Smartboard, vérifié sur une vraie cible\u00a0: signalez un secteur qui compte mal.",
         "data": {
-          "name": "Nom"
+          "name": "Nom",
+          "button_number": "Numéro à côté du bouton"
         },
         "data_description": {
-          "name": "Nomme la cible, son appareil et ses entités, par exemple Granboard ou Garage."
+          "name": "Nomme la cible, son appareil et ses entités, par exemple Granboard ou Garage.",
+          "button_number": "Le numéro de l'anneau à côté du bouton de la cible. Quand vous tournez l'anneau, modifiez-le dans les options de la cible, pour que chaque fléchette compte dans son numéro."
         }
       },
       "discover": {
@@ -107,7 +109,8 @@
       "already_in_progress": "La configuration de cette cible est déjà en cours.",
       "address_updated": "Cette cible Autodarts est déjà configurée. Son adresse a été mise à jour et l'intégration est rechargée.",
       "board_connected": "La cible Autodarts est connectée. La cible garde ses jeux, ses statistiques et ses tableaux de bord, et l'intégration est rechargée.",
-      "no_granboards": "Le Bluetooth de Home Assistant ne voit aucun Granboard qui ne soit pas encore configuré. Allumez la cible, gardez-la à portée d'un adaptateur Bluetooth ou d'un proxy Bluetooth ESPHome, puis réessayez.",
+      "no_bluetooth_boards": "Le Bluetooth de Home Assistant ne voit aucune cible qui ne soit pas encore configurée. Allumez la cible, gardez-la à portée d'un adaptateur Bluetooth ou d'un proxy Bluetooth ESPHome, puis réessayez.",
+      "not_supported": "Cet appareil Bluetooth n'est pas une cible que HomeDarts lit.",
       "nothing_to_take_over": "Il ne reste aucune cible de l'intégration Autodarts à reprendre."
     },
     "flow_title": "{name}",
@@ -121,6 +124,7 @@
         "title": "Options de HomeDarts",
         "description": "**Les plans d'entraînement personnels** s'ajoutent aux plans tout prêts du tableau des scores\u00a0; un plan avec `weekdays` devient le plan du jour ces jours-là.\n\n**Matchs en ligne (expérimental, cibles Autodarts uniquement)\u00a0:** l'intégration voit les fléchettes sur votre cible, mais pas le déroulement d'un match en ligne sur play.autodarts.io. L'extension de navigateur Tools for Autodarts peut envoyer les moments forts de ce match, comme un bust, un game shot ou un 180, à Home Assistant. Ils arrivent sous forme d'événements de la cible dont le type commence par `online_`.",
         "data": {
+          "button_number": "Numéro à côté du bouton",
           "power": "Alimentation",
           "light": "Éclairage",
           "online_bridge": "Recevoir les matchs en ligne depuis Tools for Autodarts",
@@ -129,6 +133,7 @@
           "plans": "Plans d'entraînement personnels"
         },
         "data_description": {
+          "button_number": "Le numéro de l'anneau à côté du bouton de la cible. Modifiez-le quand vous tournez l'anneau, pour que chaque fléchette compte dans son numéro.",
           "power": "L'interrupteur qui allume la prise de toute l'installation, ou une entrée booléenne. La vue Cible du tableau de bord automatique l'affiche comme une tuile pour l'allumer et l'éteindre. HomeDarts ne le commute jamais de lui-même.",
           "light": "L'éclairage de la cible, ou l'interrupteur de sa prise. La vue Cible du tableau de bord automatique l'affiche comme une tuile pour l'allumer et l'éteindre. HomeDarts ne le commute jamais de lui-même.",
           "online_bridge": "Ouvre une adresse de webhook secrète pour l'extension de navigateur. L'étape suivante l'affiche.",
@@ -654,6 +659,18 @@
       "tournament_summary": {
         "name": "Durée du résumé du tournoi"
       },
+      "tournament_best_of": {
+        "name": "Au meilleur des manches du tournoi"
+      },
+      "tournament_win_points": {
+        "name": "Points par victoire du tournoi"
+      },
+      "tournament_draw_points": {
+        "name": "Points par match nul du tournoi"
+      },
+      "tournament_loss_points": {
+        "name": "Points par défaite du tournoi"
+      },
       "practice_bot_level": {
         "name": "Niveau du bot de la partie"
       },
@@ -667,6 +684,9 @@
       },
       "granboard_connected": {
         "name": "Connexion du Granboard"
+      },
+      "bluetooth_connected": {
+        "name": "Connexion Bluetooth"
       },
       "hand_detected": {
         "name": "Main détectée"
@@ -727,6 +747,7 @@
               "bust": "Bust",
               "leg_won": "Manche gagnée",
               "match_won": "Match gagné",
+              "match_drawn": "Match nul",
               "turn_changed": "Changement de joueur",
               "game_started": "Partie démarrée",
               "game_ended": "Partie terminée",
@@ -739,6 +760,8 @@
               "bull_off_won": "Bull-off gagné",
               "tournament_started": "Tournoi démarré",
               "tournament_match_finished": "Match du tournoi terminé",
+              "tournament_player_withdrawn": "Un joueur a quitté le tournoi",
+              "tournament_player_joined": "Un joueur a rejoint le tournoi",
               "tournament_finished": "Tournoi terminé",
               "online_game_on": "En ligne\u00a0: game on",
               "online_visit": "En ligne\u00a0: volée",
@@ -752,6 +775,7 @@
               "weekly_report": "Rapport hebdomadaire",
               "achievement_unlocked": "Succès débloqué",
               "visit_undone": "Volée annulée",
+              "player_left": "Un joueur a quitté le match",
               "player_renamed": "Joueur renommé"
             }
           },
@@ -886,6 +910,9 @@
     "storage_invalid": {
       "message": "L'entraînement enregistré de cette cible ne peut pas être restauré. Veuillez le signaler comme bogue\u00a0; les données enregistrées restent inchangées."
     },
+    "takeover_not_saved": {
+      "message": "L'entraînement de cette cible n'a pas pu être enregistré lors de sa reprise depuis l'intégration Autodarts, par exemple parce que le disque est plein. Rien de la cible n'est perdu\u00a0; Home Assistant réessaie."
+    },
     "not_supported": {
       "message": "Cette cible ne prend pas en charge l'action."
     },
@@ -979,6 +1006,9 @@
     "tournament_groups": {
       "message": "{count} joueurs ne tiennent pas dans {groups} poules\u00a0: chaque poule nécessite entre trois et huit joueurs, plus que les {advance} qui se qualifient."
     },
+    "tournament_points": {
+      "message": "Une victoire doit rapporter plus de points qu'une défaite, et un match nul au moins autant qu'une défaite et au plus autant qu'une victoire, et non {win}, {draw} et {loss}."
+    },
     "no_tournament": {
       "message": "Aucun tournoi n'est en cours."
     },
@@ -993,6 +1023,36 @@
     },
     "tournament_no_match": {
       "message": "Aucun match du tournoi n'est encore prêt pour cette cible. Il commence dès qu'une autre cible a un résultat."
+    },
+    "not_in_tournament": {
+      "message": "{name} ne participe pas à ce tournoi."
+    },
+    "tournament_player_out": {
+      "message": "{name} n'a plus de match à jouer dans le tournoi."
+    },
+    "already_in_tournament": {
+      "message": "{name} est déjà dans le tournoi."
+    },
+    "tournament_went_on": {
+      "message": "{name} ne peut pas revenir\u00a0: le tournoi a continué avec ses adversaires."
+    },
+    "late_round_robin": {
+      "message": "{name} n'est pas dans ce tournoi. Seul un tournoi toutes rondes accepte les joueurs qui arrivent en retard."
+    },
+    "tournament_full": {
+      "message": "Un tournoi toutes rondes accueille {max} joueurs au maximum."
+    },
+    "no_rematch": {
+      "message": "Il n'y a pas de match terminé à rejouer."
+    },
+    "not_in_match": {
+      "message": "{name} ne participe pas à ce match."
+    },
+    "team_player_leaves": {
+      "message": "Un match par équipes a besoin de ses quatre joueurs. Terminez plutôt la partie."
+    },
+    "last_two_players": {
+      "message": "Sans {name}, il n'y a plus d'adversaire. Terminez plutôt la partie."
     },
     "board_in_tournament": {
       "message": "{board} joue déjà un tournoi. Terminez d'abord ce tournoi."
@@ -1144,6 +1204,9 @@
     "voice_match": {
       "message": "Game shot, et le match, {name}\u00a0!"
     },
+    "voice_match_drawn": {
+      "message": "Game shot, et la manche, {name}\u00a0! Match nul."
+    },
     "voice_game_shot": {
       "message": "Game shot\u00a0!"
     },
@@ -1163,7 +1226,13 @@
       "message": "{bed}\u00a0: aucun point\u00a0!"
     },
     "voice_undone": {
-      "message": "Annulé\u00a0: {score} de {name}."
+      "message": "Annulé\u00a0: {score} pour {name}."
+    },
+    "voice_left": {
+      "message": "{name} est parti."
+    },
+    "voice_joined": {
+      "message": "{name} est dans le tournoi."
     },
     "voice_player": {
       "message": "Joueur {number}"
@@ -1331,7 +1400,7 @@
         "step": {
           "confirm": {
             "title": "Calibrer maintenant",
-            "description": "La cible indique qu'elle n'est pas calibrée, ou que le calibrage d'une caméra a échoué. Tant qu'elle n'est pas calibrée, des fléchettes peuvent être mal comptées.\n\nRetirez d'abord toutes les fléchettes de la cible. Le calibrage prend quelques secondes."
+            "description": "La cible indique qu'elle n'est pas calibrée, ou que son dernier calibrage a échoué, pour toutes les caméras ou pour une seule. Tant qu'un calibrage n'a pas réussi, des fléchettes peuvent être mal comptées.\n\nVérifiez d'abord que l'éclairage de la cible est allumé et retirez toutes les fléchettes. Le calibrage prend quelques secondes."
           }
         },
         "abort": {
@@ -1504,6 +1573,10 @@
         "players": {
           "name": "Joueurs",
           "description": "Noms d'un à quatre joueurs, dans l'ordre de lancer. Si aucun nom n'est indiqué, le nombre de joueurs reste inchangé."
+        },
+        "spoken_players": {
+          "name": "Joueurs prononcés",
+          "description": "Les joueurs dans un seul texte, comme un assistant vocal les entend, par exemple «\u00a0Alex et Anne Marie\u00a0», à la place de la liste. Les mots comme «\u00a0et\u00a0» et les virgules ne font que relier les noms. Un joueur qui a un profil est aussi reconnu à un nom de plusieurs mots\u00a0; tout autre mot est un nom à lui seul."
         },
         "legs": {
           "name": "Manches pour gagner un set",
@@ -1908,6 +1981,22 @@
         "summary": {
           "name": "Résumé",
           "description": "Secondes d'affichage du résumé d'un match avant le début de la pause."
+        },
+        "best_of": {
+          "name": "Au meilleur des manches",
+          "description": "Chaque match se joue au meilleur de ce nombre de manches, sans sets, au lieu des manches et des sets à gagner\u00a0: il se termine dès qu'un joueur ne peut plus être rattrapé. Avec un nombre pair, un match du tournoi toutes rondes ou d'une poule à égalité après toutes ses manches est un match nul, et un match à élimination directe se poursuit par une manche décisive. 0 joue les manches et les sets à gagner. Sans valeur, Au meilleur des manches du tournoi s'applique."
+        },
+        "win_points": {
+          "name": "Points par victoire",
+          "description": "Points d'un match gagné dans le classement du tournoi toutes rondes et dans ceux des poules. Sans valeur, Points par victoire du tournoi s'applique."
+        },
+        "draw_points": {
+          "name": "Points par match nul",
+          "description": "Points d'un match nul dans le classement du tournoi toutes rondes et dans ceux des poules. Sans valeur, Points par match nul du tournoi s'applique."
+        },
+        "loss_points": {
+          "name": "Points par défaite",
+          "description": "Points d'un match perdu dans le classement du tournoi toutes rondes et dans ceux des poules. Sans valeur, Points par défaite du tournoi s'applique."
         }
       }
     },
@@ -1924,6 +2013,44 @@
     "next_tournament_match": {
       "name": "Match suivant du tournoi",
       "description": "Démarre le match suivant du tournoi sans attendre la fin de la pause.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        }
+      }
+    },
+    "withdraw_player": {
+      "name": "Retirer un joueur",
+      "description": "Retire du jeu un joueur qui doit rentrer chez lui. Dans un tournoi, les matchs qui lui restaient comptent comme gagnés par ses adversaires, sans legs ni fléchettes, et aucune statistique ne les compte\u00a0; un match qu'il est en train de jouer s'arrête. Dans un match à trois joueurs ou plus, les autres continuent là où ils en sont.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Le nom du joueur, sans distinction entre majuscules et minuscules. Un joueur sans nom est désigné par le numéro de sa place, par exemple 3."
+        }
+      }
+    },
+    "join_tournament": {
+      "name": "Rejoindre le tournoi",
+      "description": "Fait entrer un joueur dans le tournoi en cours\u00a0: celui qui l'avait quitté revient, avec les matchs attribués à ses adversaires, tant qu'aucun de ces résultats n'a mené à un match déjà commencé\u00a0; tout autre joueur rejoint en retard un tournoi toutes rondes et rencontre tous les autres.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Cible",
+          "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
+        },
+        "player": {
+          "name": "Joueur",
+          "description": "Le nom du joueur, sans distinction entre majuscules et minuscules."
+        }
+      }
+    },
+    "rematch": {
+      "name": "Revanche",
+      "description": "Rejoue le match qui vient de se terminer, avec les mêmes joueurs et les mêmes règles. Le joueur suivant dans l'ordre commence, et le bot garde sa place après les joueurs.",
       "fields": {
         "config_entry_id": {
           "name": "Cible",
@@ -2031,6 +2158,10 @@
       "name": "Joueur suivant",
       "description": "Termine la volée en cours sans retirer les fléchettes, pour que le joueur suivant lance. Sans fléchette, le joueur à la cible passe son tour en X01, dans les jeux de Cricket et dans les jeux de soirée, où cela compte comme trois fléchettes manquées. Si on lui demande une réponse, comme le fait un assistant vocal, elle dit en mots ce qu'elle a fait ou pourquoi pas.",
       "fields": {
+        "darts_out": {
+          "name": "Fléchettes retirées",
+          "description": "Les fléchettes sont retirées\u00a0: la cible, qui les attend encore, repart de zéro, et une volée sans fléchette reste à son joueur."
+        },
         "config_entry_id": {
           "name": "Cible",
           "description": "La cible. Nécessaire uniquement avec plusieurs cibles."
@@ -2105,6 +2236,7 @@
     "export_format": {
       "options": {
         "csv": "CSV",
+        "csv_semicolon": "CSV avec points-virgules et virgule décimale, pour Excel en français",
         "json": "JSON"
       }
     },

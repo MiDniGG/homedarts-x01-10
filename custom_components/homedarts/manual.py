@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from .const import LIFECYCLE_STATUSES
-from .training import DART_FLAGS, hit_key, is_takeout, segments
+from .local_api import number
+from .training import DART_FLAGS, hit_key, is_takeout, segments, stored_darts
 
 # Beds as the actions name them: S1 to T20, 25 for the outer bull, BULL and MISS.
 BEDS: dict[str, tuple[int, int]] = {
@@ -50,6 +51,17 @@ def parse_bed(name: object) -> dict[str, Any] | None:
     return {"number": number, "multiplier": multiplier, "name": key}
 
 
+# What a new dart can be while a hand is or was at the board: the hand's shadow. A
+# hand still there takes only the misses without a place, as it may be one that the
+# board sees all the time; one that left this very moment takes every dart, a moment
+# later every miss; and one that left seconds ago a miss without a place as the first
+# dart of a visit.
+HAND_THERE = "any"
+HAND_GONE = "every"
+HAND_LEFT = "misses"
+HAND_BEFORE = "first"
+
+
 def _unplaced(throw: dict[str, Any]) -> bool:
     """Whether the board found no dart for this throw: it gives no place, or
     the middle of the bull, where no miss lands."""
@@ -65,6 +77,14 @@ def _key(dart: dict[str, Any]) -> tuple[int, int, str | None]:
 
 def _segment(dart: dict[str, Any]) -> dict[str, Any]:
     return {key: dart[key] for key in ("name", "number", "multiplier")}
+
+
+def stored_position(saved: object) -> tuple[float, float] | None:
+    """A position on the board as a store keeps it, or None."""
+    if not isinstance(saved, list | tuple) or len(saved) != 2:
+        return None
+    x, y = number(saved[0]), number(saved[1])
+    return None if x is None or y is None else (float(x), float(y))
 
 
 @dataclass
@@ -108,11 +128,78 @@ class ManualDarts:
         self._board: list[dict[str, Any]] = []
         self._readings: list[dict[str, Any]] = []
         self._running = False
+        # The board waits for its darts to be pulled, and those of an ended visit
+        # were among them.
+        self._pulling = False
+        self._pulls_hidden = False
+        # The visit was taken back with undo_visit: its darts were pulled before.
+        self.replayed = False
+
+    # -- storage -------------------------------------------------------------------
+
+    def stored(self) -> dict[str, Any]:
+        """The visit as Home Assistant knows it, on top of the board's darts,
+        for a restart in the middle of it."""
+        return {
+            "extras": [
+                {
+                    "dart": dict(extra.dart),
+                    "position": extra.position,
+                    "after": extra.after,
+                }
+                for extra in self.extras
+            ],
+            "fixes": [
+                {
+                    "place": place,
+                    "reading": dict(fix.reading),
+                    # None for a dart taken out of the visit, see remove.
+                    "dart": None if fix.dart is None else dict(fix.dart),
+                    "position": fix.position,
+                }
+                for place, fix in self.fixes.items()
+            ],
+            "hidden": [dict(dart) for dart in self.hidden],
+            "readings": [dict(dart) for dart in self._readings],
+            "replayed": self.replayed,
+        }
+
+    def restore(self, saved: object) -> None:
+        """The visit as stored; what is missing or broken in it is left out, and
+        then the visit ends with the first state of the board."""
+        data = saved if isinstance(saved, dict) else {}
+        self.hidden = stored_darts(data.get("hidden")) or []
+        self._readings = stored_darts(data.get("readings")) or []
+        self.replayed = data.get("replayed") is True
+        extras, fixes = data.get("extras"), data.get("fixes")
+        for extra in extras if isinstance(extras, list) else []:
+            darts = (
+                stored_darts([extra.get("dart")]) if isinstance(extra, dict) else None
+            )
+            if darts and type(extra.get("after")) is int:
+                position = stored_position(extra.get("position"))
+                self.extras.append(Extra(darts[0], position, extra["after"]))
+        for fix in fixes if isinstance(fixes, list) else []:
+            if not isinstance(fix, dict) or type(fix.get("place")) is not int:
+                continue
+            removed = "dart" in fix and fix["dart"] is None
+            darts = stored_darts(
+                [fix.get("reading"), *([] if removed else [fix.get("dart")])]
+            )
+            if darts:
+                position = stored_position(fix.get("position"))
+                dart = None if removed else darts[1]
+                self.fixes[fix["place"]] = Fix(darts[0], dart, position)
 
     @property
     def pending(self) -> bool:
         """Whether the visit has darts or corrections of Home Assistant's."""
         return bool(self.extras or self.fixes)
+
+    @property
+    def board_count(self) -> int:
+        """How many darts of the visit the board read, also those out of it."""
+        return len(self._readings)
 
     def bot_darts(self) -> int:
         return sum(bool(extra.dart.get("bot")) for extra in self.extras)
@@ -153,10 +240,9 @@ class ManualDarts:
 
     def apply(self, state: dict[str, Any], misses: str | None = None) -> dict[str, Any]:
         """The board's state with the visit as Home Assistant knows it. With
-        misses, a miss the board reads anew and places nowhere stays out of the
-        visit: a hand at the board pulls a dart, and nobody throws. "any" takes
-        every such miss out, "first" only one as the first dart of the visit.
-        A dart in the surround has its place, and counts."""
+        misses, one of the HAND_ values, a dart the board reads anew that is the
+        shadow of a hand stays out of the visit: a hand at the board pulls darts,
+        and nobody throws."""
         board = segments(state)
         if board is None:
             return state
@@ -170,6 +256,7 @@ class ManualDarts:
             # and the darts entered by hand follow them.
             self.hidden, self.fixes = list(board), {}
             self._board, self._readings = board, []
+            self._pulling = False
             if not self.extras:
                 self.sources = []
                 return state
@@ -186,15 +273,11 @@ class ManualDarts:
         self._follow(state, board)
         places = self._places(board)
         visible = [board[place] for place in places]
-        if misses:
-            throws = state.get("throws", [])
-            first = 0 if misses == "first" else len(visible)
-            for place in range(len(self._readings), min(first + 1, len(visible))):
-                if hit_key(visible[place]) == "MISS" and _unplaced(
-                    throws[places[place]]
-                ):
-                    self.fixes[place] = Fix(visible[place], None, None)
+        for place in range(len(self._readings), len(visible)):
+            if self._shadow(place, visible, state["throws"][places[place]], misses):
+                self.fixes[place] = Fix(visible[place], None, None)
         self._board, self._readings = board, visible
+        self._watch_pull(state)
         self.fixes = {
             place: fix
             for place, fix in self.fixes.items()
@@ -203,18 +286,103 @@ class ManualDarts:
         throws = state.get("throws", [])
         return self._effective(state, [throws[place] for place in places])
 
+    @staticmethod
+    def _shadow(
+        place: int,
+        visible: list[dict[str, Any]],
+        throw: dict[str, Any],
+        misses: str | None,
+    ) -> bool:
+        """Whether the new dart at this place of the visit is the shadow of a hand."""
+        if misses is None or (misses == HAND_BEFORE and place):
+            return False
+        if misses == HAND_GONE:
+            return True
+        return hit_key(visible[place]) == "MISS" and (
+            misses == HAND_LEFT or _unplaced(throw)
+        )
+
+    @staticmethod
+    def _pulls(state: dict[str, Any]) -> bool:
+        """Whether the board waits for its darts to be pulled."""
+        return str(state.get("status", "")).lower().startswith("takeout")
+
+    def _watch_pull(self, state: dict[str, Any]) -> None:
+        """Remember a takeout, for pulled and _follow."""
+        pulling = self._pulls(state)
+        self._pulls_hidden = pulling and (self._pulls_hidden or bool(self.hidden))
+        self._pulling = pulling
+
+    def by_hand(self) -> bool:
+        """Whether the visit has darts entered by hand or taken back, none of them
+        the bot's."""
+        return bool(self.extras) and not self.bot_darts()
+
+    def on_board(self) -> bool:
+        """Whether a dart that the board shows belongs to the visit."""
+        return any(
+            place not in self.fixes or self.fixes[place].dart is not None
+            for place in range(len(self._readings))
+        )
+
+    def lands(self, state: dict[str, Any], misses: str | None) -> bool:
+        """Whether the board shows a new dart that is no shadow of a hand."""
+        board = segments(state)
+        if board is None or not self._running_state(state):
+            return False
+        places = self._places(board)
+        visible = [board[place] for place in places]
+        return any(
+            not self._shadow(place, visible, state["throws"][places[place]], misses)
+            for place in range(len(self._readings), len(visible))
+        )
+
+    def pulled(self, state: dict[str, Any]) -> bool:
+        """Whether a takeout ends with this state that pulled the darts of a visit
+        the board never saw. The darts of a visit taken back were pulled before, and
+        those of an ended visit are none of this one."""
+        return (
+            self._pulling
+            and not self._pulls_hidden
+            and not self.replayed
+            and not self.on_board()
+            and self._running_state(state)
+            and segments(state) == []
+            and not self._pulls(state)
+        )
+
+    def before_new(self, state: dict[str, Any]) -> dict[str, Any]:
+        """The board as it was before the darts this state adds."""
+        throws = state["throws"][: len(self._board)]
+        return {**state, "numThrows": len(throws), "throws": throws}
+
+    def last_dart(self) -> int | None:
+        """The place in the last visit of the dart the board read last, if it is
+        still part of it."""
+        source = ("board", len(self._readings) - 1)
+        return self.sources.index(source) if source in self.sources else None
+
     def _follow(self, state: dict[str, Any], board: list[dict[str, Any]]) -> None:
         """Pulled or replaced darts end the visit, as they do for the training."""
         visible = [board[place] for place in self._places(board)]
         if len(visible) >= len(self._readings):
             return
+        if not (visible or self.on_board() or self._pulling or is_takeout(state)):
+            # The board starts afresh after a reset, and what it had read was out of
+            # the visit: the darts entered by hand stay.
+            self.fixes = {}
+            for extra in self.extras:
+                extra.after = 0
+            return
         if not visible or is_takeout(state):
             # The darts still on the board are pulled next; they stay hidden.
             self.extras, self.fixes = [], {}
             self.hidden = list(board)
+            self.replayed = False
         elif Counter(map(_key, visible)) - Counter(map(_key, self._readings)):
             # New darts without an empty board in between: a missed takeout.
             self.extras, self.fixes = [], {}
+            self.replayed = False
 
     def _effective(
         self,
@@ -326,6 +494,7 @@ class ManualDarts:
         self.hidden = list(self._board)
         self._readings = []
         self.extras, self.fixes = [], {}
+        self.replayed = False
 
     def replay(
         self, darts: list[dict[str, Any]], positions: list[tuple[float, float] | None]
@@ -335,4 +504,8 @@ class ManualDarts:
             Extra(dict(dart), position, len(self._readings))
             for dart, position in zip(darts, positions, strict=True)
         ]
-        self.fixes = {}
+        # What is out of the visit, such as the shadow of a hand, stays out of it.
+        self.fixes = {
+            place: fix for place, fix in self.fixes.items() if fix.dart is None
+        }
+        self.replayed = True

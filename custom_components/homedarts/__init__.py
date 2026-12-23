@@ -250,7 +250,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: AutodartsConfigEntry) -
     and deleting its last board the dashboard resources of the cards. The other
     boards of a tournament on several boards play on without it."""
     store = TrainingStore(hass, entry.entry_id)
-    board_deleted(hass, entry.entry_id, await store.async_load())
+    stored = None
+    # A store of a newer version can't be read: its backup fails below, too, and
+    # says so, but the board goes all the same.
+    with suppress(HomeAssistantError):
+        stored = await store.async_load()
+    board_deleted(hass, entry.entry_id, stored)
     try:
         await async_backup(hass, entry, removed=True)
     except HomeAssistantError:

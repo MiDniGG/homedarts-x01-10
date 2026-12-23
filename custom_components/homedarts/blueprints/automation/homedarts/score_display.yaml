@@ -164,8 +164,8 @@ blueprint:
           name: Visit
           description: >-
             Flashes for a visit from the minimum score, with `score`. A visit
-            of three darts flashes when its third dart lands. Empty stays
-            silent.
+            of three darts flashes when its third dart lands; one that busts
+            scores nothing. Empty stays silent.
           default: "{{ score }}!"
           selector:
             text: {}
@@ -280,7 +280,10 @@ variables:
   # The moment, read from the triggering state: the next event may already
   # have replaced it.
   moment: "{{ trigger.to_state.attributes.get('event_type', '') if trigger.id == 'moment' else '' }}"
-  score: "{{ trigger.to_state.attributes.get('score') | int(0) if moment else 0 }}"
+  # In an X01 game, what comes off the score: a bust scores nothing.
+  score: >-
+    {{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0)
+       if moment else 0 }}
   player: "{{ trigger.to_state.attributes.get('player') | int(1) if moment else 1 }}"
   players: "{{ trigger.to_state.attributes.get('players') | int(1) if moment else 1 }}"
   # Template characters leave the names, as in the other blueprints.
@@ -311,6 +314,12 @@ variables:
     {%- elif moment == 'leg_won' %}{{ '' if trigger.to_state.attributes.get('match', false) else leg_text }}
     {%- elif moment == 'match_won' %}{{ match_text }}
     {%- endif %}
+  # A restart after the idle time, such as one at night: the game is still set, but
+  # its score has had its time on the display, which goes straight to its clock.
+  late: >-
+    {%- set ran = state_attr(this.entity_id, 'last_triggered') %}
+    {{- trigger.id == 'resumed' and trigger.platform == 'homeassistant' and ran is not none
+        and as_timestamp(now()) - as_timestamp(ran) >= idle_minutes * 60 }}
   visit_color: !input visit_color
   bust_color: !input bust_color
   leg_color: !input leg_color
@@ -343,7 +352,8 @@ conditions:
 actions:
   # The moment, then the score until the idle time is over, then the clock.
   - repeat:
-      for_each: "{{ (['moment'] if trigger.id == 'moment' else []) + ['score', 'clock'] }}"
+      for_each: >-
+        {{ (['moment'] if trigger.id == 'moment' else []) + ([] if late else ['score']) + ['clock'] }}
       sequence:
         - variables:
             step: "{{ repeat.item }}"

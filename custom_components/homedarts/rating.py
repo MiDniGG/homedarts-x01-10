@@ -9,7 +9,7 @@ A fair start gives every player the score they need to finish with the
 strongest player, by the 3-dart averages: half the average, half the score.
 
 Both are plain sums, so the tests can check them without a game. The new game
-screen works out the same fair start in `fairStarts` of homedarts-card.js, and
+screen works out the same fair start in `fairStarts` of frontend/lobby.js, and
 the two read the same cases from tests/fixtures/fair_starts.json in their tests.
 """
 
@@ -26,6 +26,8 @@ K_STEPS: Final = ((10, 40), (30, 24))
 K_SETTLED: Final = 16
 # The digits a rating keeps.
 DIGITS: Final = 1
+# What a draw scores, as half a win.
+DRAW_SCORE: Final = 0.5
 
 # The legs of a player's recent average.
 RECENT_LEGS: Final = 30
@@ -52,6 +54,8 @@ def rating_changes(
     standing: Mapping[str, tuple[float, int]],
     winners: Collection[str],
     losers: Collection[str],
+    *,
+    draw: bool = False,
 ) -> dict[str, float]:
     """What a match adds to the rating of every player in `standing`, which
     holds each player's rating and rated matches before the match.
@@ -59,6 +63,8 @@ def rating_changes(
     Every winner beats every loser, and these results together weigh as much as
     the one result of two players: partners split what their team wins or loses,
     and players who lost to the same winner have no result against each other.
+    In a draw, the winners and the losers are the two sides, and each result is
+    half a win: the weaker side gains what the stronger one loses.
     Nothing depends on the seats: all of it comes from the ratings before the
     match, in the order of the names. Without a winner or a loser, nothing
     changes.
@@ -69,7 +75,9 @@ def rating_changes(
     earned = dict.fromkeys((*winners, *losers), 0.0)
     for winner in sorted(winners):
         for loser in sorted(losers):
-            surprise = 1 - expected(standing[winner][0], standing[loser][0])
+            surprise = (DRAW_SCORE if draw else 1) - expected(
+                standing[winner][0], standing[loser][0]
+            )
             earned[winner] += surprise
             earned[loser] -= surprise
     return {

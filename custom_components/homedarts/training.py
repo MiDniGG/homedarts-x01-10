@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from .board import bed_name
 from .const import LIFECYCLE_STATUSES
 from .moments import parse_moment, stamp
+from .scoring import BULL_25_50, BULL_MODES, points, score
 
 # Finished sessions and completed visits kept for the cards.
 HISTORY_SIZE = 20
@@ -17,6 +18,9 @@ RECENT_VISITS = 10
 # leg of twelve players at the most. The games keep as many checkpoints.
 UNDO_VISITS = 100
 IDLE_MINUTES_MAX = 240
+# How long after the last dart a restart still counts the darts that landed on an
+# empty board meanwhile; later, they can be of any game.
+RESTART_GAP = timedelta(minutes=10)
 
 # Totals that only grow during a session.
 COUNTERS = (
@@ -100,23 +104,23 @@ def hit_key(dart: dict[str, Any]) -> str:
     return bed_name(dart["number"], dart["multiplier"])
 
 
-def _visit_details(darts: list[dict[str, Any]]) -> dict[str, Any]:
+def _visit_details(darts: list[dict[str, Any]], bull_mode: str) -> dict[str, Any]:
     """Score, darts and segments of a visit, as its events announce them."""
     return {
-        "score": sum(d["number"] * d["multiplier"] for d in darts),
+        "score": points(darts, bull_mode),
         "darts": len(darts),
         "segments": [d["name"] or hit_key(d) for d in beds(darts)],
     }
 
 
-def _visit_summary(darts: list[dict[str, Any]]) -> dict[str, int]:
-    points = sum(d["number"] * d["multiplier"] for d in darts)
+def _visit_summary(darts: list[dict[str, Any]], bull_mode: str) -> dict[str, int]:
+    total = points(darts, bull_mode)
     # A visit has three darts; a missed takeout can merge more, which never scores.
     regular = 0 < len(darts) <= 3
     summary = {
-        name: int(regular and low <= points < high) for name, low, high in SCORE_BUCKETS
+        name: int(regular and low <= total < high) for name, low, high in SCORE_BUCKETS
     }
-    summary["scores_180"] = int(len(darts) == 3 and points == 180)
+    summary["scores_180"] = int(len(darts) == 3 and total == 180)
     return summary
 
 
@@ -158,6 +162,24 @@ def _timestamp(value: object) -> str | None:
 
 def _count(value: object) -> int:
     return value if type(value) is int and value >= 0 else 0
+
+
+def stored_darts(saved: object) -> list[dict[str, Any]] | None:
+    """Darts as a store keeps them, each with its bed and its flags; None for
+    anything else. A dart of the store has its bed at the top level."""
+    if not isinstance(saved, list) or not all(isinstance(dart, dict) for dart in saved):
+        return None
+    throws = [{**dart, "segment": dart} for dart in saved]
+    return segments({"numThrows": len(throws), "throws": throws})
+
+
+def _stored_flags(
+    saved: object, darts: list[dict[str, Any]] | None
+) -> list[bool] | None:
+    """A flag for each of these darts as a store keeps them; None for anything else."""
+    if not isinstance(saved, list) or len(saved) != len(darts or []):
+        return None
+    return saved if all(isinstance(flag, bool) for flag in saved) else None
 
 
 def _summarize(started: str, ended: str, totals: dict[str, Any]) -> dict[str, Any]:
@@ -233,6 +255,9 @@ class TrainingSession:
         # Throws since the baseline are announced; throws during a session count.
         self._tracked: list[bool] = []
         self._counting: list[bool] = []
+        # What the outer bull scores in the game on the board, see
+        # BoardGames.bull_mode.
+        self.bull_mode = BULL_25_50
         self._initialized = False
         self._removing = False
         # The current visit has announced its third dart.
@@ -281,8 +306,8 @@ class TrainingSession:
     def stored(self) -> dict[str, Any]:
         """Everything that survives a restart, including settings and history.
 
-        The visit on the board counts with its score: after a restart, its
-        darts belong to no visit.
+        The visit on the board counts with its score, as in the releases up to
+        2.9, which know no more of it; stored_visit has the visit itself.
         """
         return {
             **self.snapshot(scores=True),
@@ -295,6 +320,60 @@ class TrainingSession:
                 for visit in self.recent_visits
             ],
         }
+
+    def stored_visit(self) -> dict[str, Any] | None:
+        """The visit on the board, for resume_visit to go on with after a
+        restart; None before the board answered."""
+        if not self._initialized:
+            return None
+        return {
+            "darts": [dict(dart) for dart in self._active],
+            "tracked": list(self._tracked),
+            "counting": list(self._counting),
+            "full": self._full,
+            # Without this visit, which stored counts already.
+            "highest_visit": self._highest_visit,
+            "bull_mode": self.bull_mode,
+        }
+
+    def resume_visit(self, saved: dict[str, Any], now: datetime) -> bool:
+        """Go on with the visit a store of this session kept, as after a gap in
+        the connection, see suspend: the first state of the board tells whether
+        the visit went on. False for a visit that does not fit the totals, and
+        for one without a dart yet long after the last one, see RESTART_GAP."""
+        darts = stored_darts(saved.get("darts"))
+        tracked = _stored_flags(saved.get("tracked"), darts)
+        counting = _stored_flags(saved.get("counting"), darts)
+        if darts is None or tracked is None or counting is None:
+            return False
+        last = parse_moment(self.last_activity)
+        if not any(tracked) and (last is None or now - last > RESTART_GAP):
+            return False
+        if saved.get("bull_mode") in BULL_MODES:
+            self.bull_mode = saved["bull_mode"]
+        self._active, self._tracked, self._counting = darts, tracked, counting
+        # The totals of the store have the darts of the visit already.
+        current, hits = self._contribution(), self._hit_counts()
+        manual, total = self._manual_darts(), self._total_darts()
+        if (
+            any(current[key] > self._committed[key] for key in COUNTERS)
+            or not hits <= self._hits
+            or manual > self._manual
+            or total > self._total
+        ):
+            self._rest([])
+            return False
+        for key in COUNTERS:
+            self._committed[key] -= current[key]
+        self._hits -= hits
+        self._manual -= manual
+        self._total -= total
+        self._highest_visit = min(
+            self._highest_visit, _count(saved.get("highest_visit"))
+        )
+        self._full = saved.get("full") is True
+        self._initialized = self._resuming = True
+        return True
 
     def _counted(self) -> list[dict[str, Any]]:
         return [
@@ -310,7 +389,7 @@ class TrainingSession:
         known = beds(darts)
         return {
             "darts": len(darts),
-            "points": sum(d["number"] * d["multiplier"] for d in darts),
+            "points": points(darts, self.bull_mode),
             "doubles": sum(
                 d["multiplier"] == 2 and 1 <= d["number"] <= 20 for d in known
             ),
@@ -322,7 +401,7 @@ class TrainingSession:
             ),
             "misses": sum(hit_key(d) == "MISS" for d in known),
             "visits": int(bool(darts)),
-            **_visit_summary(darts if scores else []),
+            **_visit_summary(darts if scores else [], self.bull_mode),
         }
 
     def _manual_darts(self) -> int:
@@ -383,7 +462,7 @@ class TrainingSession:
         last = self._before_commit() if booked else None
         self._fold()
         if announce and announced:
-            visit = _visit_details(announced)
+            visit = _visit_details(announced, self.bull_mode)
             # Automations that announced the visit with its third dart skip it now.
             self._completed.append(
                 ("visit_completed", {**visit, "thrown": self._full, **flags})
@@ -566,7 +645,8 @@ class TrainingSession:
             return []
         self._full = True
         darts = announced[:3]
-        return [("visit_thrown", {**_visit_details(darts), **dart_flags(darts)})]
+        details = _visit_details(darts, self.bull_mode)
+        return [("visit_thrown", {**details, **dart_flags(darts)})]
 
     def _observe(
         self, state: dict[str, Any], now: datetime
@@ -638,7 +718,7 @@ class TrainingSession:
                             "dart_index": index + 1,
                             # Like the visit's segments, when the board names none.
                             "segment": dart["name"] or hit_key(dart),
-                            "score": dart["number"] * dart["multiplier"],
+                            "score": score(dart, self.bull_mode),
                             **details,
                             **dart_flags([dart]),
                         },

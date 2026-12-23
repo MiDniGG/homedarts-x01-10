@@ -4,7 +4,8 @@ blueprint:
     Runs your actions the moment a visit reaches a minimum score, for example
     a light show for every 180 or a sound for each ton. A visit of three darts
     counts when its third dart lands, while the darts are still in the board.
-    A shorter visit counts when the darts are pulled. The visits of the
+    A shorter visit counts when the darts are pulled. In an X01 game, a visit
+    counts what comes off the score, so a bust runs nothing. The visits of the
     practice game's bot count only when you ask for them: its darts are not in
     the board.
 
@@ -73,7 +74,8 @@ variables:
   include_bot: !input include_bot
   # Read from the triggering state: the next event may already have replaced it.
   kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
-  score: "{{ trigger.to_state.attributes.get('score') | int(0) }}"
+  # In an X01 game, what comes off the score: a bust scores nothing.
+  score: "{{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0) }}"
   darts: "{{ trigger.to_state.attributes.get('darts') | int(0) }}"
   segments: "{{ trigger.to_state.attributes.get('segments') | default([], true) }}"
   game: "{{ trigger.to_state.attributes.get('game') }}"

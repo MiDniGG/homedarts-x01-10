@@ -2,9 +2,9 @@
 
 AutodartsLocalCoordinator follows the board with its push notifications and
 reconciles them with periodic reads; it frees stuck takeouts, notices a hand the
-board sees all the time, raises the repair issues of the board and runs its actions. The reads besides the state
-are in BoardReads (reads.py), the generation of the Board Manager in
-BoardGeneration (generation.py). The training and the games run in
+board sees all the time, raises the repair issues of the board and runs its actions.
+The reads besides the state are in BoardReads (reads.py), the generation of the Board
+Manager in BoardGeneration (generation.py). The training and the games run in
 AutodartsGamesCoordinator, which it extends; a dartboard without Autodarts
 plays them without a Board Manager, see AutodartsManualCoordinator.
 """
@@ -31,7 +31,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .camera_health import CameraHealth
-from .const import DOMAIN, LIFECYCLE_STATUSES
+from .const import CALIBRATION_FAILED, DOMAIN, LIFECYCLE_STATUSES
 from .errors import AutodartsApiError, AutodartsConnectionError
 from .games_coordinator import AutodartsGamesCoordinator
 from .generation import BoardGeneration
@@ -45,6 +45,7 @@ from .local_api import (
     number,
     stats_summary,
 )
+from .manual import HAND_BEFORE, HAND_GONE, HAND_LEFT, HAND_THERE
 from .online import ONLINE_EVENT_TYPES
 from .reads import BoardReads
 from .stuck_hand import STUCK_HAND_SECONDS, HandWatch
@@ -90,6 +91,13 @@ STUCK_TAKEOUT_RESETS = 3
 # takeout, is a dart being pulled: the board saw the hand move and found no dart.
 # Back at the oche, a player throws later than that; a hand at the board throws none.
 TAKEOUT_MISS_SECONDS = 3
+# Any miss this soon after the hand is its shadow, also between two darts, and any
+# dart at all this soon: nobody throws while a hand leaves the board.
+HAND_MISS_SECONDS = 1
+HAND_DART_SECONDS = 0.5
+# A dart this soon before a hand is the hand coming: from the oche, a player needs more
+# than a second to the board.
+HAND_COMES_SECONDS = 0.7
 # A stop of a real board took 0.1 seconds. A start before its end could get lost and
 # leave the detection off, so a restart reads the board this often and this far apart.
 STOP_READS = 10
@@ -122,6 +130,7 @@ EVENT_TYPES = [
     "bust",
     "leg_won",
     "match_won",
+    "match_drawn",
     "turn_changed",
     "game_started",
     "game_ended",
@@ -136,6 +145,7 @@ EVENT_TYPES = [
     "achievement_unlocked",
     *TOURNAMENT_EVENTS,
     "visit_undone",
+    "player_left",
     "player_renamed",
     # Moments of online matches, from the browser extension Tools for Autodarts.
     *ONLINE_EVENT_TYPES,
@@ -183,19 +193,44 @@ def calibrating(data: dict[str, Any]) -> bool:
     )
 
 
+def calibration_result(
+    state: dict[str, Any], previous: dict[str, Any] | None
+) -> bool | None:
+    """Whether the calibration that this state of the board ends failed; None when it
+    ends none.
+
+    The board says so in its event, "Calibration failed" with the status Error or
+    "Calibration finished". Should another event have taken its place before a read,
+    the status after a running calibration tells: an error, or a detection that goes
+    on. One that stops instead leaves open how the calibration ended."""
+    event = str(state.get("event") or "").lower()
+    if event == CALIBRATION_FAILED:
+        return True
+    if event == "calibration finished":
+        return False
+    if previous is None or _lifecycle(previous)[1] != "calibrating":
+        return None
+    running, status = _lifecycle(state)
+    if status == "error":
+        return True
+    return False if running is True and status == "running" else None
+
+
 def calibration_problem(
-    data: dict[str, Any], previous: bool | None = None
+    data: dict[str, Any], previous: bool | None = None, failed: bool | None = None
 ) -> bool | None:
     """Whether a Board Manager 2 reports that it isn't calibrated, or that the fit of a
-    camera failed; unknown while it reports nothing of it. A running calibration
-    changes nothing yet: the result of the last one holds until it is done."""
+    camera failed, or whether the last calibration ended in an error, which leaves
+    Autodarts Desktop at its earlier fit and at calling itself calibrated; unknown
+    while the board said nothing of any of it. A running calibration changes nothing
+    yet: the result of the last one holds until it is done."""
     system = data.get("system") or {}
     calibrated = system.get("calibrated")
-    if calibrated is None and not system.get("calibration"):
+    if calibrated is None and not system.get("calibration") and failed is None:
         return None
     if calibrating(data):
         return previous is True
-    return calibrated is False or bool(failed_calibrations(data))
+    return calibrated is False or bool(failed_calibrations(data)) or failed is True
 
 
 @dataclass
@@ -246,6 +281,10 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         self._first_poll = True
         # What the last finished calibration left: a problem, none, or unknown.
         self.calibration_problem: bool | None = None
+        # Whether the last calibration ended in an error, None before one ended. The
+        # board says it only until its next event, so it is stored: neither a standby
+        # nor a restart makes good for it, only a calibration that succeeds.
+        self.calibration_failed: bool | None = None
         self._identity_valid = True
         self._access_denied = False
         self._action_lock = asyncio.Lock()
@@ -272,6 +311,10 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         # When a hand was last at the board, or a takeout ran: a miss read soon
         # after is no throw, see _takeout_misses.
         self._hand_at: float | None = None
+        # When the last hand left, and when the board read its last dart.
+        self._hand_left: float | None = None
+        self._dart_at: float | None = None
+        self._clear_unsub: CALLBACK_TYPE | None = None
         # The board is reset because each dart it shows is out of the visit.
         self._clearing = False
         # A restart of the detection ends a takeout, and says so.
@@ -296,12 +339,17 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         self.free_stuck_takeout = not (
             isinstance(takeout, dict) and takeout.get("free_stuck") is False
         )
+        calibration = saved.get("calibration") if isinstance(saved, dict) else None
+        failed = calibration.get("failed") if isinstance(calibration, dict) else None
+        self.calibration_failed = failed if isinstance(failed, bool) else None
 
     def _stored(self) -> dict[str, Any]:
-        """The games, with the switch that frees a stuck takeout."""
+        """The games, with the switch that frees a stuck takeout and how the last
+        calibration ended."""
         return {
             **super()._stored(),
             "takeout": {"free_stuck": self.free_stuck_takeout},
+            "calibration": {"failed": self.calibration_failed},
         }
 
     @callback
@@ -330,6 +378,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
             self._stream_task = None
         self._cancel_takeout()
         self._cancel_hand_wait()
+        self._cancel_clear()
         self._end_motion_frames()
         async with self._poll_lock:
             pass
@@ -620,16 +669,23 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
     # -- the board's state and takeouts ------------------------------------------
 
     def _takeout_misses(self) -> str | None:
-        """Which misses the board reads now are a hand pulling a dart: every one
-        while a hand is at the board, and the first dart of a visit a few seconds
-        after the hand went or a takeout started or ended. Later darts of a visit
-        came after a throw, and a takeout the board never ends doesn't count, so
-        a board that stays in it misses no real miss."""
+        """Which darts the board reads now are the shadow of a hand: every miss
+        without a place while a hand is at the board, any dart in the very moment it
+        left, every miss right after, and one without a place as the first dart a few seconds after the hand went or a takeout started or ended. Later darts
+        of a visit came after a throw, and a takeout the board never ends doesn't
+        count, so a board that stays in it misses no real miss."""
         if self._hand_seen(self.readings.get("motion")):
-            return "any"
+            return HAND_THERE
+        now = time.monotonic()
+        if self._hand_left is not None:
+            gone = now - self._hand_left
+            if gone < HAND_DART_SECONDS:
+                return HAND_GONE
+            if gone < HAND_MISS_SECONDS:
+                return HAND_LEFT
         at = self._hand_at
-        recent = at is not None and time.monotonic() - at < TAKEOUT_MISS_SECONDS
-        return "first" if recent else None
+        recent = at is not None and now - at < TAKEOUT_MISS_SECONDS
+        return HAND_BEFORE if recent else None
 
     @staticmethod
     def _hand_seen(motion: dict[str, Any] | None) -> bool:
@@ -640,19 +696,59 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
     def _note_hand(self, motion: dict[str, Any] | None) -> None:
         """Remember when a hand was last at the board: while one is there, and
         as it goes."""
-        if self._hand_seen(motion) or self._hand_seen(self._observed_motion):
+        seen, before = self._hand_seen(motion), self._hand_seen(self._observed_motion)
+        if seen or before:
             self._hand_at = time.monotonic()
+        if before and not seen:
+            self._hand_left = self._hand_at
+
+    def _drop_shadow(
+        self, data: dict[str, Any], state: dict[str, Any], source: str
+    ) -> None:
+        """A hand that comes right after a dart was that dart: the board saw it come."""
+        at, self._dart_at = self._dart_at, None
+        if (
+            at is not None
+            and time.monotonic() - at < HAND_COMES_SECONDS
+            and self.games.drop_last_dart()
+        ):
+            self._follow_visit(data, state, source)
 
     def _clear_removed(self) -> None:
         """Reset the board when each dart it shows is out of the visit, such as a
         miss read while a dart was pulled: it counts the next darts from the
         first again."""
-        if self._clearing or not self.games.manual.only_removed():
+        self._cancel_clear()
+        if (
+            self._clearing
+            or self._shutting_down
+            or not self.games.manual.only_removed()
+        ):
+            return
+        left = self._hand_left
+        if self._hand_seen(self.readings.get("motion")) or (
+            left is not None and time.monotonic() - left < HAND_MISS_SECONDS
+        ):
+            # A reset with a hand in the picture would make its shadow the next dart.
+            self._clear_unsub = async_call_later(
+                self.hass, HAND_MISS_SECONDS, self._clear_later
+            )
             return
         self._clearing = True
         self._entry.async_create_task(
             self.hass, self._async_clear_removed(), f"{DOMAIN} clear removed darts"
         )
+
+    @callback
+    def _clear_later(self, _now: datetime) -> None:
+        self._clear_unsub = None
+        self._clear_removed()
+
+    @callback
+    def _cancel_clear(self) -> None:
+        if self._clear_unsub:
+            self._clear_unsub()
+            self._clear_unsub = None
 
     async def _async_clear_removed(self) -> None:
         try:
@@ -671,6 +767,16 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         finally:
             self._clearing = False
 
+    async def async_darts_out(self) -> None:
+        """The visit ends, and the board starts afresh: it still waits for darts
+        that are out already."""
+        ended = bool(self.games.training.visit())
+        await super().async_darts_out()
+        if ended and not self.last_update_success:
+            # The game goes on without the board.
+            return
+        await self.async_action(lambda: self.client.command("reset"))
+
     def _start_takeout(self, source: str) -> None:
         if not self._taking_out:
             self._taking_out = True
@@ -686,16 +792,25 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
     def _process(self, data: dict[str, Any], fields: set[str], source: str) -> None:
         state = data.get("local", {})
         if "local" in fields:
+            manual = self.games.manual
+            before = manual.board_count
             self._guarded(lambda: self._follow_visit(data, state, source))
+            if manual.board_count > before:
+                self._dart_at = time.monotonic()
             if self._observed_state is not None:
                 self._observe_status(self._observed_state, state, source)
+            self._observe_calibration(self._observed_state, state)
             self._observed_state = state
         if "motion" in fields:
             motion = self.readings.get("motion", {})
+            comes = self._hand_seen(motion) and not self._hand_seen(
+                self._observed_motion
+            )
             self._note_hand(motion)
+            if comes and "local" not in fields:
+                self._guarded(lambda: self._drop_shadow(data, state, source))
             self._observe_motion(motion, state, source)
-        if "local" in fields:
-            self._clear_removed()
+        self._clear_removed()
         self._watch_takeout(data)
         self._watch_hand(data)
         self._watch_calibration(data)
@@ -703,11 +818,22 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
             data, self.readings, time.monotonic()
         )
 
+    def _observe_calibration(
+        self, previous: dict[str, Any] | None, state: dict[str, Any]
+    ) -> None:
+        """Keep how the last calibration ended, until the next one ends."""
+        failed = calibration_result(state, previous)
+        if failed is not None and failed != self.calibration_failed:
+            self.calibration_failed = failed
+            self.store.save_later()
+
     def _watch_calibration(self, data: dict[str, Any]) -> None:
-        """Suggest a calibration once the board reports none, and take the suggestion
-        back once it reports one again. Only a finished calibration counts: while
-        one runs, the problem and the repair stay as they were."""
-        self.calibration_problem = calibration_problem(data, self.calibration_problem)
+        """Suggest a calibration once the board reports none or one that failed, and
+        take the suggestion back once one holds again. Only a finished calibration
+        counts: while one runs, the problem and the repair stay as they were."""
+        self.calibration_problem = calibration_problem(
+            data, self.calibration_problem, self.calibration_failed
+        )
         if calibrating(data):
             return
         uncalibrated = self.calibration_problem is True
@@ -1070,7 +1196,6 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
                 self.connection.poll_seconds = round(time.monotonic() - started, 3)
                 self._report_protocol()
                 self.update_interval = self._poll_interval()
-        await self.client.leave_first_socket()
         return data
 
     async def _poll(self) -> dict[str, Any]:
@@ -1119,6 +1244,9 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
             self._update_device_version()
         board_manager.check()
         await self.reads.read_host(board_manager.version != previous_version)
+        # Before the answer is taken over: what the second socket sends while the
+        # first one closes is newer than this read.
+        await self.client.leave_first_socket()
         if self._shutting_down:
             return self._unchanged()
         data, readings = dict(self.data or {}), dict(self.readings)
@@ -1267,6 +1395,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
                 "socket": self.client.socket_path,
                 "motion_frames": self._motion_frames_arrive(),
             },
+            "last_calibration_failed": self.calibration_failed,
             "stuck_takeout": {
                 "free": self.free_stuck_takeout,
                 "waiting": self._takeout_unsub is not None,

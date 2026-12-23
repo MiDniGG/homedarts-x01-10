@@ -3,9 +3,10 @@ blueprint:
   description: >-
     Takes a photo of the board after a big visit or a checkout of the practice
     game, from one of the board cameras while the darts are still in the board.
-    A visit counts when its third dart lands. When the same dart also wins a
-    leg, you get one photo with the checkout message. The bot's darts are not in
-    the board, so its visits and legs get no photo.
+    A visit counts when its third dart lands, and one that busts scores
+    nothing. When the same dart also wins a leg, you get one photo with the
+    checkout message. The bot's darts are not in the board, so its visits and
+    legs get no photo.
 
 
     The photo is saved to the highlight gallery, which the media browser shows
@@ -215,7 +216,10 @@ variables:
   minimum_score: !input minimum_score
   camera_entity: !input camera
   image: "/api/camera_proxy/{{ camera_entity }}"
-  score: "{{ trigger.to_state.attributes.get('score') | int(0) if trigger.id == 'visit' else 0 }}"
+  # In an X01 game, what comes off the score: a bust scores nothing.
+  score: >-
+    {{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0)
+       if trigger.id == 'visit' else 0 }}
   checkout: >-
     {{ trigger.to_state.attributes.get('checkout') | int(0) if trigger.id == 'checkout' else 0 }}
   # The player at the board: the winner of a leg, or who threw the visit.

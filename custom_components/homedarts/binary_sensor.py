@@ -1,5 +1,5 @@
 """Connectivity to the local manager, distinct from its cloud connection, and
-to the Granboard of a dartboard without Autodarts."""
+to the dartboard with Bluetooth of a dartboard without Autodarts."""
 
 from collections.abc import Mapping
 from functools import partial
@@ -67,9 +67,12 @@ async def async_setup_entry(
             partial(AutodartsLocalState, coordinator, "camera_problem"),
             async_add_entities,
         )
-    # The Bluetooth connection of a Granboard.
-    elif isinstance(coordinator, AutodartsManualCoordinator) and coordinator.granboard:
-        async_add_entities([GranboardConnectivity(coordinator)])
+    # The connection of a dartboard with Bluetooth.
+    elif (
+        isinstance(coordinator, AutodartsManualCoordinator)
+        and coordinator.bluetooth_board
+    ):
+        async_add_entities([BluetoothBoardConnectivity(coordinator)])
 
 
 class AutodartsLocalConnectivity(AutodartsBoardEntity, BinarySensorEntity):
@@ -88,16 +91,18 @@ class AutodartsLocalConnectivity(AutodartsBoardEntity, BinarySensorEntity):
         return self.coordinator.last_update_success
 
 
-class GranboardConnectivity(
+class BluetoothBoardConnectivity(
     AutodartsLocalEntity[AutodartsManualCoordinator], BinarySensorEntity
 ):
-    """Whether the Granboard of a dartboard without Autodarts is connected."""
+    """Whether the dartboard with Bluetooth of a dartboard without Autodarts is
+    connected; a Granboard set up before the other makes keeps the ID and the
+    name of its sensor."""
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: AutodartsManualCoordinator) -> None:
-        super().__init__(coordinator, "granboard_connected")
+        super().__init__(coordinator, coordinator.bluetooth_key)
 
     @property
     def available(self) -> bool:
@@ -105,7 +110,8 @@ class GranboardConnectivity(
 
     @property
     def is_on(self) -> bool:
-        return bool(self.coordinator.granboard and self.coordinator.granboard.connected)
+        link = self.coordinator.bluetooth_board
+        return bool(link and link.connected)
 
 
 class AutodartsLocalState(AutodartsBoardEntity, BinarySensorEntity):
@@ -193,4 +199,5 @@ class AutodartsLocalState(AutodartsBoardEntity, BinarySensorEntity):
         return {
             "blocker": (data.get("system") or {}).get("blocker"),
             "failed_cameras": failed_calibrations(data),
+            "last_calibration_failed": self.coordinator.calibration_failed,
         }

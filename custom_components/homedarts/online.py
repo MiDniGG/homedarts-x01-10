@@ -69,11 +69,11 @@ RATE_LIMITS = ((1.0, 20), (60.0, 120))
 MAX_QUERY = 1024
 MAX_BODY = 1024
 MAX_TRIGGER = 64
-MAX_NAME = 50
 
 # Triggers that name a moment without details, as Tools for Autodarts names them.
 MOMENTS = {
     "gameon": "online_game_on",
+    "next_player": "online_game_on",
     "bot_throw": "online_game_on",
     "busted": "online_busted",
     "bulloff": "online_bull_off",
@@ -94,18 +94,59 @@ EFFECT_TRIGGERS = (
     "idle",
     OTHER_BOARD,
 )
+# Tools for Autodarts fills the first one in with the name of the player who is up,
+# in the address of an effect, since version 3.4; the second is the same name in
+# plain letters. An older version sends the word itself, which names nobody.
+PLAYER = "{player}"
+PLACEHOLDERS = (PLAYER, "{player_ascii}")
 
 _NUMBER = r"1\d|20|[1-9]"
 # A dart as Tools for Autodarts names it: s20, d16, t19, s25 or 25, bull, and
 # m17 or miss for a dart beside the numbers.
 _DART = rf"[sdt](?:{_NUMBER})|s25|25|bull|m(?:{_NUMBER})|miss"
 _POINTS = r"180|1[0-7]\d|[1-9]?\d"
-# A query string turns the "+" of "gameshot+d10" into a space.
-_SHOT = re.compile(rf"(gameshot|matchshot)(?:[+ ]({_DART})|_(.+))?")
+# Up to version 3.5, a player's name followed the trigger of a win: gameshot_lea.
+_SHOT = re.compile(r"(gameshot|matchshot)(?:_(.+))?")
 _VISIT = re.compile(_POINTS)
 _RANGE = re.compile(rf"(?:range_)?({_POINTS})[-_]({_POINTS})")
 _COMBINED = re.compile(rf"({_DART})_({_DART})_({_DART})")
 _SINGLE = re.compile(rf"{_DART}|outside")
+# Tools for Autodarts joins a trigger with "+" to what narrows it down: the darts of
+# the visit, who is up, their seat, or the game, in any order and number, such as
+# gameshot+d10, gameshot+t20_t15_d20, 180+lea and t20+player2+cricket. A query
+# string turns the "+" into a space, so a name with a space has two words here.
+_JOINT = re.compile("[+ ]+")
+_THROWN = re.compile(rf"(?:{_DART})(?:_(?:{_DART})){{0,2}}")
+_SEAT = re.compile(r"player\d+")
+# The words of a joined trigger that name no player, besides darts, seats and the
+# score of a visit: the games as Autodarts names them, and other triggers.
+_GAMES = frozenset(
+    {
+        "x01",
+        "cricket",
+        "countup",
+        "atc",
+        "random_checkout",
+        "rtw",
+        "segment_training",
+        "bob's_27",
+        "shanghai",
+        "gotcha",
+        "bermuda",
+        "killer",
+        "bull-off",
+    }
+)
+_NO_NAMES = _GAMES | {
+    *MOMENTS,
+    "luckynumber",
+    "partner_rule",
+    "cricket_hit",
+    "cricket_miss",
+    "killer_became_killer",
+    "killer_killed",
+}
+WINS = ("online_game_shot", "online_match_shot")
 
 
 def dart(name: str) -> tuple[str, int]:
@@ -121,17 +162,48 @@ def dart(name: str) -> tuple[str, int]:
     return "MISS", 0
 
 
-def _moment(trigger: str, attributes: dict[str, Any], sent: str) -> str | None:
-    """The event type of a trigger in lower case, adding its details; "" for
-    another board. A player's name comes from the trigger as it was sent."""
+def _moment(sent: str, attributes: dict[str, Any]) -> str | None:
+    """The event type of a trigger as it was sent, adding its details; "" for
+    another board, None for one the bridge does not know."""
+    if (kind := _single_moment(sent, attributes)) is not None:
+        return kind
+    first, *words = _JOINT.split(sent)
+    # A range and "outside" are the only triggers that join with nothing.
+    if not words or any(map(_joins_never, (first, *words))):
+        return None
+    kind = _single_moment(first, attributes)
+    if not kind:
+        return kind
+    names = []
+    for word in words:
+        key = word.lower()
+        if _THROWN.fullmatch(key):
+            if kind in WINS:
+                beds = [dart(name)[0] for name in key.split("_")]
+                attributes["segment"] = beds[-1]
+                if len(beds) > 1:
+                    attributes["segments"] = beds
+        elif not (_VISIT.fullmatch(key) or _SEAT.fullmatch(key) or key in _NO_NAMES):
+            names.append(word)
+    # The name in a trigger is typed by hand; one sent beside it is the real one.
+    if "name" not in attributes and (name := clean_name(" ".join(names))):
+        attributes["name"] = name
+    return kind
+
+
+def _joins_never(word: str) -> bool:
+    return word.lower() == "outside" or _RANGE.fullmatch(word.lower()) is not None
+
+
+def _single_moment(sent: str, attributes: dict[str, Any]) -> str | None:
+    """The event type of a trigger that joins nothing, see _moment."""
+    trigger = sent.lower()
     if trigger in MOMENTS:
         return MOMENTS[trigger]
     if trigger == OTHER_BOARD:
         return ""
     if match := _SHOT.fullmatch(trigger):
-        shot, bed, name = match.groups()
-        if bed:
-            attributes["segment"] = dart(bed)[0]
+        shot, name = match.groups()
         # The name follows the first "_" in either case, but only the trigger
         # as sent spells it as the player does: Lea, not lea.
         if name and (name := clean_name(sent.partition("_")[2])):
@@ -165,11 +237,10 @@ def parse(trigger: str, player: str | None = None) -> tuple[str, dict[str, Any]]
     names render them again, where they would be a template.
     """
     sent = " ".join(trigger.split())
-    trigger = sent.lower()
-    attributes: dict[str, Any] = {"trigger": trigger}
-    if player and (name := clean_name(player)):
+    attributes: dict[str, Any] = {"trigger": sent.lower()}
+    if player and player not in PLACEHOLDERS and (name := clean_name(player)):
         attributes["name"] = name
-    kind = _moment(trigger, attributes, sent)
+    kind = _moment(sent, attributes)
     return None if kind is None else (kind, attributes)
 
 
@@ -249,10 +320,8 @@ async def read_call(request: Request) -> tuple[str, str | None]:
         raise InvalidCall(HTTPStatus.BAD_REQUEST, "event missing")
     if len(trigger) > MAX_TRIGGER or not trigger.isprintable():
         raise InvalidCall(HTTPStatus.BAD_REQUEST, "invalid event")
-    player = fields.get("player", "").strip() or None
-    if player is not None and (len(player) > MAX_NAME or not player.isprintable()):
-        raise InvalidCall(HTTPStatus.BAD_REQUEST, "invalid player")
-    return trigger, player
+    # A name never costs the moment: parse makes it one that the games could have.
+    return trigger, fields.get("player", "").strip() or None
 
 
 def bridge_url(hass: HomeAssistant, webhook_id: str, remote: bool) -> str:
@@ -272,9 +341,11 @@ def bridge_url(hass: HomeAssistant, webhook_id: str, remote: bool) -> str:
 
 
 def effects_csv(url: str) -> str:
-    """Effects for the CSV import of Tools for Autodarts, one per trigger."""
+    """Effects for the CSV import of Tools for Autodarts, one per trigger, each
+    with the name of the player who is up."""
     return "\n".join(
-        f"Home Assistant: {trigger};URL;{url}?event={quote(trigger, safe='')};{trigger}"
+        f"Home Assistant: {trigger};URL;"
+        f"{url}?event={quote(trigger, safe='')}&player={PLAYER};{trigger}"
         for trigger in EFFECT_TRIGGERS
     )
 

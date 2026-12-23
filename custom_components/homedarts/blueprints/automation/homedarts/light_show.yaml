@@ -397,7 +397,8 @@ variables:
   player_label: !input player_label
   # Read from the triggering state: the next event may already have replaced it.
   kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
-  score: "{{ trigger.to_state.attributes.get('score') | int(0) }}"
+  # In an X01 game, what comes off the score: a bust scores nothing.
+  score: "{{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0) }}"
   checkout: "{{ trigger.to_state.attributes.get('checkout') | int(0) }}"
   player: "{{ trigger.to_state.attributes.get('player') | int(0) }}"
   bot: "{{ trigger.to_state.attributes.get('bot', false) }}"

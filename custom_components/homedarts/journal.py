@@ -366,12 +366,17 @@ class JournalEvent:
     description: str
 
 
-def _event(kind: str, entry: dict[str, Any], language: str) -> JournalEvent:
+def _period(entry: dict[str, Any]) -> tuple[datetime, datetime]:
+    """From when to when the calendar shows an entry."""
     end = _utc(entry["ended"])
     # Matches from before the journal did not keep their first dart. A short
     # event starts earlier instead of reaching past the moment it ended.
     start = _utc(entry["started"]) if entry["started"] else end
-    start = min(start, end - MINIMUM_LENGTH)
+    return min(start, end - MINIMUM_LENGTH), end
+
+
+def _event(kind: str, entry: dict[str, Any], language: str) -> JournalEvent:
+    start, end = _period(entry)
     if kind == "session":
         summary = session_title(entry, language)
         description = session_description(entry, language)
@@ -510,11 +515,22 @@ class TrainingJournal:
     # -- calendar ----------------------------------------------------------------
 
     def events(self, start: datetime, end: datetime) -> list[JournalEvent]:
-        """Sessions and matches that overlap the period, in order."""
+        """Sessions and matches that overlap the period, in order.
+
+        Only their titles are worked out, not those of the whole year, and the
+        search stops at the first entry that ended before the period: Home
+        Assistant stands still while the calendar is read.
+        """
         begin, finish = dt_util.as_utc(start), dt_util.as_utc(end)
-        found = [
-            event for event in self._all() if event.start < finish and event.end > begin
-        ]
+        language = self._language()
+        found = []
+        for kind, entries in self._lists():
+            for entry in reversed(entries):
+                first, last = _period(entry)
+                if last <= begin:
+                    break
+                if first < finish:
+                    found.append(_event(kind, entry, language))
         return sorted(found, key=lambda event: (event.start, event.uid))
 
     def latest(self) -> JournalEvent | None:
@@ -522,22 +538,18 @@ class TrainingJournal:
         language = self._language()
         last = [
             _event(kind, entries[-1], language)
-            for kind, entries in (
-                ("session", self.sessions),
-                ("match", self.matches),
-                ("plan", self.plans),
-            )
+            for kind, entries in self._lists()
             if entries
         ]
         return max(last, key=lambda event: event.end, default=None)
 
-    def _all(self) -> list[JournalEvent]:
-        language = self._language()
-        return [
-            *(_event("session", entry, language) for entry in self.sessions),
-            *(_event("match", entry, language) for entry in self.matches),
-            *(_event("plan", entry, language) for entry in self.plans),
-        ]
+    def _lists(self) -> tuple[tuple[str, list[dict[str, Any]]], ...]:
+        """The entries of each kind, in the order they ended."""
+        return (
+            ("session", self.sessions),
+            ("match", self.matches),
+            ("plan", self.plans),
+        )
 
     # -- storage -------------------------------------------------------------------
 

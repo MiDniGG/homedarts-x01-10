@@ -5,7 +5,6 @@ record a voice pack for the caller, and more."""
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -58,24 +57,29 @@ from .practice import (
     valid_start,
 )
 from .profiles import NAME_LENGTH, valid_name
-from .scoring import BULL_MODES, DOUBLE, MODES, STRAIGHT
+from .scoring import BULL_MODES, DOUBLE, MODES, STRAIGHT, points
 from .tournament import (
     FORMATS,
     MAX_ADVANCE,
+    MAX_BEST_OF,
     MAX_BOARDS,
     MAX_ENTRANTS,
     MAX_GROUPS,
     MAX_PAUSE,
+    MAX_POINTS,
     MAX_SEED,
     MAX_SUMMARY,
+    MIN_BEST_OF,
     MIN_ENTRANTS,
     MIN_GROUPS,
+    POINTS,
     RULES,
     TOURNAMENT_GAMES,
 )
-from .voice import Turn, passed, refusal, spoken, undone
+from .voice import Turn, gone, heard, passed, plain, refusal, spoken, undone, up_next
 from .voice import dart as dart_said
 from .voice import name as voice_name
+from .voice import names as voice_names
 from .voice import visit as visit_said
 from .voices import PACK_LENGTH, async_generate_voice_pack, async_voice_sound
 
@@ -98,6 +102,9 @@ SERVICE_RESTORE = "restore"
 SERVICE_START_TOURNAMENT = "start_tournament"
 SERVICE_STOP_TOURNAMENT = "stop_tournament"
 SERVICE_NEXT_TOURNAMENT_MATCH = "next_tournament_match"
+SERVICE_WITHDRAW_PLAYER = "withdraw_player"
+SERVICE_JOIN_TOURNAMENT = "join_tournament"
+SERVICE_REMATCH = "rematch"
 SERVICE_CORRECT_DART = "correct_dart"
 SERVICE_THROW_DART = "throw_dart"
 SERVICE_ENTER_VISIT = "enter_visit"
@@ -130,7 +137,8 @@ START_GAME_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
         vol.Required("game"): vol.All(vol.Coerce(str), vol.Length(min=1)),
-        vol.Optional("players"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Exclusive("players", "players"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Exclusive("spoken_players", "players"): cv.string,
         vol.Optional("legs"): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_LEGS)),
         vol.Optional("sets"): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_SETS)),
         vol.Exclusive("in_mode", "in_mode"): vol.In(MODES),
@@ -245,6 +253,17 @@ START_TOURNAMENT_SCHEMA = vol.Schema(
         vol.Optional("summary"): vol.All(
             vol.Coerce(int), vol.Range(min=0, max=MAX_SUMMARY)
         ),
+        # Every match the best of this many legs; 0 for the legs and sets to win.
+        vol.Optional("best_of"): vol.All(
+            vol.Coerce(int),
+            vol.Any(0, vol.Range(min=MIN_BEST_OF, max=MAX_BEST_OF)),
+        ),
+        **{
+            vol.Optional(key): vol.All(
+                vol.Coerce(int), vol.Range(min=0, max=MAX_POINTS)
+            )
+            for key in POINTS
+        },
         # The boards of a tournament on several boards, by the IDs of their
         # entries or devices; the board of the action is always one of them.
         vol.Optional("boards"): vol.All(
@@ -255,6 +274,10 @@ START_TOURNAMENT_SCHEMA = vol.Schema(
 
 # Actions that only name the board.
 BOARD_SCHEMA = vol.Schema({vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string})
+ATTR_DARTS_OUT = "darts_out"
+NEXT_PLAYER_SCHEMA = BOARD_SCHEMA.extend(
+    {vol.Optional(ATTR_DARTS_OUT, default=False): cv.boolean}
+)
 # Which plan: by its name, by its steps, or with neither the plan of the day. The
 # games check the steps, as they check those of the options.
 START_PLAN_SCHEMA = vol.Schema(
@@ -292,6 +315,7 @@ UNLINK_PLAYER_SCHEMA = vol.Schema(
         vol.Required("player"): PLAYER_NAME,
     }
 )
+WITHDRAW_PLAYER_SCHEMA = UNLINK_PLAYER_SCHEMA
 # The new name is checked in the handler, which says why a name cannot be one.
 RENAME_PLAYER_SCHEMA = vol.Schema(
     {
@@ -506,11 +530,6 @@ def _dart_at(
     return found, position
 
 
-def _plain(text: str) -> str:
-    """A name as it is spoken: without case, spaces and punctuation."""
-    return re.sub(r"[\W_]+", "", text.casefold())
-
-
 async def _game_key(hass: HomeAssistant, game: str) -> str:
     """The game an action names: its key, such as 501 or around_the_clock, or its
     name in a language of the integration as a voice assistant hears it, such as
@@ -520,14 +539,14 @@ async def _game_key(hass: HomeAssistant, game: str) -> str:
         return game
     if len(game) > GAME_TEXT:
         raise _invalid("unknown_game", game=_echo(game, GAME_TEXT))
-    names = {key: {_plain(key)} for key in GAME_OPTIONS}
+    names = {key: {plain(key)} for key in GAME_OPTIONS}
     for language in LANGUAGES:
         texts = await async_get_translations(hass, language, "entity", {DOMAIN})
         for key in GAME_OPTIONS:
             # Home Assistant fills a missing translation with the English one.
             name = texts[f"component.{DOMAIN}.entity.select.practice_game.state.{key}"]
-            names[key].add(_plain(name))
-    wanted = _plain(game)
+            names[key].add(plain(name))
+    wanted = plain(game)
     same = {key for key, spoken in names.items() if wanted in spoken}
     begun = {
         key
@@ -570,7 +589,7 @@ async def _check_turn(
     if practice.kind is None or practice.bot_up:
         return
     who = practice.thrower
-    if who is None or _plain(who) != _plain(player):
+    if who is None or plain(who) != plain(player):
         raise _invalid(
             "not_their_turn",
             player=player,
@@ -787,6 +806,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         game = await _game_key(hass, call.data["game"])
         practice = coordinator.games.practice
         said: list[str] = call.data.get("players", [])
+        if spoken_players := call.data.get("spoken_players"):
+            known = [player.name for player in practice.profiles.players.values()]
+            said = voice_names(spoken_players, [*known, *practice.names])
         _check_names(said)
         # A name a player already has keeps its spelling, as a voice may lower it.
         names = [practice.profiles.spelled(name) for name in said] or None
@@ -1047,6 +1069,42 @@ def async_setup_services(hass: HomeAssistant) -> None:
             return {done: False, "message": await refusal(hass, error)}
         return {done: True, "message": message} if call.return_response else None
 
+    async def withdraw_player(call: ServiceCall) -> ServiceResponse:
+        async def act(answer: bool) -> str | None:
+            coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+            games, practice = coordinator.games, coordinator.games.practice
+            match = games.match_on
+            playing = practice.names[: practice.humans] if match else games.entrants
+            name = heard(call.data["player"], playing)
+            await coordinator.async_withdraw_player(name)
+            return await gone(hass, practice, name, match) if answer else None
+
+        return await answered(call, "withdrawn", act)
+
+    async def join_tournament(call: ServiceCall) -> ServiceResponse:
+        async def act(answer: bool) -> str | None:
+            coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+            games = coordinator.games
+            _check_length(call.data["player"])
+            known = [player.name for player in games.practice.profiles.players.values()]
+            name = heard(call.data["player"], [*games.entrants, *known])
+            await coordinator.async_join_tournament(name)
+            return await spoken(hass, "voice_joined", name=name) if answer else None
+
+        return await answered(call, "joined", act)
+
+    async def rematch(call: ServiceCall) -> ServiceResponse:
+        async def act(answer: bool) -> str | None:
+            coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+            await coordinator.async_rematch()
+            if not answer:
+                return None
+            practice = coordinator.games.practice
+            game_on = await _game_on(hass, str(practice.kind), practice)
+            return f"{game_on} {await up_next(hass, practice)}"
+
+        return await answered(call, "started", act)
+
     async def throw_dart(call: ServiceCall) -> ServiceResponse:
         async def act(answer: bool) -> str | None:
             coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
@@ -1079,7 +1137,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         async def act(answer: bool) -> str | None:
             coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
             turn = Turn.of(coordinator.games.practice)
-            await coordinator.async_next_player()
+            if call.data[ATTR_DARTS_OUT]:
+                await coordinator.async_darts_out()
+            else:
+                await coordinator.async_next_player()
             return (
                 await passed(hass, coordinator.games.practice, turn) if answer else None
             )
@@ -1092,11 +1153,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             await coordinator.async_undo_visit()
             if not answer:
                 return None
-            score = sum(
-                dart["number"] * dart["multiplier"]
-                for dart in coordinator.games.training.visit()
-            )
-            return await undone(hass, coordinator.games.practice, score)
+            games = coordinator.games
+            score = points(games.training.visit(), games.bull_mode)
+            return await undone(hass, games.practice, score)
 
         return await answered(call, "undone", act)
 
@@ -1167,8 +1226,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
     for name, handler, schema in (
         (SERVICE_THROW_DART, throw_dart, THROW_DART_SCHEMA),
         (SERVICE_ENTER_VISIT, enter_visit, ENTER_VISIT_SCHEMA),
-        (SERVICE_NEXT_PLAYER, next_player, BOARD_SCHEMA),
+        (SERVICE_NEXT_PLAYER, next_player, NEXT_PLAYER_SCHEMA),
         (SERVICE_UNDO_VISIT, undo_visit, BOARD_SCHEMA),
+        (SERVICE_WITHDRAW_PLAYER, withdraw_player, WITHDRAW_PLAYER_SCHEMA),
+        (SERVICE_JOIN_TOURNAMENT, join_tournament, WITHDRAW_PLAYER_SCHEMA),
+        (SERVICE_REMATCH, rematch, BOARD_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN,

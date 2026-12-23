@@ -10,7 +10,7 @@
           "discover": "Boards im Netzwerk suchen",
           "local": "Board-Adresse eingeben",
           "manual": "Dartscheibe ohne Autodarts: jeden Dart selbst eingeben",
-          "granboard": "Granboard über Bluetooth (experimentell)"
+          "bluetooth_board": "Dartscheibe über Bluetooth (experimentell)"
         }
       },
       "reconfigure": {
@@ -31,13 +31,13 @@
       },
       "local": {
         "title": "Lokales Board verbinden",
-        "description": "Gib die IP-Adresse oder den Hostnamen des Board Managers ein, ohne http:// und ohne Port. Das Board muss bereits im Board Manager eingerichtet sein.",
+        "description": "Gib die IP-Adresse oder den Hostnamen des PCs ein, auf dem der Board Manager läuft. Das Board muss bereits im Board Manager eingerichtet sein.",
         "data": {
           "host": "Board-IP oder Hostname",
           "port": "Port"
         },
         "data_description": {
-          "host": "IP-Adresse oder Hostname des PCs mit dem Autodarts Board Manager, zum Beispiel 192.168.1.50. Ohne http:// und ohne Port.",
+          "host": "IP-Adresse oder Hostname des PCs mit dem Autodarts Board Manager, zum Beispiel 192.168.1.50. Du kannst auch die Adresse des Board Managers aus deinem Browser einfügen.",
           "port": "API-Port des Board Managers, normalerweise 3180."
         }
       },
@@ -51,24 +51,26 @@
           "name": "Benennt das Board, sein Gerät und seine Entitäten, zum Beispiel Dartscheibe oder Keller."
         }
       },
-      "granboard": {
-        "title": "Granboard über Bluetooth",
-        "description": "Wähle das Granboard, das Bluetooth von Home Assistant sieht. Seine Darts zählen wie auf einer Dartscheibe ohne Autodarts.",
+      "bluetooth_board": {
+        "title": "Dartscheibe über Bluetooth",
+        "description": "Wähle die Dartscheibe, die Bluetooth von Home Assistant sieht: ein Granboard, ein Unicorn Smartboard, ein DARTSLIVE Home, eine Scheibe von Smartness oder eine der App SDBplay. Die Darts der Scheibe zählen wie auf einer Dartscheibe ohne Autodarts.",
         "data": {
-          "address": "Granboard"
+          "address": "Dartscheibe"
         },
         "data_description": {
           "address": "Schalte das Board ein: Home Assistant findet es über einen Bluetooth-Adapter oder einen ESPHome-Bluetooth-Proxy in Reichweite."
         }
       },
-      "granboard_confirm": {
-        "title": "Granboard über Bluetooth (experimentell)",
-        "description": "Home Assistant empfängt die Darts des Granboards mit der Adresse {address} und spielt damit die Spiele, das Training und die Statistiken wie auf einer Dartscheibe ohne Autodarts. Die Taste des Boards gibt an den nächsten Spieler weiter, und das Tastenfeld der Karten korrigiert weiterhin einen Dart. Die Unterstützung des Granboards ist experimentell: Melde bitte ein Feld, das falsch zählt.",
+      "bluetooth_board_confirm": {
+        "title": "Dartscheibe über Bluetooth (experimentell)",
+        "description": "Home Assistant empfängt die Darts des Boards mit der Adresse {address} ({model}) und spielt damit die Spiele, das Training und die Statistiken wie auf einer Dartscheibe ohne Autodarts. Die Taste des Boards gibt an den nächsten Spieler weiter, und das Tastenfeld der Karten korrigiert weiterhin einen Dart. Die Unterstützung von Dartscheiben mit Bluetooth ist experimentell, außer beim Unicorn Smartboard, das an einem echten Board bestanden hat: Melde bitte ein Feld, das falsch zählt.",
         "data": {
-          "name": "Name"
+          "name": "Name",
+          "button_number": "Zahl neben der Taste"
         },
         "data_description": {
-          "name": "Benennt das Board, sein Gerät und seine Entitäten, zum Beispiel Granboard oder Keller."
+          "name": "Benennt das Board, sein Gerät und seine Entitäten, zum Beispiel Granboard oder Keller.",
+          "button_number": "Die Zahl des Rings neben der Taste des Boards. Wenn du den Ring drehst, ändere sie in den Optionen des Boards, damit jeder Dart in seiner Zahl zählt."
         }
       },
       "discover": {
@@ -107,7 +109,8 @@
       "already_in_progress": "Die Einrichtung dieses Boards läuft bereits.",
       "address_updated": "Dieses Autodarts-Board ist bereits eingerichtet. Seine Adresse wurde aktualisiert, und die Integration wird neu geladen.",
       "board_connected": "Das Autodarts-Board ist angeschlossen. Die Dartscheibe behält ihre Spiele, Statistiken und Dashboards, und die Integration lädt neu.",
-      "no_granboards": "Bluetooth von Home Assistant sieht kein Granboard, das noch nicht eingerichtet ist. Schalte das Board ein, halte es in Reichweite eines Bluetooth-Adapters oder eines ESPHome-Bluetooth-Proxys und versuche es erneut.",
+      "no_bluetooth_boards": "Bluetooth von Home Assistant sieht keine Dartscheibe, die noch nicht eingerichtet ist. Schalte das Board ein, halte es in Reichweite eines Bluetooth-Adapters oder eines ESPHome-Bluetooth-Proxys und versuche es erneut.",
+      "not_supported": "Dieses Bluetooth-Gerät ist keine Dartscheibe, die HomeDarts liest.",
       "nothing_to_take_over": "Es gibt kein Board der Integration Autodarts mehr zum Übernehmen."
     },
     "flow_title": "{name}",
@@ -121,6 +124,7 @@
         "title": "HomeDarts-Optionen",
         "description": "**Eigene Trainingspläne** kommen zu den fertigen Plänen des Scoreboards hinzu; einer mit `weekdays` wird an diesen Tagen zum Plan des Tages.\n\n**Online-Matches (experimentell, nur Autodarts-Boards):** Die Integration sieht die Darts auf deinem Board, aber nicht das Spiel eines Online-Matches auf play.autodarts.io. Die Browser-Erweiterung Tools for Autodarts kann dessen Momente wie ein Überwerfen, einen Game Shot oder eine 180 an Home Assistant senden. Diese Momente kommen als Board-Ereignisse an, deren Typ mit `online_` beginnt.",
         "data": {
+          "button_number": "Zahl neben der Taste",
           "power": "Strom",
           "light": "Licht",
           "online_bridge": "Online-Matches von Tools for Autodarts empfangen",
@@ -129,6 +133,7 @@
           "plans": "Eigene Trainingspläne"
         },
         "data_description": {
+          "button_number": "Die Zahl des Rings neben der Taste des Boards. Ändere sie, wenn du den Ring drehst, damit jeder Dart in seiner Zahl zählt.",
           "power": "Der Schalter der Steckdose, an der das ganze Setup hängt, oder ein Helfer zum Ein- und Ausschalten. Die Board-Ansicht des automatischen Dashboards zeigt ihn als Kachel zum Ein- und Ausschalten. HomeDarts schaltet ihn nie von selbst.",
           "light": "Das Licht des Boards oder der Schalter seiner Steckdose. Die Board-Ansicht des automatischen Dashboards zeigt es als Kachel zum Ein- und Ausschalten. HomeDarts schaltet es nie von selbst.",
           "online_bridge": "Öffnet eine geheime Webhook-Adresse für die Browser-Erweiterung. Der nächste Schritt zeigt sie.",
@@ -654,6 +659,18 @@
       "tournament_summary": {
         "name": "Turnier Dauer der Zusammenfassung"
       },
+      "tournament_best_of": {
+        "name": "Turnier Best of Legs"
+      },
+      "tournament_win_points": {
+        "name": "Turnier Punkte für einen Sieg"
+      },
+      "tournament_draw_points": {
+        "name": "Turnier Punkte für ein Unentschieden"
+      },
+      "tournament_loss_points": {
+        "name": "Turnier Punkte für eine Niederlage"
+      },
       "practice_bot_level": {
         "name": "Übungsspiel Bot-Stärke"
       },
@@ -667,6 +684,9 @@
       },
       "granboard_connected": {
         "name": "Granboard-Verbindung"
+      },
+      "bluetooth_connected": {
+        "name": "Bluetooth-Verbindung"
       },
       "hand_detected": {
         "name": "Hand erkannt"
@@ -727,6 +747,7 @@
               "bust": "Überworfen",
               "leg_won": "Leg gewonnen",
               "match_won": "Match gewonnen",
+              "match_drawn": "Match unentschieden",
               "turn_changed": "Spielerwechsel",
               "game_started": "Spiel gestartet",
               "game_ended": "Spiel beendet",
@@ -739,6 +760,8 @@
               "bull_off_won": "Ausbullen gewonnen",
               "tournament_started": "Turnier gestartet",
               "tournament_match_finished": "Turniermatch beendet",
+              "tournament_player_withdrawn": "Spieler hat das Turnier verlassen",
+              "tournament_player_joined": "Spieler ist ins Turnier gekommen",
               "tournament_finished": "Turnier beendet",
               "online_game_on": "Online: Game on",
               "online_visit": "Online: Aufnahme",
@@ -752,6 +775,7 @@
               "weekly_report": "Wochenbericht",
               "achievement_unlocked": "Erfolg freigeschaltet",
               "visit_undone": "Aufnahme zurückgenommen",
+              "player_left": "Spieler hat das Match verlassen",
               "player_renamed": "Spieler umbenannt"
             }
           },
@@ -886,6 +910,9 @@
     "storage_invalid": {
       "message": "Das gespeicherte Training dieses Boards kann nicht wiederhergestellt werden. Bitte melde das als Fehler; die gespeicherten Daten bleiben unverändert."
     },
+    "takeover_not_saved": {
+      "message": "Das Training dieses Boards konnte bei der Übernahme von der Integration Autodarts nicht gespeichert werden, zum Beispiel weil der Speicher voll ist. Vom Board geht nichts verloren; Home Assistant versucht es erneut."
+    },
     "not_supported": {
       "message": "Dieses Board unterstützt die Aktion nicht."
     },
@@ -979,6 +1006,9 @@
     "tournament_groups": {
       "message": "{count} Spieler passen nicht in {groups} Gruppen: Jede Gruppe braucht drei bis acht Spieler, mehr als die {advance}, die weiterkommen."
     },
+    "tournament_points": {
+      "message": "Ein Sieg muss mehr Punkte bringen als eine Niederlage, und ein Unentschieden mindestens so viele wie eine Niederlage und höchstens so viele wie ein Sieg, nicht {win}, {draw} und {loss}."
+    },
     "no_tournament": {
       "message": "Es läuft kein Turnier."
     },
@@ -993,6 +1023,36 @@
     },
     "tournament_no_match": {
       "message": "Für dieses Board ist noch kein Match des Turniers bereit. Es beginnt, sobald ein anderes Board ein Ergebnis hat."
+    },
+    "not_in_tournament": {
+      "message": "{name} spielt in diesem Turnier nicht mit."
+    },
+    "tournament_player_out": {
+      "message": "{name} hat im Turnier kein Match mehr vor sich."
+    },
+    "already_in_tournament": {
+      "message": "{name} ist schon im Turnier."
+    },
+    "tournament_went_on": {
+      "message": "{name} kann nicht zurückkommen: Das Turnier ist mit den Gegnern weitergegangen."
+    },
+    "late_round_robin": {
+      "message": "{name} ist nicht in diesem Turnier. Nur ein Turnier jeder gegen jeden nimmt Spieler auf, die später kommen."
+    },
+    "tournament_full": {
+      "message": "Ein Turnier jeder gegen jeden hat höchstens {max} Spieler."
+    },
+    "no_rematch": {
+      "message": "Es gibt kein beendetes Match für eine Revanche."
+    },
+    "not_in_match": {
+      "message": "{name} spielt in diesem Match nicht mit."
+    },
+    "team_player_leaves": {
+      "message": "Ein Teammatch braucht alle vier Spieler. Beende stattdessen das Spiel."
+    },
+    "last_two_players": {
+      "message": "Ohne {name} gibt es keinen Gegner mehr. Beende stattdessen das Spiel."
     },
     "board_in_tournament": {
       "message": "{board} spielt schon in einem Turnier. Beende zuerst dieses Turnier."
@@ -1040,7 +1100,7 @@
       "message": "Keine Aufnahme checkt {remaining} mit diesen Regeln und Darts aus."
     },
     "visit_at_double": {
-      "message": "Die Darts auf ein Doppel dürfen höchstens die {darts} Darts der Aufnahme sein, und beim Checkout mindestens einer."
+      "message": "Die Darts aufs Double dürfen höchstens die {darts} Darts der Aufnahme sein, und beim Checkout mindestens einer."
     },
     "visit_on_board": {
       "message": "Das Board hat Darts dieser Aufnahme. Korrigiere sie, oder ziehe sie, bevor du die Punkte der Aufnahme eingibst."
@@ -1144,6 +1204,9 @@
     "voice_match": {
       "message": "Game shot, und das Match, {name}!"
     },
+    "voice_match_drawn": {
+      "message": "Game shot, und das Leg, {name}! Das Match endet unentschieden."
+    },
     "voice_game_shot": {
       "message": "Game shot!"
     },
@@ -1164,6 +1227,12 @@
     },
     "voice_undone": {
       "message": "Zurückgenommen: {score} von {name}."
+    },
+    "voice_left": {
+      "message": "{name} ist raus."
+    },
+    "voice_joined": {
+      "message": "{name} ist im Turnier."
     },
     "voice_player": {
       "message": "Spieler {number}"
@@ -1331,7 +1400,7 @@
         "step": {
           "confirm": {
             "title": "Jetzt kalibrieren",
-            "description": "Das Board meldet, dass es nicht kalibriert ist oder die Kalibrierung einer Kamera fehlgeschlagen ist. Bis es kalibriert ist, können Darts falsch zählen.\n\nZiehe vorher alle Darts aus dem Board. Die Kalibrierung dauert ein paar Sekunden."
+            "description": "Das Board meldet, dass es nicht kalibriert ist oder seine letzte Kalibrierung fehlgeschlagen ist, für alle Kameras oder für eine. Bis eine Kalibrierung gelingt, können Darts falsch zählen.\n\nAchte darauf, dass das Licht des Boards an ist, und ziehe vorher alle Darts. Die Kalibrierung dauert ein paar Sekunden."
           }
         },
         "abort": {
@@ -1504,6 +1573,10 @@
         "players": {
           "name": "Spieler",
           "description": "Namen von einem bis vier Spielern in Wurfreihenfolge. Ohne Namen bleibt die Spielerzahl, wie sie ist."
+        },
+        "spoken_players": {
+          "name": "Gesprochene Spieler",
+          "description": "Die Spieler in einem Text, wie ein Sprachassistent sie hört, etwa „Alex und Anna Lena“, anstelle der Liste. Wörter wie „und“ und Kommas verbinden die Namen nur. Einen Spieler mit Profil erkennt die Aktion auch an einem Namen aus mehreren Wörtern; jedes andere Wort ist ein eigener Name."
         },
         "legs": {
           "name": "Legs zum Satzgewinn",
@@ -1908,6 +1981,22 @@
         "summary": {
           "name": "Zusammenfassung",
           "description": "Sekunden, die die Zusammenfassung eines Matches zu sehen ist, bevor die Pause beginnt."
+        },
+        "best_of": {
+          "name": "Best of Legs",
+          "description": "Jedes Match geht über höchstens so viele Legs, ohne Sätze, statt der Legs und Sätze zum Sieg: Es endet, sobald ein Spieler nicht mehr eingeholt werden kann. Bei einer geraden Zahl endet ein Match der Jeder-gegen-jeden-Runde oder einer Gruppe, das nach allen Legs gleich steht, unentschieden, und ein K.-o.-Match geht in ein Entscheidungsleg. 0 spielt die Legs und Sätze zum Sieg. Ohne Angabe gilt Turnier Best of Legs."
+        },
+        "win_points": {
+          "name": "Punkte für einen Sieg",
+          "description": "Punkte eines gewonnenen Matches in der Tabelle der Jeder-gegen-jeden-Runde und in denen der Gruppen. Ohne Angabe gilt Turnier Punkte für einen Sieg."
+        },
+        "draw_points": {
+          "name": "Punkte für ein Unentschieden",
+          "description": "Punkte eines unentschiedenen Matches in der Tabelle der Jeder-gegen-jeden-Runde und in denen der Gruppen. Ohne Angabe gilt Turnier Punkte für ein Unentschieden."
+        },
+        "loss_points": {
+          "name": "Punkte für eine Niederlage",
+          "description": "Punkte eines verlorenen Matches in der Tabelle der Jeder-gegen-jeden-Runde und in denen der Gruppen. Ohne Angabe gilt Turnier Punkte für eine Niederlage."
         }
       }
     },
@@ -1924,6 +2013,44 @@
     "next_tournament_match": {
       "name": "Nächstes Turniermatch",
       "description": "Startet das nächste Match des Turniers, ohne das Ende der Pause abzuwarten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        }
+      }
+    },
+    "withdraw_player": {
+      "name": "Spieler abmelden",
+      "description": "Nimmt einen Spieler, der nach Hause muss, aus dem Spiel. In einem Turnier zählen die Matches, die er noch vor sich hatte, für die Gegner als gewonnen, ohne Legs und Darts, und keine Statistik zählt sie; ein Match, das er gerade spielt, endet. In einem Match mit drei oder mehr Spielern spielen die anderen von ihrem Stand aus weiter.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung. Für einen Spieler ohne Namen steht die Nummer seines Platzes, zum Beispiel 3."
+        }
+      }
+    },
+    "join_tournament": {
+      "name": "Turnier beitreten",
+      "description": "Holt einen Spieler in das laufende Turnier: Wer es verlassen hat, kommt mit den Matches zurück, die an die Gegner gegangen waren, solange keines dieser Ergebnisse zu einem Match geführt hat, das schon begonnen hat; jeder andere steigt später in ein Turnier jeder gegen jeden ein und trifft auf alle Spieler.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehreren Boards nötig."
+        },
+        "player": {
+          "name": "Spieler",
+          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung."
+        }
+      }
+    },
+    "rematch": {
+      "name": "Revanche",
+      "description": "Spielt das gerade beendete Match noch einmal, mit denselben Spielern und Regeln. Der nächste Spieler in der Reihenfolge beginnt, und der Bot behält seinen Platz nach den Spielern.",
       "fields": {
         "config_entry_id": {
           "name": "Board",
@@ -2018,8 +2145,8 @@
           "description": "Die Darts der Aufnahme, 1 bis 3; weniger als 3 nur beim Checkout. Standard: 3."
         },
         "darts_at_double": {
-          "name": "Darts auf ein Doppel",
-          "description": "Wie viele davon auf ein Doppel gingen, für die Checkout-Quote. Standard: 1 beim Checkout, sonst 0."
+          "name": "Darts aufs Double",
+          "description": "Wie viele davon aufs Double gingen, für die Checkout-Quote. Standard: 1 beim Checkout, sonst 0."
         },
         "player": {
           "name": "Spieler",
@@ -2031,6 +2158,10 @@
       "name": "Nächster Spieler",
       "description": "Beendet die aktuelle Aufnahme, ohne die Darts zu ziehen, damit der nächste Spieler wirft. Ohne Darts setzt der Spieler am Board in X01, den Cricket- und den Partyspielen aus; in Partyspielen zählt das als drei Fehlwürfe. Nach einer Antwort gefragt, etwa von einem Sprachassistenten, sagt sie in Worten, was sie getan hat oder warum nicht.",
       "fields": {
+        "darts_out": {
+          "name": "Darts sind raus",
+          "description": "Die Darts sind aus der Scheibe: Das Board, das noch auf sie wartet, beginnt von vorn, und eine Aufnahme ohne Darts bleibt bei ihrem Spieler."
+        },
         "config_entry_id": {
           "name": "Board",
           "description": "Das Board. Nur bei mehreren Boards nötig."
@@ -2105,6 +2236,7 @@
     "export_format": {
       "options": {
         "csv": "CSV",
+        "csv_semicolon": "CSV mit Semikolon und Dezimalkomma, für Excel auf Deutsch",
         "json": "JSON"
       }
     },

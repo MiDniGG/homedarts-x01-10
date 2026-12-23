@@ -37,6 +37,7 @@ from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
     async_track_time_change,
 )
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
@@ -55,6 +56,11 @@ _LOGGER = logging.getLogger(__name__)
 # A tournament match that is due waits this long before it looks again whether
 # the board is clear and no other game is played.
 FIXTURE_RETRY = timedelta(seconds=5)
+# A change of the training session.
+SESSION_EVENTS = ("session_started", "session_ended")
+# How a board stands that never answered since the start of Home Assistant: like one
+# whose detection is stopped, see ManualDarts.
+NO_ANSWER = {"running": False, "status": "Stopped", "numThrows": 0, "throws": []}
 # The calibration repair when the board itself reports no calibration; when many darts
 # need corrections it is calibration_recommended.
 CALIBRATION_MISSING = "calibration_missing"
@@ -180,9 +186,13 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._language_unsub: CALLBACK_TYPE | None = None
         self._idle_unsub: CALLBACK_TYPE | None = None
         self._bot_unsub: CALLBACK_TYPE | None = None
+        # What the games announce before the entities of the board and the
+        # automations listen, see _announce_held; None once they do.
+        self._held: list[tuple[str, dict[str, Any], str]] | None = []
+        self._held_unsub: CALLBACK_TYPE | None = None
         self._game_error_logged = False
-        # Whether the board itself reports a missing or failed calibration, which only
-        # a Board Manager 2 can (AutodartsLocalCoordinator).
+        # Whether the board itself reports a missing or failed calibration
+        # (AutodartsLocalCoordinator).
         self.board_uncalibrated = False
 
     # -- loading, starting and stopping ------------------------------------------
@@ -203,8 +213,8 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def async_start(self) -> None:
         self.loaded = True
+        self._announce_held()
         self._join_boards()
-        # Entities exist now, so an overdue idle end is announced, too.
         self._schedule_idle_end()
         self._schedule_fixture()
         self.reports.async_start()
@@ -238,11 +248,12 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._fixture_unsub,
             self._midnight_unsub,
             self._language_unsub,
+            self._held_unsub,
         ):
             if unsub:
                 unsub()
         self._idle_unsub = self._fixture_unsub = self._midnight_unsub = None
-        self._language_unsub = None
+        self._language_unsub = self._held_unsub = None
         self._cancel_bot()
         await self._async_settle()
         await self.store.async_shutdown()
@@ -265,7 +276,30 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     # -- events and changes of the games -----------------------------------------
 
+    @callback
+    def _announce_held(self) -> None:
+        """The entities of the board exist now. What happened before, such as a
+        visit whose darts were pulled during a restart of Home Assistant, is
+        announced once the automations listen too, and with it a session that
+        ended after its idle time meanwhile. Whatever follows until then waits
+        behind it, so that the events keep their order; when nothing waits, the
+        events come at once."""
+        due = self._idle_due()
+        if self._held or (due is not None and due <= dt_util.utcnow()):
+            self._held_unsub = async_at_started(self.hass, self._release_held)
+        else:
+            self._held = None
+
+    @callback
+    def _release_held(self, _hass: HomeAssistant) -> None:
+        held, self._held = self._held or [], None
+        for kind, attributes, source in held:
+            self._emit(kind, attributes, source)
+
     def _emit(self, kind: str, attributes: dict[str, Any], source: str) -> None:
+        if self._held is not None:
+            self._held.append((kind, attributes, source))
+            return
         # The words of the callers come with the event, in the language of
         # Home Assistant, which translates no blueprint.
         words = self.caller.words(kind, attributes)
@@ -325,6 +359,10 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._schedule_bot()
 
+    def _state(self) -> dict[str, Any]:
+        """The board as it last said, or as it stands before it ever answered."""
+        return (self.data or {}).get("local") or NO_ANSWER
+
     def _takeout_misses(self) -> str | None:
         """Whether a miss the board reads now is a hand pulling a dart; only a
         board that sees hands can tell, see AutodartsLocalCoordinator."""
@@ -332,30 +370,51 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _refresh(self, source: str) -> None:
         """Follow the visit again after a change made in Home Assistant."""
-        data = dict(self.data or {})
-        self._guarded(lambda: self._follow_visit(data, data.get("local") or {}, source))
+        data, state = dict(self.data or {}), self._state()
+        self._guarded(lambda: self._follow_visit(data, state, source))
         self.data = data
         self.async_update_listeners()
 
-    async def _async_changed(self, events: list[Event] | None = None) -> None:
-        """Save a change of the session or the game at once, then announce it."""
-        announced = self.games.changed(events or [], dt_util.now())
+    def _start_without_board(self) -> None:
+        """Before a dart of Home Assistant's: the games follow a board that never
+        answered from now on. The darts of the first state count for nobody, so
+        that state has to come before the dart."""
+        if self._state() is NO_ANSWER:
+            self._refresh("manual")
+
+    async def _async_changed(
+        self,
+        events: list[Event] | None = None,
+        *,
+        ends_visit: bool = False,
+        next_match: bool = False,
+    ) -> None:
+        """Save a change of the session, the game or a setting at once, then
+        announce it; ends_visit ends a visit as described at _after_change, and
+        next_match is that of a tournament, see BoardGames.changed."""
+        announced = self.games.changed(
+            events or [], dt_util.now(), next_match=next_match
+        )
         await self.store.async_save()
         for kind, attributes in announced:
             self._emit(kind, attributes, "training")
         self.data = {**(self.data or {}), **self.games.snapshots()}
         self._schedule_idle_end()
         self.async_update_listeners()
-        self._after_change()
+        self._after_change(
+            ends_visit or any(kind in SESSION_EVENTS for kind, _ in announced)
+        )
 
     @callback
-    def _after_change(self) -> None:
+    def _after_change(self, ends_visit: bool = False) -> None:
         """A change of the game or the session ends a visit with darts of Home
-        Assistant's, entered by hand, undone or the bot's; the bot's next turn
-        waits anew."""
+        Assistant's, entered by hand, undone or the bot's. A setting that leaves
+        both as they are, such as the daily goal or the pause of the bot, leaves
+        the visit too. The bot's next dart waits anew."""
         self._cancel_bot()
-        if self.games.manual.extras:
-            self.games.manual.end_visit()
+        games = self.games
+        if games.manual.extras and (ends_visit or games.practice.set_aside):
+            games.manual.end_visit()
             self._refresh("manual")
         self._schedule_bot()
 
@@ -405,8 +464,8 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _report_quality(self) -> None:
-        """Suggest a calibration while the board reports none, or while many darts
-        need corrections. Both are one repair, with the same fix."""
+        """Suggest a calibration while the board reports none or one that failed, or
+        while many darts need corrections. Both are one repair, with the same fix."""
         issue = self._issue_id("calibration")
         quality = self.games.quality
         rate = quality.rate
@@ -416,7 +475,7 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._suggest_calibration(
                 issue, "calibration_recommended", {"rate": f"{rate:.0f}"}
             )
-        # A missing calibration is over once the board reports one; a high correction
+        # A missing calibration is over once the board holds one; a high correction
         # rate only once the rate is low again.
         elif rate is None or rate < RECOVERED_RATE or self._suggests_missing(issue):
             ir.async_delete_issue(self.hass, DOMAIN, issue)
@@ -537,9 +596,10 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return changed
 
     async def async_set_practice_option(self, option: str, enabled: bool) -> None:
-        """See BoardGames.set_practice_option."""
+        """See BoardGames.set_practice_option. Without the keypad, nobody could
+        go on with a visit entered by hand, so it ends."""
         self.games.set_practice_option(option, enabled)
-        await self._async_changed()
+        await self._async_changed(ends_visit=option == "manual_entry" and not enabled)
 
     async def async_set_x01_rule(self, rule: str, value: str | int) -> None:
         """See BoardGames.set_x01_rule."""
@@ -610,6 +670,12 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Set up a practice game in one step, see BoardGames.start_game."""
         with refusals():
             self.games.start_game(game, **setup)
+        await self._async_changed()
+
+    async def async_rematch(self) -> None:
+        """Play the match that has just ended once more, see BoardGames.rematch."""
+        with refusals():
+            self.games.rematch()
         await self._async_changed()
 
     async def async_set_bot(
@@ -718,11 +784,53 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             board._moved()
         await self._async_tournament()
 
+    async def async_withdraw_player(self, name: str) -> None:
+        """A player leaves the tournament, on whichever of its boards it is asked
+        for, or the match on the board, see BoardGames.withdraw_player."""
+        if (host := self._tournament_host()) is not None:
+            await host.async_withdraw_player(name)
+            return
+        if self.games.match_on:
+            await self._async_leave_match(name)
+            return
+        with refusals():
+            events, freed = self.games.withdraw_player(name, dt_util.utcnow())
+        for board in _coordinators(self.hass, [games.key for games in freed]):
+            board._moved()
+        await self._async_tournament(events)
+
+    async def async_join_tournament(self, name: str) -> None:
+        """A player comes back into the tournament or joins it late, on whichever of
+        its boards it is asked for, see BoardGames.join_tournament."""
+        if (host := self._tournament_host()) is not None:
+            await host.async_join_tournament(name)
+            return
+        with refusals():
+            events = self.games.join_tournament(name, dt_util.utcnow())
+        await self._async_tournament(events)
+
+    async def _async_leave_match(self, name: str) -> None:
+        """A player leaves the match being played, see BoardGames.leave_match. The
+        visit that decides the leg is ended first, and the leg with it."""
+        games = self.games
+        if games.leaves_last(name):
+            await self.async_next_player()
+            if games.practice.over:
+                return
+        with refusals():
+            self._play(lambda: games.leave_match(name, dt_util.now()))
+        self._cancel_bot()
+        if games.manual.extras and games.practice.set_aside:
+            # Darts entered by hand for the player who left.
+            games.manual.end_visit()
+        self._refresh("manual")
+
     async def async_next_tournament_match(self) -> None:
         """Start the next match without waiting for the pause to end."""
         with refusals():
             self.games.next_tournament_match(dt_util.utcnow())
-        await self._async_tournament()
+        await self._async_changed(next_match=True)
+        self._schedule_fixture()
 
     async def async_set_tournament(self, **setup: Any) -> None:
         """A setting of the next tournament; a new pause applies at once."""
@@ -860,6 +968,7 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         """Put a dart of the current visit into another bed, see
         BoardGames.correct_dart."""
+        self._start_without_board()
         with refusals():
             self.games.correct_dart(dart, segment, position)
         self._refresh("manual")
@@ -874,6 +983,7 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self, segment: dict[str, Any], position: tuple[float, float] | None = None
     ) -> None:
         """A dart entered by hand, as if the board had detected it there."""
+        self._start_without_board()
         with refusals():
             self.games.throw_dart(segment, position)
         self._refresh("manual")
@@ -888,9 +998,9 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """An X01 visit entered as its score, or with `checkout` as the checkout
         of what is left: the darts entered by hand in the visit so far give way to
         it, and the next player throws."""
-        state = (self.data or {}).get("local") or {}
+        self._start_without_board()
         with refusals():
-            self.games.enter_visit(state, points, darts, at_double, checkout)
+            self.games.enter_visit(self._state(), points, darts, at_double, checkout)
         # Ended at once: without darts, the visit of a dartboard without
         # Autodarts would end before its score is in.
         self._refresh("manual")
@@ -902,6 +1012,12 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         with refusals():
             self._play(lambda: self.games.next_player(dt_util.now()))
         self._refresh("manual")
+
+    async def async_darts_out(self) -> None:
+        """The darts are out of the board: the visit ends, if it has any. Without
+        one, the player at the board stays up."""
+        if self.games.training.visit():
+            await self.async_next_player()
 
     async def async_undo_visit(self) -> None:
         """Take the last visit of a player back, see BoardGames.undo_visit."""
@@ -932,5 +1048,6 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self.games.practice.bot_up:
             # A step that was due when the game changed.
             return
+        self._start_without_board()
         self.games.bot_step()
         self._refresh("bot")

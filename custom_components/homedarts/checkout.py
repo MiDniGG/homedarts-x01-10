@@ -71,14 +71,26 @@ BIG_TREBLES = (20, 19)
 HIGHEST = {DOUBLE: 170, MASTER: 180, STRAIGHT: 180}
 
 
-def finishes(need: int, out_mode: str, beds: list[Bed]) -> list[Bed]:
-    """The beds a dart finishes `need` on with this Out mode."""
+def _finishes(out_mode: str, beds: list[Bed]) -> list[Bed]:
+    """The beds a leg finishes on with this Out mode."""
     if out_mode == STRAIGHT:
-        return [bed for bed in beds if bed.score == need]
-    found = [FINISHING[need]] if need in FINISHING else []
-    if out_mode == MASTER and need in TREBLE_FINISHING:
-        found.append(TREBLE_FINISHING[need])
-    return found
+        return beds
+    return [*DOUBLES, *TREBLES] if out_mode == MASTER else DOUBLES
+
+
+def _uncached_setups(
+    count: int, bull_mode: str
+) -> dict[int, tuple[tuple[Bed, ...], ...]]:
+    """Every way to throw this many darts before the one that finishes, by what
+    they score: 3,844 ways for two darts, of which a route needs those of a few
+    scores."""
+    setups: dict[int, list[tuple[Bed, ...]]] = {}
+    for beds in product(BEDS_BY_BULL[bull_mode], repeat=count):
+        setups.setdefault(sum(bed.score for bed in beds), []).append(beds)
+    return {score: tuple(ways) for score, ways in setups.items()}
+
+
+_setups = lru_cache(maxsize=8)(_uncached_setups)
 
 
 def _setup_rank(
@@ -187,12 +199,14 @@ def _uncached_checkout(
     """
     if not 0 < remaining <= HIGHEST[out_mode] or not 0 < darts <= 3:
         return ()
-    beds = BEDS_BY_BULL[bull_mode]
+    finishes = _finishes(out_mode, BEDS_BY_BULL[bull_mode])
     for count in range(darts):
-        routes: list[tuple[Bed, ...]] = []
-        for setup in product(beds, repeat=count):
-            need = remaining - sum(bed.score for bed in setup)
-            routes.extend((*setup, bed) for bed in finishes(need, out_mode, beds))
+        setups = _setups(count, bull_mode)
+        routes = [
+            (*setup, bed)
+            for bed in finishes
+            for setup in setups.get(remaining - bed.score, ())
+        ]
         doubles = [route for route in routes if route[-1].multiplier == 2]
         if out_mode != STRAIGHT and doubles:
             best = min(
@@ -213,7 +227,7 @@ def _uncached_checkout(
 
 # A bot of the lowest level asks for about 2,800 different checkouts and 1,200
 # setups: smaller caches keep evicting what it needs again, and every miss
-# costs milliseconds in the event loop. The caches wrap their functions instead
+# costs time in the event loop. The caches wrap their functions instead
 # of decorating them, because mutmut leaves decorated functions unchanged (see
 # docs/development.md#mutation-tests).
 checkout = lru_cache(maxsize=8192)(_uncached_checkout)
@@ -231,8 +245,6 @@ LEAVE_ORDER = (
         if score not in PREFERRED_LEAVES
     ),
 )
-# Setup darts go at singles, trebles and the outer bull, never at a double.
-SETUP_BEDS = [*SINGLES, *TREBLES]
 
 
 class Setup(NamedTuple):
@@ -249,24 +261,57 @@ def _hard(bed: Bed) -> bool:
     )
 
 
-# Setup beds as the search needs them, for every bull mode: score, small or
-# not, treble or not; trebles first and bigger beds first, the order a setup is
+# Setup darts go at singles, trebles and the outer bull, never at a double; for
+# every bull mode, trebles first and bigger beds first, the order a setup is
 # thrown in.
 _SETUP = {
     mode: sorted(
-        (
-            (bed.score, _hard(bed), bed.multiplier == 3, bed.name)
-            for bed in beds
-            if bed.multiplier != 2
-        ),
-        key=lambda bed: (not bed[2], -bed[0]),
+        (bed for bed in beds if bed.multiplier != 2),
+        key=lambda bed: (bed.multiplier != 3, -bed.score),
     )
     for mode, beds in BEDS_BY_BULL.items()
 }
 
 
 # A setup dart scores 60 at most, on the treble 20.
-_SETUP_MOST = max(bed[0] for beds in _SETUP.values() for bed in beds)
+_SETUP_MOST = max(bed.score for beds in _SETUP.values() for bed in beds)
+
+
+class Throw(NamedTuple):
+    """The best way to throw a score with setup darts: how many of its beds are
+    small, and the beds."""
+
+    small: int
+    names: tuple[str, ...]
+
+
+def _uncached_throws(darts: int, bull_mode: str) -> dict[int, Throw]:
+    """The best way to throw every score with this many setup darts: with the
+    fewest small beds, then the fewest trebles, then the bigger beds first.
+
+    There are 12,341 ways to throw three darts, and they come with the bigger beds
+    first, so the first of equals is the best. A small bed weighs more than all
+    the trebles of a visit together.
+    """
+    beds = [
+        (bed.score, 4 * _hard(bed) + (bed.multiplier == 3), bed.name)
+        for bed in _SETUP[bull_mode]
+    ]
+    best: dict[int, tuple[int, tuple[tuple[int, int, str], ...]]] = {}
+    for throw in combinations_with_replacement(beds, darts):
+        total = weight = 0
+        for score, heavy, _ in throw:
+            total += score
+            weight += heavy
+        if total not in best or weight < best[total][0]:
+            best[total] = (weight, throw)
+    return {
+        total: Throw(weight // 4, tuple(name for _, _, name in throw))
+        for total, (weight, throw) in best.items()
+    }
+
+
+_throws = lru_cache(maxsize=8)(_uncached_throws)
 
 
 class Leaves(NamedTuple):
@@ -344,25 +389,19 @@ def _uncached_setup(
     leaves = _leaves(preferred, out_mode, bull_mode)
     tiers = 1 if darts == 3 and remaining > HIGHEST[out_mode] else 2
     # Even darts that all land in the treble 20 leave more than any score worth
-    # leaving: nothing to search, among 12,341 ways to throw three darts.
+    # leaving: nothing to search.
     if remaining - _SETUP_MOST * darts > leaves.reach[tiers]:
         return None
-    ranks = leaves.ranks
-    best: tuple[tuple[object, ...], tuple[str, ...], int] | None = None
-    for beds in combinations_with_replacement(_SETUP[bull_mode], darts):
-        leave = remaining - sum(bed[0] for bed in beds)
-        if (rank := ranks.get(leave)) is None or rank[0] > tiers:
-            continue
-        key = (
-            rank[0],
-            sum(bed[1] for bed in beds),
-            rank[1],
-            sum(bed[2] for bed in beds),
-            tuple(-bed[0] for bed in beds),
-        )
-        if best is None or key < best[0]:
-            best = (key, tuple(bed[3] for bed in beds), leave)
-    return None if best is None else Setup(best[1], best[2])
+    throws = _throws(darts, bull_mode)
+    found = [
+        ((tier, throw.small, place), throw.names, leave)
+        for leave, (tier, place) in leaves.ranks.items()
+        if tier <= tiers and (throw := throws.get(remaining - leave)) is not None
+    ]
+    if not found:
+        return None
+    _, names, leave = min(found)
+    return Setup(names, leave)
 
 
 setup = lru_cache(maxsize=4096)(_uncached_setup)

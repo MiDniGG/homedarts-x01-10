@@ -4,7 +4,7 @@ Every module that places a dart on the board or names its bed uses this one
 geometry: the bot where it aims and where its darts land, the dart log where
 players aimed, the aim map, the party games for distances and inner singles,
 and the actions that enter a dart by its position. It is the Board Manager's
-geometry, as the cards draw the board (`R` in `homedarts-card.js`, which a
+geometry, as the cards draw the board (`R` in `frontend/board.js`, which a
 test keeps equal to it). Positions are in millimetres, x to the right and y
 up to the 20; the Board Manager reports them relative to the outer edge of
 the double ring.

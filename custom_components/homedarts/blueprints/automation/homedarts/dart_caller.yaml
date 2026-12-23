@@ -114,8 +114,11 @@ blueprint:
       input:
         visit_message:
           name: Visit message
-          description: Said after a visit, for example `{{ score }}` or `{{ score }} points`.
-          default: "{{ score }}"
+          description: >-
+            Said after a visit. `{{ call }}` says the score, or "No score" for a
+            visit without one, in the language of Home Assistant. Write for
+            example `{{ score }} points` for words of your own.
+          default: "{{ call }}"
           selector:
             text: {}
         maximum_message:
@@ -161,7 +164,8 @@ triggers:
 variables:
   # Read from the triggering state: the next event may already have replaced it.
   kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
-  score: "{{ trigger.to_state.attributes.get('score') | int(0) }}"
+  # In an X01 game, what comes off the score: a bust scores nothing.
+  score: "{{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0) }}"
   darts: "{{ trigger.to_state.attributes.get('darts') | int(0) }}"
   segments: "{{ trigger.to_state.attributes.get('segments') | default([], true) }}"
   segment: "{{ trigger.to_state.attributes.get('segment') | default('', true) }}"

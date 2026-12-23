@@ -25,6 +25,7 @@ from .cricket import (
     CRICKET_NUMBERS,
     DRAWN_GAMES,
     HIDDEN_CRICKET,
+    MARKS_TO_CLOSE,
     WILD_MOUSE,
     WILD_MOUSE_TARGETS,
     CricketVisit,
@@ -40,17 +41,19 @@ from .cricket import (
 )
 from .doubles import aimed_at, hits
 from .drills import CatchDrill, CheckoutDrill, Drill
-from .party import Gotcha, PartyGame, Shanghai, Visit, inner_single
-from .positions import x01_aims
+from .party import Gotcha, Killer, PartyGame, Shanghai, Visit, inner_single
+from .positions import cricket_aims, x01_aims
 from .scoring import (
     DOUBLE,
     STRAIGHT,
     VISIT_DARTS,
+    bounded_count,
     evaluate_visit,
     fits,
     rate,
     score,
     visit_darts,
+    visits_after,
 )
 from .scoring import average as _average
 from .training import hit_key
@@ -76,6 +79,14 @@ GAME_SETTINGS: dict[int | str, tuple[str, ...]] = {
     "bermuda": ("bermuda_halve_on_miss",),
     **{game: (rule,) for rule, game in PARTY_RULES.items()},
 }
+
+
+def shown_way(remaining: int, darts: int) -> tuple[str, ...]:
+    """The beds the cards show in a checkout training for the darts left: the
+    route, or else the setup of the next visit."""
+    route = checkout(remaining, darts)
+    plan = None if route else setup(remaining, darts)
+    return plan.route if plan else route
 
 
 class VisitRefused(ValueError):
@@ -162,9 +173,29 @@ class GameMode:
         """The darts of a visit entered as its score, which only X01 takes."""
         raise VisitRefused("visit_not_x01")
 
+    def last_visit(self) -> bool:
+        """Whether the leg is decided once the player at the board has thrown,
+        as the last one of its last round."""
+        return False
+
+    def leave(self, seat: int) -> bool:
+        """A player leaves the leg being played; whether the seat goes with them.
+        The match keeps its seats until this is done, and then takes the seat of
+        the player away or leaves it, with a player who is out of the game."""
+        return True
+
+    def turn(self, seat: int) -> int:
+        """Who throws once somebody has left, where `seat` is next in the seats."""
+        return seat
+
     def turn_details(self) -> dict[str, Any]:
         """What callers need to announce the player at the board next."""
         return {"remaining": None, "checkout": None, "setup": None}
+
+    def visit_result(self) -> dict[str, Any]:
+        """What the darts of the visit count in the game, for the events of the
+        visit; nothing where its points on the board tell it all."""
+        return {}
 
     def snapshot(self, common: dict[str, Any]) -> dict[str, Any]:
         """The game as the cards show it, with the part the frame shows."""
@@ -245,7 +276,7 @@ class DrillMode(GameMode):
         training = self.training
         booking.player, booking.game = 0, self.drill
         if isinstance(training, CheckoutDrill | CatchDrill):
-            aims = x01_aims(training.start, thrown, DOUBLE, None, checkout)
+            aims = x01_aims(training.start, thrown, DOUBLE, None, shown_way)
             if evaluate_visit(training.start, thrown, DOUBLE)[1] == "won":
                 booking.checkout = training.start
         else:
@@ -257,7 +288,9 @@ class DrillMode(GameMode):
         return {"drill_on_board": self.training.on_board}
 
     def rewind(self, checkpoint: dict[str, Any]) -> None:
-        self.training.on_board = checkpoint.get("drill_on_board", 0)
+        self.training.on_board = bounded_count(
+            checkpoint.get("drill_on_board"), 0, 10**6, 0
+        )
 
 
 class MatchMode(GameMode, ABC):
@@ -326,8 +359,9 @@ class X01Mode(MatchMode):
         match = self.match
         for index, player in enumerate(match.players):
             start = self.start(index)
-            # Only the winners of a finished match have nothing left to score.
-            left = player.remaining or index in match._winners()
+            # Only the winners of a finished match, and the player who won the
+            # last leg of a draw, have nothing left to score.
+            left = player.remaining or index in match._winners() or match.tied
             if player.remaining > start or not left:
                 player.new_leg(start, self.slots())
 
@@ -408,6 +442,13 @@ class X01Mode(MatchMode):
             remaining, darts, self._preferred(), self.out_mode(), match.bull_mode
         )
         return {"route": " ".join(plan.route), "leave": plan.leave} if plan else None
+
+    def _way(self, remaining: int, darts: int) -> tuple[str, ...]:
+        """The beds the cards show for the darts left: the checkout route, or
+        else the setup; empty where neither exists."""
+        route = self._route(remaining, darts)
+        plan = None if route else self._setup(remaining, darts)
+        return tuple(plan["route"].split()) if plan else route
 
     def track(self) -> Events:
         match = self.match
@@ -522,7 +563,7 @@ class X01Mode(MatchMode):
             match.current = (current + 1) % len(match.players)
             match.leg_visits += 1
             events.extend(self._round_limit(now))
-        if match.winner is None:
+        if not match.over:
             # Also when playing alone: the next visit is up, for callers.
             events.append(match._turn())
         return events
@@ -647,6 +688,23 @@ class X01Mode(MatchMode):
         match._book_leg(now, rounds=rounds)
         return events
 
+    def last_visit(self) -> bool:
+        match = self.match
+        players = len(match.players)
+        visits = match.leg_visits + 1
+        return bool(
+            match.max_rounds
+            and visits >= match.max_rounds * players
+            and visits % players == 0
+        )
+
+    def leave(self, seat: int) -> bool:
+        match = self.match
+        match.leg_visits = visits_after(
+            match.leg_visits, seat, match.starter, len(match.players)
+        )
+        return True
+
     def turn_details(self) -> dict[str, Any]:
         """The score left, and once the leg is open the checkout route, or
         where to aim when none is in reach."""
@@ -661,6 +719,14 @@ class X01Mode(MatchMode):
             "setup": None if route else self._setup(up.remaining, 3),
         }
 
+    def visit_result(self) -> dict[str, Any]:
+        """The points that come off the score: none for a bust and for the darts
+        before the opening double; and whether the visit busts or wins the leg."""
+        match = self.match
+        remaining, outcome, _ = self._evaluate()
+        scored = match.players[match.current].remaining - remaining
+        return {"scored": scored, **({outcome: True} if outcome else {})}
+
     def snapshot(self, common: dict[str, Any]) -> dict[str, Any]:
         match = self.match
         remaining, outcome, darts = self._evaluate()
@@ -673,7 +739,7 @@ class X01Mode(MatchMode):
             or player.opened
             or (self._opening() < thrown and outcome != "bust")
         )
-        if outcome == "won" or match.winner is not None or not opened or match.bulling:
+        if outcome == "won" or match.over or not opened or match.bulling:
             # No route: a won leg, a double to open with, or the bull-off.
             left = 0
         elif outcome == "bust" or thrown >= 3:
@@ -789,7 +855,8 @@ class X01Mode(MatchMode):
         }
 
     def booking(self, booking: Booking, thrown: list[dict[str, Any]]) -> None:
-        """What the darts were aimed at along the route, and what they scored."""
+        """What the darts were aimed at along the route or the setup that the
+        cards show, and what they scored."""
         super().booking(booking, thrown)
         match = self.match
         player = match.players[match.current]
@@ -801,7 +868,7 @@ class X01Mode(MatchMode):
             thrown,
             self.out_mode(),
             opening,
-            self._route,
+            self._way,
             match.bull_mode,
         )
         booking.aims[booking.start : booking.end] = aims
@@ -960,7 +1027,7 @@ class CricketMode(MatchMode):
             match._book_leg(now)
         else:
             match.current = (match.current + 1) % len(match.players)
-        return [] if match.winner is not None else [match._turn()]
+        return [] if match.over else [match._turn()]
 
     def _share(self, index: int) -> None:
         """Partners keep one score: the marks and the points."""
@@ -979,9 +1046,7 @@ class CricketMode(MatchMode):
         visit = self._play()
         side, opponents = match._side(match.current), self._opponents()
         done = (
-            self._winner(visit) is not None
-            or match.winner is not None
-            or match.bulling is not None
+            self._winner(visit) is not None or match.over or match.bulling is not None
         )
         darts = match._sum(match.current, "darts") + visit.darts
 
@@ -1104,9 +1169,25 @@ class CricketMode(MatchMode):
         }
 
     def booking(self, booking: Booking, thrown: list[dict[str, Any]]) -> None:
-        """The numbers of the game, which the darts count for."""
+        """The numbers of the game, which the darts count for, and what the darts
+        were aimed at. Nobody knows the numbers of Hidden Cricket, and Wild Mouse
+        counts a treble of any number."""
         super().booking(booking, thrown)
-        booking.cricket = self.numbers()
+        booking.cricket = numbers = self.numbers()
+        if self.cricket in (HIDDEN_CRICKET, WILD_MOUSE):
+            return
+        match = self.match
+        others = [match.players[index].marks for index in self._opponents()]
+        booking.aims[booking.start : booking.end] = cricket_aims(
+            booking.darts,
+            booking.booked_positions,
+            dict(zip(numbers, match.players[match.current].marks, strict=True)),
+            [
+                number
+                for index, number in enumerate(numbers)
+                if any(marks[index] < MARKS_TO_CLOSE for marks in others)
+            ],
+        )
 
 
 class PartyMode(MatchMode):
@@ -1215,9 +1296,22 @@ class PartyMode(MatchMode):
             match._next_leg()
         else:
             match.current = self.party.next(match.current)
-        if match.winner is None:
+        if not match.over:
             events.append(match._turn())
         return events
+
+    def last_visit(self) -> bool:
+        return self.ready and self.party.last_visit(self.match.current)
+
+    def leave(self, seat: int) -> bool:
+        """In Killer, once everybody has a number, the player keeps the seat and is
+        out of the game."""
+        stays = isinstance(self.party, Killer) and not self.party.choosing
+        self.party.leave(seat)
+        return not stays
+
+    def turn(self, seat: int) -> int:
+        return self.party.turn(seat)
 
     def turn_details(self) -> dict[str, Any]:
         """The points, or Killer's lives, and what to aim at."""
@@ -1228,11 +1322,17 @@ class PartyMode(MatchMode):
             "target": self.party.target(current),
         }
 
+    def visit_result(self) -> dict[str, Any]:
+        """A bust, which only Gotcha knows: the points of the visit don't count."""
+        if self.ready and self._play().bust:
+            return {"scored": 0, "bust": True}
+        return {}
+
     def snapshot(self, common: dict[str, Any]) -> dict[str, Any]:
         match = self.match
         party = self.party
         ready = self.ready
-        live = ready and match.winner is None and match.bulling is None
+        live = ready and not match.over and match.bulling is None
         result = self._play() if live else None
         points = result.points if result else list(party.points)
         details = [

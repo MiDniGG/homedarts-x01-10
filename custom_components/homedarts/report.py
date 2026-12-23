@@ -9,12 +9,14 @@ changes with every dart, the journal only when a session or a match ends.
 from __future__ import annotations
 
 import math
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, tzinfo
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_point_in_utc_time
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -186,6 +188,12 @@ class WeeklyReport:
         else:
             self.ends = report_week(now, self.weekday, self.time)[1]
 
+    def move(self, before: tzinfo) -> None:
+        """The running week ends on the same day at the same time, now in Home
+        Assistant's new time zone instead of the one before."""
+        if self.ends is not None:
+            self.ends = _at(self.ends.astimezone(before).date(), self.time)
+
     def rollover(self, now: datetime, streak: int) -> dict[str, Any] | None:
         """The report of the week that ended, if it did, and the next week."""
         if self.ends is None or dt_util.as_utc(now) < self.ends:
@@ -238,7 +246,7 @@ class WeeklyReport:
         unless its visit is undone."""
         if kind == "leg_won":
             self.counts["legs"] += 1
-        elif kind == "match_won":
+        elif kind in ("match_won", "match_drawn"):
             self.counts["matches"] += 1
 
     def book_legs(
@@ -431,6 +439,9 @@ class BoardReports:
         # Nothing is saved before both stores were restored.
         self._loaded = False
         self._unsub: CALLBACK_TYPE | None = None
+        # The time zone in which the running week ends, and what follows a change.
+        self._zone = dt_util.get_default_time_zone()
+        self._zone_unsub: CALLBACK_TYPE | None = None
 
     @property
     def stores(self) -> tuple[Store[dict[str, Any]], ...]:
@@ -450,16 +461,19 @@ class BoardReports:
     def async_start(self) -> None:
         """Announce a report that became due while Home Assistant was stopped."""
         self._schedule()
+        self._zone_unsub = self.hass.bus.async_listen(
+            EVENT_CORE_CONFIG_UPDATE, self._async_config_changed
+        )
 
     async def async_shutdown(self) -> None:
-        if self._unsub:
-            self._unsub()
-            self._unsub = None
+        for unsub in (self._unsub, self._zone_unsub):
+            if unsub:
+                unsub()
+        self._unsub = self._zone_unsub = None
         if not self._loaded:
             return
         if self._report_dirty:
-            await self._report_store.async_save(self.report.stored())
-            self._report_dirty = False
+            await self._async_save_report()
         if self._journal_dirty:
             await self._journal_store.async_save(self.journal.stored())
             self._journal_dirty = False
@@ -502,6 +516,12 @@ class BoardReports:
         self._report_dirty = True
         self._report_store.async_delay_save(self.report.stored, SAVE_DELAY)
 
+    async def _async_save_report(self) -> None:
+        """Save the report now. A dart that arrives during the write marks it
+        again, so the shutdown still saves the dart."""
+        self._report_dirty = False
+        await self._report_store.async_save(self.report.stored())
+
     def _save_journal(self) -> None:
         self._journal_dirty = True
         self._journal_store.async_delay_save(self.journal.stored, SAVE_DELAY)
@@ -543,8 +563,20 @@ class BoardReports:
 
     async def async_set_schedule(self, weekday: int, at: time) -> None:
         self.report.set_schedule(weekday, at, dt_util.utcnow())
-        await self._report_store.async_save(self.report.stored())
-        self._report_dirty = False
+        self._schedule()
+        await self._async_save_report()
+        self._coordinator.async_update_listeners()
+
+    @callback
+    def _async_config_changed(self, _event: Event) -> None:
+        """Home Assistant moved to another time zone: the running week ends at the
+        report time there. Otherwise it would end at that of the zone before, and
+        in a zone further west the rest of the day would make a second report."""
+        before, self._zone = self._zone, dt_util.get_default_time_zone()
+        if self._zone == before:
+            return
+        self.report.move(before)
+        self._save_report()
         self._schedule()
         self._coordinator.async_update_listeners()
 
@@ -561,22 +593,29 @@ class BoardReports:
         now = dt_util.now()
         streak: int = self._coordinator.games.records.snapshot(now.date())["streak"]
         report = self.report.rollover(now, streak)
-        if report is not None:
-            await self._report_store.async_save(self.report.stored())
-            self._report_dirty = False
-            coordinator = self._coordinator
-            # The sensor shows the new week before automations read the report.
-            coordinator.async_update_listeners()
-            self.hass.loop.call_soon(
-                async_dispatcher_send,
-                self.hass,
-                coordinator.event_signal,
-                "weekly_report",
-                {
-                    **report,
-                    # The title and the summary in the language of Home Assistant.
-                    **coordinator.caller.words("weekly_report", report),
-                    "source": "schedule",
-                },
-            )
+        # Before the save: a board that unloads meanwhile stops the next report, too.
         self._schedule()
+        if report is None:
+            return
+        await self._async_save_report()
+        coordinator = self._coordinator
+        signal = coordinator.event_signal
+        details = {
+            **report,
+            # The title and the summary in the language of Home Assistant.
+            **coordinator.caller.words("weekly_report", report),
+            "source": "schedule",
+        }
+
+        @callback
+        def announce(hass: HomeAssistant) -> None:
+            hass.loop.call_soon(
+                async_dispatcher_send, hass, signal, "weekly_report", details
+            )
+
+        # The sensor shows the new week before automations read the report.
+        coordinator.async_update_listeners()
+        # A report that fell due while Home Assistant was stopped comes while the
+        # boards set up, before the automations listen: they hear it once Home
+        # Assistant has started.
+        async_at_started(self.hass, announce)

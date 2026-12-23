@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from ipaddress import IPv4Address, IPv6Address, ip_address
 from typing import Any
 
@@ -29,9 +30,18 @@ def is_board_address(address: IPv4Address | IPv6Address) -> bool:
     )
 
 
-def _port(value: Any) -> int:
-    port = int(value) if isinstance(value, (int, str)) and str(value).isdigit() else 0
-    return port if 0 < port < 65536 else DEFAULT_PORT
+def board_port(*candidates: object) -> int:
+    """The first port that an announcement or the lookup gives as a number or as
+    its digits: that of plain HTTP comes first, since Board Manager 2 may give the
+    one of HTTPS as well. The usual port without one.
+    """
+    for value in candidates:
+        # At most five digits, all of them ASCII: int() refuses others, such as a ².
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{1,5}", value):
+            value = int(value)
+        if type(value) is int and 0 < value < 65536:
+            return value
+    return DEFAULT_PORT
 
 
 async def async_discover_boards(session: aiohttp.ClientSession) -> list[dict[str, Any]]:
@@ -65,7 +75,7 @@ async def async_discover_boards(session: aiohttp.ClientSession) -> list[dict[str
             {
                 "board_id": board_id,
                 "host": host,
-                "port": _port(board.get("insecurePort") or board.get("port")),
+                "port": board_port(board.get("insecurePort"), board.get("port")),
                 "name": name.strip()
                 if isinstance(name, str) and name.strip()
                 else None,

@@ -101,17 +101,25 @@ def _sounds(folder: Path) -> dict[str, list[str]] | None:
     for top, folders, files in os.walk(root):
         # Hidden folders stay out, and links to folders are not followed.
         folders[:] = sorted(name for name in folders if sound_folder(name))
+        inside = (
+            "" if top == str(root) else f"{Path(top).relative_to(root).as_posix()}/"
+        )
         for name in sorted(files):
-            path = Path(top, name)
             key = sound_key(name)
-            # A link out of the pack does not count.
-            if key is None or not path.resolve().is_relative_to(root):
+            if key is None or _leads_out(os.path.join(top, name), root):
                 continue
-            sounds.setdefault(key, []).append(path.relative_to(root).as_posix())
+            sounds.setdefault(key, []).append(f"{inside}{name}")
             seen += 1
             if seen >= MAX_SOUNDS:
                 return sounds
     return sounds
+
+
+def _leads_out(path: str, root: Path) -> bool:
+    """Whether a file of a pack is a link out of it, which does not count. Only a
+    link is followed: the callers look for a sound with every call, and following
+    each file of a pack with thousands of names takes longer than the call."""
+    return os.path.islink(path) and not Path(path).resolve().is_relative_to(root)
 
 
 def sound_folder(name: str) -> bool:
@@ -171,6 +179,14 @@ def _pack_name(pack: str) -> ServiceValidationError:
         translation_domain=DOMAIN,
         translation_key="voice_pack_name",
         translation_placeholders={"pack": _shown(pack)},
+    )
+
+
+def _recorded_pack(pack: str) -> ServiceValidationError:
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="voice_pack_recorded",
+        translation_placeholders={"pack": pack},
     )
 
 
@@ -241,7 +257,13 @@ def _finish(staging: Path, pack: str, mark: str) -> Path:
     shutil.rmtree(old, ignore_errors=True)
     if target.exists():
         target.rename(old)
-    staging.rename(target)
+    try:
+        staging.rename(target)
+    except OSError:
+        # The new pack stays out, so the one before comes back.
+        if old.exists():
+            old.rename(target)
+        raise
     shutil.rmtree(old, ignore_errors=True)
     return target
 
@@ -316,11 +338,7 @@ async def _generate(
             translation_placeholders={"folder": str(found[1])},
         ) from err
     except RecordedPackError as err:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="voice_pack_recorded",
-            translation_placeholders={"pack": pack},
-        ) from err
+        raise _recorded_pack(pack) from err
     try:
         for key, source in media.items():
             extension, audio = await tts.async_get_media_source_audio(hass, source)
@@ -334,11 +352,7 @@ async def _generate(
         folder = await hass.async_add_executor_job(_finish, staging, pack, mark)
     except RecordedPackError as err:
         await hass.async_add_executor_job(shutil.rmtree, staging, True)
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="voice_pack_recorded",
-            translation_placeholders={"pack": pack},
-        ) from err
+        raise _recorded_pack(pack) from err
     except (HomeAssistantError, OSError, ValueError) as err:
         await hass.async_add_executor_job(shutil.rmtree, staging, True)
         raise HomeAssistantError(

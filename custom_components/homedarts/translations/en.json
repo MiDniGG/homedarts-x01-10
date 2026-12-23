@@ -10,7 +10,7 @@
           "discover": "Search for boards on this network",
           "local": "Enter board address",
           "manual": "Dartboard without Autodarts: enter every dart yourself",
-          "granboard": "Granboard over Bluetooth (experimental)"
+          "bluetooth_board": "Dartboard over Bluetooth (experimental)"
         }
       },
       "reconfigure": {
@@ -31,13 +31,13 @@
       },
       "local": {
         "title": "Connect local board",
-        "description": "Enter the Board Manager IP address or hostname, without http:// or a port. The board must already be configured in Board Manager.",
+        "description": "Enter the IP address or hostname of the PC that runs Board Manager. The board must already be configured in Board Manager.",
         "data": {
           "host": "Board IP or hostname",
           "port": "Port"
         },
         "data_description": {
-          "host": "IP address or host name of the PC running Autodarts Board Manager, for example 192.168.1.50. Without http:// and without a port.",
+          "host": "IP address or host name of the PC running Autodarts Board Manager, for example 192.168.1.50. You can also paste the address of the Board Manager from your browser.",
           "port": "Board Manager API port, normally 3180."
         }
       },
@@ -51,24 +51,26 @@
           "name": "Names the board, its device and its entities, for example Dartboard or Garage."
         }
       },
-      "granboard": {
-        "title": "Granboard over Bluetooth",
-        "description": "Choose the Granboard that Home Assistant's Bluetooth sees. Its darts count as on a dartboard without Autodarts.",
+      "bluetooth_board": {
+        "title": "Dartboard over Bluetooth",
+        "description": "Choose the dartboard that Home Assistant's Bluetooth sees: a Granboard, a Unicorn Smartboard, a DARTSLIVE Home, a board of Smartness or one of the app SDBplay. Its darts count as on a dartboard without Autodarts.",
         "data": {
-          "address": "Granboard"
+          "address": "Dartboard"
         },
         "data_description": {
           "address": "Switch the board on: Home Assistant finds it through a Bluetooth adapter or an ESPHome Bluetooth proxy within reach."
         }
       },
-      "granboard_confirm": {
-        "title": "Granboard over Bluetooth (experimental)",
-        "description": "Home Assistant receives the darts of the Granboard at {address} and plays the games, the training and the statistics with them, as on a dartboard without Autodarts. The button of the board passes to the next player, and the keypad of the cards still corrects a dart. The support of the Granboard is experimental: please report a bed that counts wrong.",
+      "bluetooth_board_confirm": {
+        "title": "Dartboard over Bluetooth (experimental)",
+        "description": "Home Assistant receives the darts of the {model} at {address} and plays the games, the training and the statistics with them, as on a dartboard without Autodarts. The button of the board passes to the next player, and the keypad of the cards still corrects a dart. The support of dartboards with Bluetooth is experimental, but for the Unicorn Smartboard, which passed at a real board: please report a bed that counts wrong.",
         "data": {
-          "name": "Name"
+          "name": "Name",
+          "button_number": "Number beside the button"
         },
         "data_description": {
-          "name": "Names the board, its device and its entities, for example Granboard or Garage."
+          "name": "Names the board, its device and its entities, for example Granboard or Garage.",
+          "button_number": "The number of the ring next to the button of the board. When you turn the ring, change it in the options of the board, so that every dart counts in its number."
         }
       },
       "discover": {
@@ -107,7 +109,8 @@
       "already_in_progress": "Setup of this board is already in progress.",
       "address_updated": "This Autodarts board is already set up. Its address was updated, and the integration reloads.",
       "board_connected": "The Autodarts board is connected. The dartboard keeps its games, statistics and dashboards, and the integration reloads.",
-      "no_granboards": "Home Assistant's Bluetooth sees no Granboard that is not set up yet. Switch the board on, keep it within reach of a Bluetooth adapter or an ESPHome Bluetooth proxy, and try again.",
+      "no_bluetooth_boards": "Home Assistant's Bluetooth sees no dartboard that is not set up yet. Switch the board on, keep it within reach of a Bluetooth adapter or an ESPHome Bluetooth proxy, and try again.",
+      "not_supported": "This Bluetooth device is no dartboard that HomeDarts reads.",
       "nothing_to_take_over": "No board of the integration Autodarts is left to take over."
     },
     "flow_title": "{name}",
@@ -121,6 +124,7 @@
         "title": "HomeDarts options",
         "description": "**Own training plans** join the ready-made plans of the scoreboard; one with `weekdays` becomes the plan of the day on those days.\n\n**Online matches (experimental, Autodarts boards only):** the integration sees the darts on your board, but not the game of an online match on play.autodarts.io. The browser extension Tools for Autodarts can send its moments, such as a bust, a game shot or a 180, to Home Assistant. They arrive as board events whose type starts with `online_`.",
         "data": {
+          "button_number": "Number beside the button",
           "power": "Power",
           "light": "Light",
           "online_bridge": "Receive online matches from Tools for Autodarts",
@@ -129,6 +133,7 @@
           "plans": "Own training plans"
         },
         "data_description": {
+          "button_number": "The number of the ring next to the button of the board. Change it when you turn the ring, so that every dart counts in its number.",
           "power": "The switch that turns on the socket of the whole setup, or a toggle helper. The Board view of the automatic dashboard shows it as a tile to switch it on and off. HomeDarts never switches it by itself.",
           "light": "The light of the board, or the switch of its socket. The Board view of the automatic dashboard shows it as a tile to switch it on and off. HomeDarts never switches it by itself.",
           "online_bridge": "Opens a secret webhook address for the browser extension. The next step shows it.",
@@ -654,6 +659,18 @@
       "tournament_summary": {
         "name": "Tournament summary duration"
       },
+      "tournament_best_of": {
+        "name": "Tournament best of legs"
+      },
+      "tournament_win_points": {
+        "name": "Tournament points for a win"
+      },
+      "tournament_draw_points": {
+        "name": "Tournament points for a draw"
+      },
+      "tournament_loss_points": {
+        "name": "Tournament points for a loss"
+      },
       "practice_bot_level": {
         "name": "Practice bot level"
       },
@@ -667,6 +684,9 @@
       },
       "granboard_connected": {
         "name": "Granboard connection"
+      },
+      "bluetooth_connected": {
+        "name": "Bluetooth connection"
       },
       "hand_detected": {
         "name": "Hand detected"
@@ -727,6 +747,7 @@
               "bust": "Bust",
               "leg_won": "Leg won",
               "match_won": "Match won",
+              "match_drawn": "Match drawn",
               "turn_changed": "Turn changed",
               "game_started": "Game started",
               "game_ended": "Game ended",
@@ -739,6 +760,8 @@
               "bull_off_won": "Bull-off won",
               "tournament_started": "Tournament started",
               "tournament_match_finished": "Tournament match finished",
+              "tournament_player_withdrawn": "Player left the tournament",
+              "tournament_player_joined": "Player joined the tournament",
               "tournament_finished": "Tournament finished",
               "online_game_on": "Online: game on",
               "online_visit": "Online: visit",
@@ -752,6 +775,7 @@
               "weekly_report": "Weekly report",
               "achievement_unlocked": "Achievement unlocked",
               "visit_undone": "Visit undone",
+              "player_left": "Player left the match",
               "player_renamed": "Player renamed"
             }
           },
@@ -886,6 +910,9 @@
     "storage_invalid": {
       "message": "The stored training of this board cannot be restored. Please report this as a bug; the stored data stays unchanged."
     },
+    "takeover_not_saved": {
+      "message": "The training of this board could not be saved while HomeDarts takes it over from the integration Autodarts, for example because the disk is full. Nothing of the board is lost; Home Assistant tries again."
+    },
     "not_supported": {
       "message": "This board does not support the action."
     },
@@ -979,6 +1006,9 @@
     "tournament_groups": {
       "message": "{count} players don't fit into {groups} groups: every group needs three to eight players, more than the {advance} who go on."
     },
+    "tournament_points": {
+      "message": "A win must bring more points than a loss, and a draw at least as many as a loss and at most as many as a win, not {win}, {draw} and {loss}."
+    },
     "no_tournament": {
       "message": "No tournament is being played."
     },
@@ -993,6 +1023,36 @@
     },
     "tournament_no_match": {
       "message": "No match of the tournament is ready for this board yet. It starts once another board has a result."
+    },
+    "not_in_tournament": {
+      "message": "{name} does not play in this tournament."
+    },
+    "tournament_player_out": {
+      "message": "{name} has no match left in the tournament."
+    },
+    "already_in_tournament": {
+      "message": "{name} is in the tournament already."
+    },
+    "tournament_went_on": {
+      "message": "{name} cannot come back: the tournament has gone on with the opponents."
+    },
+    "late_round_robin": {
+      "message": "{name} is not in this tournament. Only a round robin takes players who come late."
+    },
+    "tournament_full": {
+      "message": "A round robin takes up to {max} players."
+    },
+    "no_rematch": {
+      "message": "There is no finished match to play again."
+    },
+    "not_in_match": {
+      "message": "{name} does not play in this match."
+    },
+    "team_player_leaves": {
+      "message": "A team match needs all four players. End the game instead."
+    },
+    "last_two_players": {
+      "message": "Without {name}, nobody is left to play against. End the game instead."
     },
     "board_in_tournament": {
       "message": "{board} plays in a tournament already. Stop that tournament first."
@@ -1144,6 +1204,9 @@
     "voice_match": {
       "message": "Game shot, and the match, {name}!"
     },
+    "voice_match_drawn": {
+      "message": "Game shot, and the leg, {name}! The match is a draw."
+    },
     "voice_game_shot": {
       "message": "Game shot!"
     },
@@ -1164,6 +1227,12 @@
     },
     "voice_undone": {
       "message": "Taken back: {score} of {name}."
+    },
+    "voice_left": {
+      "message": "{name} has left."
+    },
+    "voice_joined": {
+      "message": "{name} is in the tournament."
     },
     "voice_player": {
       "message": "Player {number}"
@@ -1331,7 +1400,7 @@
         "step": {
           "confirm": {
             "title": "Calibrate now",
-            "description": "The board reports that it isn't calibrated, or that the calibration of a camera failed. Until it is calibrated, darts can count wrong.\n\nRemove all darts from the board first. The calibration takes a few seconds."
+            "description": "The board reports that it isn't calibrated, or that its last calibration failed, for all cameras or for one. Until a calibration succeeds, darts can count wrong.\n\nMake sure that the light of the board is on, and remove all darts first. The calibration takes a few seconds."
           }
         },
         "abort": {
@@ -1504,6 +1573,10 @@
         "players": {
           "name": "Players",
           "description": "Names of one to four players, in throwing order. Without names, the number of players stays as it is."
+        },
+        "spoken_players": {
+          "name": "Spoken players",
+          "description": "The players in one text, as a voice assistant hears them, such as \"Alex and Anna Lena\", in place of the list. Words such as \"and\" and commas only join the names. A player with a profile is found by a name of several words, too; every other word is a name of its own."
         },
         "legs": {
           "name": "Legs to win a set",
@@ -1908,6 +1981,22 @@
         "summary": {
           "name": "Summary",
           "description": "Seconds the summary of a match shows before the pause begins."
+        },
+        "best_of": {
+          "name": "Best of legs",
+          "description": "Every match is the best of this many legs, without sets, instead of the legs and sets to win: it ends once a player can no longer be caught. With an even number, a match of the round robin or of a group that is level after all its legs is a draw, and a knockout match goes on to a deciding leg. 0 plays the legs and sets to win. Without it, Tournament best of legs applies."
+        },
+        "win_points": {
+          "name": "Points for a win",
+          "description": "Points of a won match in the table of the round robin and in those of the groups. Without it, Tournament points for a win applies."
+        },
+        "draw_points": {
+          "name": "Points for a draw",
+          "description": "Points of a drawn match in the table of the round robin and in those of the groups. Without it, Tournament points for a draw applies."
+        },
+        "loss_points": {
+          "name": "Points for a loss",
+          "description": "Points of a lost match in the table of the round robin and in those of the groups. Without it, Tournament points for a loss applies."
         }
       }
     },
@@ -1924,6 +2013,44 @@
     "next_tournament_match": {
       "name": "Next tournament match",
       "description": "Starts the next match of the tournament without waiting for the pause to end.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "The board. Needed only with more than one board."
+        }
+      }
+    },
+    "withdraw_player": {
+      "name": "Withdraw player",
+      "description": "Takes a player who has to go home out of the game. In a tournament, the matches the player still had count as won by the opponents, without legs or darts, and no statistic counts them; a match the player is playing stops. In a match of three or more players, the others play on from where they are.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "The board. Needed only with more than one board."
+        },
+        "player": {
+          "name": "Player",
+          "description": "The player name, in any upper and lower case. A player without a name goes by the number of the seat, such as 3."
+        }
+      }
+    },
+    "join_tournament": {
+      "name": "Join tournament",
+      "description": "Brings a player into the tournament being played: one who left it comes back, with the matches that had gone to the opponents, as long as none of those results led to a match that has begun; anybody else joins a round robin late and meets every player.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "The board. Needed only with more than one board."
+        },
+        "player": {
+          "name": "Player",
+          "description": "The player name, in any upper and lower case."
+        }
+      }
+    },
+    "rematch": {
+      "name": "Rematch",
+      "description": "Plays the match that has just ended once more, with the same players and rules. The next player in the order begins, and the bot keeps its seat after the players.",
       "fields": {
         "config_entry_id": {
           "name": "Board",
@@ -2031,6 +2158,10 @@
       "name": "Next player",
       "description": "Ends the current visit without pulling the darts, so the next player throws. Without darts, the player at the board passes in X01, the Cricket and the party games, where the pass counts as three misses. Asked for a response, as by a voice assistant, it answers in words what it did or why not.",
       "fields": {
+        "darts_out": {
+          "name": "Darts are out",
+          "description": "The darts are out of the board: the board, which still waits for them, starts afresh, and a visit without darts stays with its player."
+        },
         "config_entry_id": {
           "name": "Board",
           "description": "The board. Needed only with more than one board."
@@ -2105,6 +2236,7 @@
     "export_format": {
       "options": {
         "csv": "CSV",
+        "csv_semicolon": "CSV with semicolons and decimal commas, for Excel in many languages",
         "json": "JSON"
       }
     },

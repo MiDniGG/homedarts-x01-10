@@ -10,7 +10,7 @@
           "discover": "Borden zoeken in dit netwerk",
           "local": "Bordadres invoeren",
           "manual": "Dartbord zonder Autodarts: elke dart zelf invoeren",
-          "granboard": "Granboard via Bluetooth (experimenteel)"
+          "bluetooth_board": "Dartbord via Bluetooth (experimenteel)"
         }
       },
       "reconfigure": {
@@ -31,13 +31,13 @@
       },
       "local": {
         "title": "Lokaal bord verbinden",
-        "description": "Voer het IP-adres of de hostnaam van Board Manager in, zonder http:// of poort. Het bord moet al in Board Manager zijn ingesteld.",
+        "description": "Voer het IP-adres of de hostnaam in van de pc waarop Board Manager draait. Het bord moet al in Board Manager zijn ingesteld.",
         "data": {
           "host": "IP-adres of hostnaam van het bord",
           "port": "Poort"
         },
         "data_description": {
-          "host": "IP-adres of hostnaam van de pc waarop Autodarts Board Manager draait, bijvoorbeeld 192.168.1.50. Zonder http:// en zonder poort.",
+          "host": "IP-adres of hostnaam van de pc waarop Autodarts Board Manager draait, bijvoorbeeld 192.168.1.50. Je kunt ook het adres van Board Manager uit je browser plakken.",
           "port": "API-poort van Board Manager, meestal 3180."
         }
       },
@@ -51,24 +51,26 @@
           "name": "Geeft het bord, zijn apparaat en zijn entiteiten een naam, bijvoorbeeld Dartbord of Garage."
         }
       },
-      "granboard": {
-        "title": "Granboard via Bluetooth",
-        "description": "Kies het Granboard dat Bluetooth van Home Assistant ziet. Zijn darts tellen zoals op een dartbord zonder Autodarts.",
+      "bluetooth_board": {
+        "title": "Dartbord via Bluetooth",
+        "description": "Kies het dartbord dat Bluetooth van Home Assistant ziet: een Granboard, een Unicorn Smartboard, een DARTSLIVE Home, een bord van Smartness of een van de app SDBplay. Zijn darts tellen zoals op een dartbord zonder Autodarts.",
         "data": {
-          "address": "Granboard"
+          "address": "Dartbord"
         },
         "data_description": {
           "address": "Zet het bord aan: Home Assistant vindt het via een Bluetooth-adapter of een ESPHome Bluetooth-proxy binnen bereik."
         }
       },
-      "granboard_confirm": {
-        "title": "Granboard via Bluetooth (experimenteel)",
-        "description": "Home Assistant ontvangt de darts van het Granboard op {address} en speelt er de spellen, de training en de statistieken mee, zoals op een dartbord zonder Autodarts. De knop van het bord geeft de beurt door aan de volgende speler, en het toetsenblok van de kaarten corrigeert nog steeds een dart. De ondersteuning van het Granboard is experimenteel: meld een vak dat verkeerd telt.",
+      "bluetooth_board_confirm": {
+        "title": "Dartbord via Bluetooth (experimenteel)",
+        "description": "Home Assistant ontvangt de darts van het bord op {address} ({model}) en speelt er de spellen, de training en de statistieken mee, zoals op een dartbord zonder Autodarts. De knop van het bord geeft de beurt door aan de volgende speler, en het toetsenblok van de kaarten corrigeert nog steeds een dart. De ondersteuning van dartborden met Bluetooth is experimenteel, behalve voor het Unicorn Smartboard, dat aan een echt bord is getest: meld een vak dat verkeerd telt.",
         "data": {
-          "name": "Naam"
+          "name": "Naam",
+          "button_number": "Getal naast de knop"
         },
         "data_description": {
-          "name": "Geeft het bord, zijn apparaat en zijn entiteiten een naam, bijvoorbeeld Granboard of Garage."
+          "name": "Geeft het bord, zijn apparaat en zijn entiteiten een naam, bijvoorbeeld Granboard of Garage.",
+          "button_number": "Het getal van de ring naast de knop van het bord. Als je de ring draait, pas het dan aan in de opties van het bord, zodat elke dart in zijn getal telt."
         }
       },
       "discover": {
@@ -107,7 +109,8 @@
       "already_in_progress": "Dit bord wordt al ingesteld.",
       "address_updated": "Dit Autodarts-bord is al ingesteld. Het adres is bijgewerkt en de integratie wordt opnieuw geladen.",
       "board_connected": "Het Autodarts-bord is verbonden. Het dartbord houdt zijn spellen, statistieken en dashboards, en de integratie herlaadt.",
-      "no_granboards": "Bluetooth van Home Assistant ziet geen Granboard dat nog niet is ingesteld. Zet het bord aan, houd het binnen bereik van een Bluetooth-adapter of een ESPHome Bluetooth-proxy en probeer het opnieuw.",
+      "no_bluetooth_boards": "Bluetooth van Home Assistant ziet geen dartbord dat nog niet is ingesteld. Zet het bord aan, houd het binnen bereik van een Bluetooth-adapter of een ESPHome Bluetooth-proxy en probeer het opnieuw.",
+      "not_supported": "Dit Bluetooth-apparaat is geen dartbord dat HomeDarts leest.",
       "nothing_to_take_over": "Er is geen bord van de integratie Autodarts meer om over te nemen."
     },
     "flow_title": "{name}",
@@ -121,6 +124,7 @@
         "title": "HomeDarts-opties",
         "description": "**Eigen trainingsplannen** komen bij de kant-en-klare plannen van het scorebord; een plan met `weekdays` wordt op die dagen het plan van de dag.\n\n**Onlinewedstrijden (experimenteel, alleen Autodarts-borden):** de integratie ziet de darts op je bord, maar niet het spel van een onlinewedstrijd op play.autodarts.io. De browserextensie Tools for Autodarts kan momenten daaruit, zoals een bust, een game shot of een 180, naar Home Assistant sturen. Ze komen binnen als bordgebeurtenissen waarvan het type begint met `online_`.",
         "data": {
+          "button_number": "Getal naast de knop",
           "power": "Stroom",
           "light": "Licht",
           "online_bridge": "Onlinewedstrijden ontvangen van Tools for Autodarts",
@@ -129,6 +133,7 @@
           "plans": "Eigen trainingsplannen"
         },
         "data_description": {
+          "button_number": "Het getal van de ring naast de knop van het bord. Pas het aan als je de ring draait, zodat elke dart in zijn getal telt.",
           "power": "De schakelaar die het stopcontact van de hele opstelling aanzet, of een schakelaarhelper. De bordweergave van het automatische dashboard toont hem als tegel om hem aan en uit te zetten. HomeDarts schakelt hem nooit zelf.",
           "light": "Het licht van het bord, of de schakelaar van zijn stopcontact. De bordweergave van het automatische dashboard toont het als tegel om het aan en uit te zetten. HomeDarts schakelt het nooit zelf.",
           "online_bridge": "Opent een geheim webhookadres voor de browserextensie. De volgende stap toont het.",
@@ -654,6 +659,18 @@
       "tournament_summary": {
         "name": "Toernooi weergaveduur samenvatting"
       },
+      "tournament_best_of": {
+        "name": "Toernooi best of legs"
+      },
+      "tournament_win_points": {
+        "name": "Toernooi punten voor een winst"
+      },
+      "tournament_draw_points": {
+        "name": "Toernooi punten voor een gelijkspel"
+      },
+      "tournament_loss_points": {
+        "name": "Toernooi punten voor een verlies"
+      },
       "practice_bot_level": {
         "name": "Oefenspel botniveau"
       },
@@ -667,6 +684,9 @@
       },
       "granboard_connected": {
         "name": "Granboard-verbinding"
+      },
+      "bluetooth_connected": {
+        "name": "Bluetooth-verbinding"
       },
       "hand_detected": {
         "name": "Hand gedetecteerd"
@@ -727,6 +747,7 @@
               "bust": "Bust",
               "leg_won": "Leg gewonnen",
               "match_won": "Wedstrijd gewonnen",
+              "match_drawn": "Wedstrijd gelijkgespeeld",
               "turn_changed": "Spelerswissel",
               "game_started": "Spel gestart",
               "game_ended": "Spel beëindigd",
@@ -739,6 +760,8 @@
               "bull_off_won": "Bullen gewonnen",
               "tournament_started": "Toernooi gestart",
               "tournament_match_finished": "Toernooiwedstrijd afgerond",
+              "tournament_player_withdrawn": "Speler heeft het toernooi verlaten",
+              "tournament_player_joined": "Speler doet mee aan het toernooi",
               "tournament_finished": "Toernooi afgerond",
               "online_game_on": "Online: game on",
               "online_visit": "Online: beurt",
@@ -752,6 +775,7 @@
               "weekly_report": "Weekrapport",
               "achievement_unlocked": "Prestatie ontgrendeld",
               "visit_undone": "Beurt ongedaan gemaakt",
+              "player_left": "Speler heeft de wedstrijd verlaten",
               "player_renamed": "Speler hernoemd"
             }
           },
@@ -886,6 +910,9 @@
     "storage_invalid": {
       "message": "De opgeslagen training van dit bord kan niet worden hersteld. Meld dit als fout; de opgeslagen gegevens blijven ongewijzigd."
     },
+    "takeover_not_saved": {
+      "message": "De training van dit bord kon bij de overname van de integratie Autodarts niet worden opgeslagen, bijvoorbeeld omdat de schijf vol is. Van het bord gaat niets verloren; Home Assistant probeert het opnieuw."
+    },
     "not_supported": {
       "message": "Dit bord ondersteunt deze actie niet."
     },
@@ -979,6 +1006,9 @@
     "tournament_groups": {
       "message": "{count} spelers passen niet in {groups} groepen: elke groep heeft drie tot acht spelers nodig, meer dan de {advance} die doorgaan."
     },
+    "tournament_points": {
+      "message": "Een winst moet meer punten opleveren dan een verlies, en een gelijkspel minstens zoveel als een verlies en hoogstens zoveel als een winst, niet {win}, {draw} en {loss}."
+    },
     "no_tournament": {
       "message": "Er wordt geen toernooi gespeeld."
     },
@@ -993,6 +1023,36 @@
     },
     "tournament_no_match": {
       "message": "Er is nog geen toernooiwedstrijd klaar voor dit bord. Die begint zodra een ander bord een uitslag heeft."
+    },
+    "not_in_tournament": {
+      "message": "{name} speelt niet mee in dit toernooi."
+    },
+    "tournament_player_out": {
+      "message": "{name} heeft geen wedstrijd meer in het toernooi."
+    },
+    "already_in_tournament": {
+      "message": "{name} doet al mee aan het toernooi."
+    },
+    "tournament_went_on": {
+      "message": "{name} kan niet terugkomen: het toernooi is met de tegenstanders verdergegaan."
+    },
+    "late_round_robin": {
+      "message": "{name} doet niet mee aan dit toernooi. Alleen in een toernooi ieder tegen ieder kunnen spelers later instappen."
+    },
+    "tournament_full": {
+      "message": "Een toernooi ieder tegen ieder heeft hoogstens {max} spelers."
+    },
+    "no_rematch": {
+      "message": "Er is geen afgelopen wedstrijd om opnieuw te spelen."
+    },
+    "not_in_match": {
+      "message": "{name} speelt niet mee in deze wedstrijd."
+    },
+    "team_player_leaves": {
+      "message": "Een teamwedstrijd heeft alle vier de spelers nodig. Beëindig in plaats daarvan het spel."
+    },
+    "last_two_players": {
+      "message": "Zonder {name} is er geen tegenstander meer. Beëindig in plaats daarvan het spel."
     },
     "board_in_tournament": {
       "message": "{board} speelt al in een toernooi. Stop dat toernooi eerst."
@@ -1144,6 +1204,9 @@
     "voice_match": {
       "message": "Game shot, en de wedstrijd, {name}!"
     },
+    "voice_match_drawn": {
+      "message": "Game shot, en de leg, {name}! De wedstrijd eindigt in een gelijkspel."
+    },
     "voice_game_shot": {
       "message": "Game shot!"
     },
@@ -1164,6 +1227,12 @@
     },
     "voice_undone": {
       "message": "Teruggenomen: {score} van {name}."
+    },
+    "voice_left": {
+      "message": "{name} is weg."
+    },
+    "voice_joined": {
+      "message": "{name} doet mee aan het toernooi."
     },
     "voice_player": {
       "message": "Speler {number}"
@@ -1331,7 +1400,7 @@
         "step": {
           "confirm": {
             "title": "Nu kalibreren",
-            "description": "Het bord meldt dat het niet gekalibreerd is, of dat de kalibratie van een camera is mislukt. Tot het gekalibreerd is, kunnen darts verkeerd tellen.\n\nHaal eerst alle darts uit het bord. De kalibratie duurt een paar seconden."
+            "description": "Het bord meldt dat het niet gekalibreerd is, of dat de laatste kalibratie is mislukt, voor alle camera's of voor één. Tot een kalibratie lukt, kunnen darts verkeerd tellen.\n\nControleer eerst of het licht van het bord aan is en haal alle darts eruit. De kalibratie duurt een paar seconden."
           }
         },
         "abort": {
@@ -1504,6 +1573,10 @@
         "players": {
           "name": "Spelers",
           "description": "Namen van één tot vier spelers, in gooivolgorde. Zonder namen blijft het aantal spelers ongewijzigd."
+        },
+        "spoken_players": {
+          "name": "Uitgesproken spelers",
+          "description": "De spelers in één tekst, zoals een spraakassistent ze hoort, bijvoorbeeld ‘Alex en Anna Lena’, in plaats van de lijst. Woorden zoals ‘en’ en komma's verbinden de namen alleen. Een speler met een profiel wordt ook aan een naam van meerdere woorden herkend; elk ander woord is een eigen naam."
         },
         "legs": {
           "name": "Legs om een set te winnen",
@@ -1908,6 +1981,22 @@
         "summary": {
           "name": "Samenvatting",
           "description": "Seconden dat de samenvatting van een wedstrijd te zien is voordat de pauze begint."
+        },
+        "best_of": {
+          "name": "Best of legs",
+          "description": "Elke wedstrijd gaat over het beste van zoveel legs, zonder sets, in plaats van de legs en sets om te winnen: hij eindigt zodra een speler niet meer kan worden ingehaald. Bij een even aantal is een wedstrijd van de halve competitie of van een groep die na alle legs gelijk staat een gelijkspel, en gaat een knock-outwedstrijd door met een beslissende leg. 0 speelt de legs en sets om te winnen. Zonder waarde geldt Toernooi best of legs."
+        },
+        "win_points": {
+          "name": "Punten voor een winst",
+          "description": "Punten van een gewonnen wedstrijd in de stand van de halve competitie en in die van de groepen. Zonder waarde geldt Toernooi punten voor een winst."
+        },
+        "draw_points": {
+          "name": "Punten voor een gelijkspel",
+          "description": "Punten van een gelijkgespeelde wedstrijd in de stand van de halve competitie en in die van de groepen. Zonder waarde geldt Toernooi punten voor een gelijkspel."
+        },
+        "loss_points": {
+          "name": "Punten voor een verlies",
+          "description": "Punten van een verloren wedstrijd in de stand van de halve competitie en in die van de groepen. Zonder waarde geldt Toernooi punten voor een verlies."
         }
       }
     },
@@ -1924,6 +2013,44 @@
     "next_tournament_match": {
       "name": "Volgende toernooiwedstrijd",
       "description": "Start de volgende wedstrijd van het toernooi zonder op het einde van de pauze te wachten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Bord",
+          "description": "Het bord. Alleen nodig bij meer dan één bord."
+        }
+      }
+    },
+    "withdraw_player": {
+      "name": "Speler afmelden",
+      "description": "Haalt een speler die naar huis moet uit het spel. In een toernooi tellen de wedstrijden die de speler nog had als gewonnen voor de tegenstanders, zonder legs of darts, en geen statistiek telt ze mee; een wedstrijd die de speler speelt, stopt. In een wedstrijd met drie of meer spelers spelen de anderen verder vanaf hun stand.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Bord",
+          "description": "Het bord. Alleen nodig bij meer dan één bord."
+        },
+        "player": {
+          "name": "Speler",
+          "description": "De spelersnaam; hoofdletters en kleine letters maken niet uit. Voor een speler zonder naam geldt het nummer van de plaats, zoals 3."
+        }
+      }
+    },
+    "join_tournament": {
+      "name": "Aan toernooi meedoen",
+      "description": "Haalt een speler in het lopende toernooi: wie het had verlaten, komt terug met de wedstrijden die naar de tegenstanders waren gegaan, zolang geen van die uitslagen tot een begonnen wedstrijd heeft geleid; ieder ander stapt later in een toernooi ieder tegen ieder in en speelt tegen alle spelers.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Bord",
+          "description": "Het bord. Alleen nodig bij meer dan één bord."
+        },
+        "player": {
+          "name": "Speler",
+          "description": "De spelersnaam; hoofdletters en kleine letters maken niet uit."
+        }
+      }
+    },
+    "rematch": {
+      "name": "Revanche",
+      "description": "Speelt de zojuist afgelopen wedstrijd nog een keer, met dezelfde spelers en regels. De volgende speler in de volgorde begint, en de bot houdt zijn plaats na de spelers.",
       "fields": {
         "config_entry_id": {
           "name": "Bord",
@@ -2031,6 +2158,10 @@
       "name": "Volgende speler",
       "description": "Beëindigt de huidige beurt zonder de darts te verwijderen, zodat de volgende speler gooit. Zonder darts slaat de speler aan het bord in X01, de Cricket-spellen en de partyspellen een beurt over; in partyspellen telt dat als drie missers. Gevraagd om een antwoord, zoals door een spraakassistent, zegt ze in woorden wat ze deed of waarom niet.",
       "fields": {
+        "darts_out": {
+          "name": "Darts zijn eruit",
+          "description": "De darts zijn uit het bord: het bord, dat er nog op wacht, begint opnieuw, en een beurt zonder darts blijft bij zijn speler."
+        },
         "config_entry_id": {
           "name": "Bord",
           "description": "Het bord. Alleen nodig bij meer dan één bord."
@@ -2105,6 +2236,7 @@
     "export_format": {
       "options": {
         "csv": "CSV",
+        "csv_semicolon": "CSV met puntkomma's en decimale komma, voor Excel in het Nederlands",
         "json": "JSON"
       }
     },

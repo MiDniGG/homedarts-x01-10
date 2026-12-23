@@ -30,10 +30,11 @@ rules:
   docs-configuration-parameters:
     status: done
     comment: >-
-      The only options belong to the bridge for online matches of entries with a
-      local board: switching it on, accepting calls from outside the home network
-      and creating a new secret address. They are documented with the online
-      matches. The board itself is configured in Board Manager.
+      Each option is explained in its form and documented with what it is for: the
+      power and the light of the board with the dashboards, the own training plans
+      with the games, the bridge for online matches with the online matches, and the
+      number beside the button with the dartboards with Bluetooth. The board itself
+      is configured in Board Manager.
   docs-installation-parameters: done
   entity-unavailable: done
   integration-owner: done

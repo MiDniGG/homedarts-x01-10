@@ -10,7 +10,7 @@
           "discover": "Buscar dianas en esta red",
           "local": "Introducir la dirección de la diana",
           "manual": "Diana sin Autodarts: introduce tú cada dardo",
-          "granboard": "Granboard por Bluetooth (experimental)"
+          "bluetooth_board": "Diana por Bluetooth (experimental)"
         }
       },
       "reconfigure": {
@@ -31,13 +31,13 @@
       },
       "local": {
         "title": "Conectar diana local",
-        "description": "Introduce la dirección IP o el nombre de host de Board Manager, sin http:// ni puerto. La diana ya debe estar configurada en Board Manager.",
+        "description": "Introduce la dirección IP o el nombre de host del PC en el que se ejecuta Board Manager. La diana ya debe estar configurada en Board Manager.",
         "data": {
           "host": "IP o nombre de host de la diana",
           "port": "Puerto"
         },
         "data_description": {
-          "host": "Dirección IP o nombre de host del PC en el que se ejecuta Autodarts Board Manager, por ejemplo 192.168.1.50. Sin http:// ni puerto.",
+          "host": "Dirección IP o nombre de host del PC en el que se ejecuta Autodarts Board Manager, por ejemplo 192.168.1.50. También puedes pegar la dirección de Board Manager desde tu navegador.",
           "port": "Puerto de la API de Board Manager, normalmente 3180."
         }
       },
@@ -51,24 +51,26 @@
           "name": "Da nombre a la diana, a su dispositivo y a sus entidades, por ejemplo Diana o Garaje."
         }
       },
-      "granboard": {
-        "title": "Granboard por Bluetooth",
-        "description": "Elige el Granboard que ve el Bluetooth de Home Assistant. Sus dardos cuentan como en una diana sin Autodarts.",
+      "bluetooth_board": {
+        "title": "Diana por Bluetooth",
+        "description": "Elige la diana que ve el Bluetooth de Home Assistant: un Granboard, un Unicorn Smartboard, un DARTSLIVE Home, una diana de Smartness o una de la app SDBplay. Sus dardos cuentan como en una diana sin Autodarts.",
         "data": {
-          "address": "Granboard"
+          "address": "Diana"
         },
         "data_description": {
           "address": "Enciende la diana: Home Assistant la encuentra a través de un adaptador Bluetooth o de un proxy Bluetooth de ESPHome a su alcance."
         }
       },
-      "granboard_confirm": {
-        "title": "Granboard por Bluetooth (experimental)",
-        "description": "Home Assistant recibe los dardos del Granboard con la dirección {address} y juega con ellos los juegos, el entrenamiento y las estadísticas, como en una diana sin Autodarts. El botón de la diana pasa al siguiente jugador, y el teclado de las tarjetas sigue corrigiendo un dardo. La compatibilidad con el Granboard es experimental: avísanos si un sector cuenta mal.",
+      "bluetooth_board_confirm": {
+        "title": "Diana por Bluetooth (experimental)",
+        "description": "Home Assistant recibe los dardos de la diana con la dirección {address} ({model}) y juega con ellos los juegos, el entrenamiento y las estadísticas, como en una diana sin Autodarts. El botón de la diana pasa al siguiente jugador, y el teclado de las tarjetas sigue corrigiendo un dardo. La compatibilidad con dianas Bluetooth es experimental, salvo para la Unicorn Smartboard, comprobada en una diana real: avísanos si un sector cuenta mal.",
         "data": {
-          "name": "Nombre"
+          "name": "Nombre",
+          "button_number": "Número junto al botón"
         },
         "data_description": {
-          "name": "Da nombre a la diana, a su dispositivo y a sus entidades, por ejemplo Granboard o Garaje."
+          "name": "Da nombre a la diana, a su dispositivo y a sus entidades, por ejemplo Granboard o Garaje.",
+          "button_number": "El número del anillo junto al botón de la diana. Cuando gires el anillo, cámbialo en las opciones de la diana, para que cada dardo cuente en su número."
         }
       },
       "discover": {
@@ -107,7 +109,8 @@
       "already_in_progress": "La configuración de esta diana ya está en curso.",
       "address_updated": "Esta diana Autodarts ya está configurada. Se ha actualizado su dirección y la integración se vuelve a cargar.",
       "board_connected": "La diana Autodarts está conectada. La diana conserva sus juegos, estadísticas y paneles, y la integración se recarga.",
-      "no_granboards": "El Bluetooth de Home Assistant no ve ningún Granboard sin configurar. Enciende la diana, mantenla al alcance de un adaptador Bluetooth o de un proxy Bluetooth de ESPHome y vuelve a intentarlo.",
+      "no_bluetooth_boards": "El Bluetooth de Home Assistant no ve ninguna diana sin configurar. Enciende la diana, mantenla al alcance de un adaptador Bluetooth o de un proxy Bluetooth de ESPHome y vuelve a intentarlo.",
+      "not_supported": "Este dispositivo Bluetooth no es una diana que HomeDarts lea.",
       "nothing_to_take_over": "No queda ninguna diana de la integración Autodarts por transferir."
     },
     "flow_title": "{name}",
@@ -121,6 +124,7 @@
         "title": "Opciones de HomeDarts",
         "description": "**Los planes de entrenamiento propios** se suman a los planes ya preparados del marcador; uno con `weekdays` pasa a ser el plan del día en esos días.\n\n**Partidos en línea (experimental, solo dianas Autodarts):** la integración ve los dardos en tu diana, pero no el desarrollo de un partido en línea en play.autodarts.io. La extensión de navegador Tools for Autodarts puede enviar a Home Assistant los momentos del partido, como un bust, un game shot o un 180. Llegan como eventos de la diana cuyo tipo empieza por `online_`.",
         "data": {
+          "button_number": "Número junto al botón",
           "power": "Alimentación",
           "light": "Luz",
           "online_bridge": "Recibir partidos en línea de Tools for Autodarts",
@@ -129,6 +133,7 @@
           "plans": "Planes de entrenamiento propios"
         },
         "data_description": {
+          "button_number": "El número del anillo junto al botón de la diana. Cámbialo cuando gires el anillo, para que cada dardo cuente en su número.",
           "power": "El interruptor que enciende el enchufe de toda la instalación, o un ayudante de interruptor. La vista Diana del panel automático lo muestra como un mosaico para encenderlo y apagarlo. HomeDarts nunca lo cambia por sí mismo.",
           "light": "La luz de la diana, o el interruptor de su enchufe. La vista Diana del panel automático la muestra como un mosaico para encenderla y apagarla. HomeDarts nunca la cambia por sí mismo.",
           "online_bridge": "Abre una dirección de webhook secreta para la extensión del navegador. El siguiente paso te la muestra.",
@@ -654,6 +659,18 @@
       "tournament_summary": {
         "name": "Duración del resumen del torneo"
       },
+      "tournament_best_of": {
+        "name": "Al mejor de (legs) del torneo"
+      },
+      "tournament_win_points": {
+        "name": "Puntos por victoria del torneo"
+      },
+      "tournament_draw_points": {
+        "name": "Puntos por empate del torneo"
+      },
+      "tournament_loss_points": {
+        "name": "Puntos por derrota del torneo"
+      },
       "practice_bot_level": {
         "name": "Nivel del bot de la partida"
       },
@@ -667,6 +684,9 @@
       },
       "granboard_connected": {
         "name": "Conexión del Granboard"
+      },
+      "bluetooth_connected": {
+        "name": "Conexión Bluetooth"
       },
       "hand_detected": {
         "name": "Mano detectada"
@@ -727,6 +747,7 @@
               "bust": "Bust",
               "leg_won": "Leg ganado",
               "match_won": "Partido ganado",
+              "match_drawn": "Partido empatado",
               "turn_changed": "Cambio de turno",
               "game_started": "Partida iniciada",
               "game_ended": "Partida terminada",
@@ -739,6 +760,8 @@
               "bull_off_won": "Bull-off ganado",
               "tournament_started": "Torneo iniciado",
               "tournament_match_finished": "Partido del torneo terminado",
+              "tournament_player_withdrawn": "Un jugador ha dejado el torneo",
+              "tournament_player_joined": "Un jugador se ha unido al torneo",
               "tournament_finished": "Torneo terminado",
               "online_game_on": "En línea: game on",
               "online_visit": "En línea: tirada",
@@ -752,6 +775,7 @@
               "weekly_report": "Informe semanal",
               "achievement_unlocked": "Logro desbloqueado",
               "visit_undone": "Tirada deshecha",
+              "player_left": "Un jugador ha dejado el partido",
               "player_renamed": "Jugador renombrado"
             }
           },
@@ -886,6 +910,9 @@
     "storage_invalid": {
       "message": "El entrenamiento guardado de esta diana no se puede restaurar. Notifícalo como error; los datos guardados no cambian."
     },
+    "takeover_not_saved": {
+      "message": "El entrenamiento de esta diana no se ha podido guardar al transferirla desde la integración Autodarts, por ejemplo porque el disco está lleno. No se pierde nada de la diana; Home Assistant lo vuelve a intentar."
+    },
     "not_supported": {
       "message": "Esta diana no admite la acción."
     },
@@ -979,6 +1006,9 @@
     "tournament_groups": {
       "message": "{count} jugadores no caben en {groups} grupos: cada grupo necesita de tres a ocho jugadores, más que los {advance} que pasan."
     },
+    "tournament_points": {
+      "message": "Una victoria debe dar más puntos que una derrota, y un empate al menos tantos como una derrota y como mucho tantos como una victoria, no {win}, {draw} y {loss}."
+    },
     "no_tournament": {
       "message": "No se está jugando ningún torneo."
     },
@@ -993,6 +1023,36 @@
     },
     "tournament_no_match": {
       "message": "Todavía no hay ningún partido del torneo listo para esta diana. Empieza en cuanto otra diana tenga un resultado."
+    },
+    "not_in_tournament": {
+      "message": "{name} no juega en este torneo."
+    },
+    "tournament_player_out": {
+      "message": "A {name} no le queda ningún partido en el torneo."
+    },
+    "already_in_tournament": {
+      "message": "{name} ya está en el torneo."
+    },
+    "tournament_went_on": {
+      "message": "{name} no puede volver: el torneo ha seguido con sus rivales."
+    },
+    "late_round_robin": {
+      "message": "{name} no está en este torneo. Solo un torneo de todos contra todos admite jugadores que llegan tarde."
+    },
+    "tournament_full": {
+      "message": "Un torneo de todos contra todos admite hasta {max} jugadores."
+    },
+    "no_rematch": {
+      "message": "No hay ningún partido terminado que repetir."
+    },
+    "not_in_match": {
+      "message": "{name} no juega en este partido."
+    },
+    "team_player_leaves": {
+      "message": "Un partido por equipos necesita a los cuatro jugadores. Termina la partida."
+    },
+    "last_two_players": {
+      "message": "Sin {name} no queda ningún rival. Termina la partida."
     },
     "board_in_tournament": {
       "message": "{board} ya juega un torneo. Termina antes ese torneo."
@@ -1144,6 +1204,9 @@
     "voice_match": {
       "message": "¡Game shot, y el partido, {name}!"
     },
+    "voice_match_drawn": {
+      "message": "¡Game shot, y el leg, {name}! El partido termina en empate."
+    },
     "voice_game_shot": {
       "message": "¡Game shot!"
     },
@@ -1164,6 +1227,12 @@
     },
     "voice_undone": {
       "message": "Deshecho: {score} de {name}."
+    },
+    "voice_left": {
+      "message": "{name} se ha ido."
+    },
+    "voice_joined": {
+      "message": "{name} está en el torneo."
     },
     "voice_player": {
       "message": "Jugador {number}"
@@ -1331,7 +1400,7 @@
         "step": {
           "confirm": {
             "title": "Calibrar ahora",
-            "description": "La diana indica que no está calibrada o que ha fallado la calibración de una cámara. Mientras no esté calibrada, los dardos pueden contarse mal.\n\nRetira antes todos los dardos de la diana. La calibración tarda unos segundos."
+            "description": "La diana indica que no está calibrada o que ha fallado su última calibración, en todas las cámaras o en una. Hasta que una calibración salga bien, los dardos pueden contarse mal.\n\nComprueba antes que la luz de la diana esté encendida y retira todos los dardos. La calibración tarda unos segundos."
           }
         },
         "abort": {
@@ -1505,6 +1574,10 @@
           "name": "Jugadores",
           "description": "Nombres de uno a cuatro jugadores, en orden de lanzamiento. Sin nombres, el número de jugadores no cambia."
         },
+        "spoken_players": {
+          "name": "Jugadores hablados",
+          "description": "Los jugadores en un solo texto, como los oye un asistente de voz, por ejemplo «Alex y Ana Belén», en lugar de la lista. Palabras como «y» y las comas solo unen los nombres. A un jugador con perfil se le reconoce también por un nombre de varias palabras; cualquier otra palabra es un nombre propio."
+        },
         "legs": {
           "name": "Legs para ganar un set",
           "description": "Legs necesarios para ganar un set en un partido."
@@ -1579,7 +1652,7 @@
         },
         "halve_on_miss": {
           "name": "Mitad en Bermuda",
-          "description": "Bermuda: una tirada sin acierto divide los puntos a la mitad, como en play.autodarts.io. Desactivado, los puntos se mantienen."
+          "description": "Bermuda: una tirada sin acierto reduce los puntos a la mitad, como en play.autodarts.io. Desactivado, los puntos se mantienen."
         },
         "order": {
           "name": "Orden de Round the World",
@@ -1908,6 +1981,22 @@
         "summary": {
           "name": "Resumen",
           "description": "Segundos durante los que se muestra el resumen de un partido antes de que empiece la pausa."
+        },
+        "best_of": {
+          "name": "Al mejor de (legs)",
+          "description": "Cada partido se juega al mejor de este número de legs, sin sets, en lugar de los legs y sets para ganar: termina en cuanto nadie puede alcanzar al jugador que va delante. Con un número par, un partido de la liguilla o de un grupo que queda igualado tras todos sus legs es un empate, y un partido de eliminatoria sigue con un leg decisivo. 0 juega los legs y sets para ganar. Si no se indica, se usa Al mejor de (legs) del torneo."
+        },
+        "win_points": {
+          "name": "Puntos por victoria",
+          "description": "Puntos de un partido ganado en la clasificación de la liguilla y en las de los grupos. Si no se indica, se usa Puntos por victoria del torneo."
+        },
+        "draw_points": {
+          "name": "Puntos por empate",
+          "description": "Puntos de un partido empatado en la clasificación de la liguilla y en las de los grupos. Si no se indica, se usa Puntos por empate del torneo."
+        },
+        "loss_points": {
+          "name": "Puntos por derrota",
+          "description": "Puntos de un partido perdido en la clasificación de la liguilla y en las de los grupos. Si no se indica, se usa Puntos por derrota del torneo."
         }
       }
     },
@@ -1924,6 +2013,44 @@
     "next_tournament_match": {
       "name": "Siguiente partido del torneo",
       "description": "Inicia el siguiente partido del torneo sin esperar a que termine la pausa.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        }
+      }
+    },
+    "withdraw_player": {
+      "name": "Retirar a un jugador",
+      "description": "Saca del juego a un jugador que tiene que irse a casa. En un torneo, los partidos que le quedaban cuentan como ganados por los rivales, sin legs ni dardos, y ninguna estadística los cuenta; un partido que esté jugando termina. En un partido de tres o más jugadores, los demás siguen jugando desde donde están.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas. Un jugador sin nombre se indica con el número de su puesto, por ejemplo 3."
+        }
+      }
+    },
+    "join_tournament": {
+      "name": "Unirse al torneo",
+      "description": "Mete a un jugador en el torneo en curso: quien lo había dejado vuelve, con los partidos que se habían dado a los rivales, siempre que ninguno de esos resultados haya llevado a un partido ya empezado; cualquier otro se une tarde a un torneo de todos contra todos y juega contra todos.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo es necesaria si tienes más de una diana."
+        },
+        "player": {
+          "name": "Jugador",
+          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas."
+        }
+      }
+    },
+    "rematch": {
+      "name": "Revancha",
+      "description": "Vuelve a jugar el partido que acaba de terminar, con los mismos jugadores y reglas. Empieza el siguiente jugador en el orden, y el bot conserva su puesto después de los jugadores.",
       "fields": {
         "config_entry_id": {
           "name": "Diana",
@@ -2031,6 +2158,10 @@
       "name": "Siguiente jugador",
       "description": "Termina la tirada actual sin retirar los dardos, para que lance el siguiente jugador. Sin dardos, el jugador en la diana pasa turno en X01, los juegos de Cricket y los juegos de fiesta, donde el pase cuenta como tres fallos. Si se le pide una respuesta, como hace un asistente de voz, dice con palabras lo que hizo o por qué no.",
       "fields": {
+        "darts_out": {
+          "name": "Dardos fuera",
+          "description": "Los dardos están fuera de la diana: la diana, que aún los espera, empieza de nuevo, y una tirada sin dardos sigue siendo de su jugador."
+        },
         "config_entry_id": {
           "name": "Diana",
           "description": "La diana. Solo es necesaria si tienes más de una diana."
@@ -2105,6 +2236,7 @@
     "export_format": {
       "options": {
         "csv": "CSV",
+        "csv_semicolon": "CSV con punto y coma y coma decimal, para Excel en español",
         "json": "JSON"
       }
     },

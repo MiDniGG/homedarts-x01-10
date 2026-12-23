@@ -17,6 +17,7 @@ RECORDS: dict[str, bool] = {
     "around_the_clock": False,
     "doubles": False,
     "bobs_27": True,
+    "checkout": True,
     "checkout_121": True,
     "catch_40": True,
     "jdc_challenge": True,
@@ -25,6 +26,8 @@ RECORDS: dict[str, bool] = {
 }
 # Training games whose score is the record.
 SCORED_DRILLS = ("catch_40", "jdc_challenge", "singles")
+# Training games whose highest finish checked out is the record.
+FINISHED_DRILLS = ("checkout", "checkout_121")
 # A session average needs this many darts to count as a record.
 SESSION_DARTS = 30
 DAILY_GOAL_MAX = 2000
@@ -150,6 +153,14 @@ class PersonalRecords:
             "goal_day": _iso(self.goal_day),
         }
 
+    def best_of(self, record: str, value: float | int | None) -> float | int | None:
+        """The personal best of a record, or the value if that is better or the
+        only one: a training game knows the best of its last results alone."""
+        best: float | int | None = self.bests.get(record, {}).get("value")
+        if best is None or value is None:
+            return value if best is None else best
+        return max(best, value) if RECORDS[record] else min(best, value)
+
     # -- counting --------------------------------------------------------------
 
     def set_goal(self, goal: int, today: date) -> None:
@@ -228,11 +239,9 @@ class PersonalRecords:
             return [("bobs_27", _value(value("score")) if completed else None, None)]
         if kind == "drill_finished" and drill in SCORED_DRILLS:
             return [(str(drill), _value(value("score")), None)]
-        if kind == "checkout_attempt" and drill == "checkout_121":
+        if kind == "checkout_attempt" and drill in FINISHED_DRILLS:
             success = value("success") is True
-            return [
-                ("checkout_121", _value(value("target")) if success else None, None)
-            ]
+            return [(str(drill), _value(value("target")) if success else None, None)]
         if kind == "session_ended" and _count(value("darts")) >= SESSION_DARTS:
             return [("best_session_average", _value(value("average")), None)]
         return []

@@ -56,8 +56,9 @@ def _number(value: Any) -> int:
 
 
 def _decimal(value: Any) -> float | None:
-    """An average or a rate rounded as the report shows it, or None."""
-    return None if value is None else round(float(value), 1)
+    """An average or a rate rounded as the report shows it, or None; a change
+    that rounds to nothing is 0.0, never -0.0."""
+    return None if value is None else round(float(value), 1) + 0.0
 
 
 class Caller:
@@ -140,6 +141,9 @@ class Caller:
             return self._named(
                 "voice_match", "voice_pack_match", self._side(attributes)
             )
+        if kind == "match_drawn":
+            # Two players draw: the one who won the last leg has a name or a seat.
+            return self.say["voice_match_drawn"].format(name=self._who(attributes))
         if kind == "bull_off_won":
             return self.say["caller_bull_off"].format(name=self._who(attributes))
         return None
@@ -188,8 +192,9 @@ class Caller:
         return self.say["voice_next"].format(name=who) if who else ""
 
     def _visit(self, attributes: Mapping[str, Any]) -> str:
-        """A visit as a caller says it: its score, "No score" or the 180."""
-        score = _number(attributes.get("score"))
+        """A visit as a caller says it: its score, "No score" or the 180. In X01,
+        what comes off the score: a bust scores nothing."""
+        score = _number(attributes.get("scored", attributes.get("score")))
         if score == MAXIMUM:
             return self.say["caller_maximum"]
         return str(score) if score else self.say["voice_pack_no_score"]

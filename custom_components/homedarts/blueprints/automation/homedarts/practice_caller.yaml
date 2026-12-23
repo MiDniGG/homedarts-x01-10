@@ -3,8 +3,9 @@ blueprint:
   description: >-
     Calls the practice game on your speakers like a caller on stage: what a
     player requires when a checkout is possible, "No score" after a bust, the
-    game shot of a leg or the match, the winner when the round limit of X01
-    decides them, and optionally the score to leave when no checkout is
+    game shot of a leg or the match, a tournament match that ends in a draw,
+    the winner when the round limit of X01 decides them, and optionally the
+    score of every visit of X01, the score to leave when no checkout is
     possible and the bull-off.
 
 
@@ -26,9 +27,11 @@ blueprint:
     decided, with the `remaining` score of its winner), and when the bull-off is won
     `hit` (the bed of the winning dart: `BULL`, `25` or for example `S20`) and
     `distance` (millimeters from the center, empty when the board measured no
-    position). An empty message stays silent. With a voice pack, such as
-    one of darts-caller, its recorded sounds call busts, game shots, the
-    match and, when you play alone, what you require.
+    position). The score of a visit can use `score`, `visit_call` and
+    `thrower`, the player who threw it. An empty message stays silent. With a
+    voice pack, such as one of darts-caller, its recorded sounds call the
+    scores of visits, busts, game shots, the match and, when you play alone,
+    what you require.
 
 
     The first visit of a game is not called: a practice game starts without a
@@ -94,10 +97,10 @@ blueprint:
           description: >-
             Optional. A voice pack in `homedarts/voices` of the media folder,
             for example a pack of darts-caller or one recorded with the action
-            `homedarts.generate_voice_pack`. Its sounds call busts, game
-            shots, the match and, when you play alone, what you require; the
-            engine speaks every other call. Needs version 1.15.0 or later of
-            the integration.
+            `homedarts.generate_voice_pack`. Its sounds call the scores of
+            visits, busts, game shots, the match and, when you play alone,
+            what you require; the engine speaks every other call. Needs
+            version 1.15.0 or later of the integration.
           default: ""
           selector:
             text: {}
@@ -106,6 +109,20 @@ blueprint:
       icon: mdi:message-text
       collapsed: true
       input:
+        visit_message:
+          name: Score of a visit
+          description: >-
+            Said for every visit of an X01 game with what comes off the score,
+            for example `{{ score }}`, or `{{ visit_call }}`, which says "No
+            score" and "One hundred and eighty!" in the language of Home
+            Assistant; `thrower` is the player who threw it. A visit of three
+            darts is called when its third dart lands, a shorter one together
+            with the next player. A bust and a game shot have calls of their
+            own. Empty stays silent. Needs version 2.9.0 or later of the
+            integration.
+          default: ""
+          selector:
+            text: {}
         checkout_message:
           name: Checkout possible
           description: >-
@@ -159,6 +176,17 @@ blueprint:
             Said when a dart decides the match. In a team match, `team` names
             the team. `{{ call }}` says "Game shot, and the match, Sam!" in the
             language of Home Assistant.
+          default: "{{ call }}"
+          selector:
+            text: {}
+        draw_message:
+          name: Match drawn
+          description: >-
+            Said when the last leg of a tournament match of the best of an
+            even number of legs leaves it level, a draw; `who` is the player
+            who won that leg. `{{ call }}` says "Game shot, and the leg, Sam!
+            The match is a draw." in the language of Home Assistant. Needs
+            version 2.8.0 or later of the integration.
           default: "{{ call }}"
           selector:
             text: {}
@@ -232,16 +260,19 @@ triggers:
       entity_id: !input board_events
     options:
       event_type:
+        - visit_thrown
         - turn_changed
         - bust
         - leg_won
         - match_won
+        - match_drawn
         - bull_off_won
 
 variables:
   # Read from the triggering state: the next event may already have replaced it.
   kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
-  # The event before; a won bull-off is called together with the first turn.
+  # The event before; a won bull-off is called together with the first turn, and
+  # a short visit together with the next one.
   previous: "{{ trigger.from_state.attributes.get('event_type', '') }}"
   player: "{{ trigger.to_state.attributes.get('player') | int(1) }}"
   players: "{{ trigger.to_state.attributes.get('players') | int(1) }}"
@@ -291,40 +322,74 @@ variables:
     {%- elif kind == 'turn_changed' and checkout %}{{ who ~ ', you' if who else 'You' }} require {{ remaining }}
     {%- elif kind == 'bust' %}No score
     {%- elif kind in ['leg_won', 'match_won'] %}{{ 'Round limit' if rounds else 'Game shot' }}, and the {{ 'leg' if kind == 'leg_won' else 'match' }}{{ ', ' ~ (team or who) if team or who }}!
+    {%- elif kind == 'match_drawn' %}Game shot, and the leg{{ ', ' ~ who if who }}! The match is a draw.
     {%- endif %}
   # A won bull-off is called with the next turn, so its words are the event before.
   bull_off_call: >-
     {{ (trigger.from_state.attributes.get('call') or '')
        | regex_replace('[{}%#\x00-\x1f]+', '') if previous == 'bull_off_won' else '' }}
+  # The visit of X01 that this event calls, if any: one of three darts as the
+  # third lands. A shorter visit, and one entered as its score, ends with the turn
+  # of the next player, so one call says both: the second would cut off the first.
+  # A bust and a game shot are events of their own.
+  visit: >-
+    {% set event = (trigger.to_state if kind == 'visit_thrown' else trigger.from_state).attributes %}
+    {%- set total = event.get('total', false) %}
+    {%- set now = not total if kind == 'visit_thrown'
+        else kind == 'turn_changed' and previous == 'visit_completed'
+             and (total or not event.get('thrown', false)) %}
+    {{- {'score': event.scored, 'call': event.get('call') or event.scored | string,
+         'bot': event.get('bot', false), 'name': event.get('name') or ''}
+        if now and event.get('scored') is number
+           and not event.get('bust', false) and not event.get('won', false) else {} }}
+  score: "{{ visit.score if visit else 0 }}"
+  visit_call: "{{ visit.call if visit else '' }}"
+  thrower: >-
+    {{ (bot_label if visit.bot else visit.name | regex_replace('[{}%#\x00-\x1f]+', '') | trim)
+       if visit else '' }}
+  visit_text: !input visit_message
+  visit_said: "{{ visit_text | string | trim if visit else '' }}"
   checkout_text: !input checkout_message
   setup_text: !input setup_message
   turn_text: !input turn_message
   bust_text: !input bust_message
   leg_text: !input leg_message
   match_text: !input match_message
+  draw_text: !input draw_message
   limit_leg_text: !input round_limit_leg_message
   limit_match_text: !input round_limit_match_message
   bull_off_turn_text: !input bull_off_turn_message
   bull_off_text: !input bull_off_message
+  # What the turn of the next player says.
+  turn_said: >-
+    {%- if kind != 'turn_changed' or bull_off %}
+    {%- else %}{{ checkout_text if checkout else (setup_text if setup and setup_text else turn_text) }}{% endif %}
   message: >-
-    {% if kind == 'turn_changed' and bull_off %}{{ bull_off_turn_text or turn_text }}
+    {% if kind == 'visit_thrown' %}{{ visit_said }}
+    {%- elif kind == 'turn_changed' and bull_off %}{{ bull_off_turn_text or turn_text }}
     {%- elif kind == 'turn_changed' %}
-    {%- set said = checkout_text if checkout else (setup_text if setup and setup_text else turn_text) %}
-    {%- if previous == 'bull_off_won' %}{{ (bull_off_text | string ~ ' ' ~ said | string) | trim }}
-    {%- else %}{{ said }}{% endif %}
+    {%- set said = turn_said | string | trim %}
+    {%- if previous == 'bull_off_won' %}{{ (bull_off_text | string ~ ' ' ~ said) | trim }}
+    {%- elif visit_said | string and said %}
+    {{- visit_said ~ ('' if (visit_said | string)[-1:] in '.!?' else '.') ~ ' ' ~ said }}
+    {%- else %}{{ visit_said if visit_said | string else turn_said }}{% endif %}
     {%- elif kind == 'bust' %}{{ bust_text }}
     {%- elif kind == 'leg_won' %}{{ '' if deciding else (limit_leg_text if rounds else leg_text) }}
     {%- elif kind == 'match_won' %}{{ limit_match_text if rounds else match_text }}
+    {%- elif kind == 'match_drawn' %}{{ draw_text }}
     {%- endif %}
   speakers: !input speakers
   language: !input language
   tts_options: !input tts_options
   voice_pack: !input voice_pack
   # The sounds of a voice pack for the call, named as in darts-caller's packs:
-  # what you require when you play alone, a bust, a leg and the match won with
-  # a checkout. A call that names the player at the board stays the engine's.
+  # the score of a visit, what you require when you play alone, a bust, a leg and
+  # the match won with a checkout. A call that names the player at the board, or
+  # says two things at once, stays the engine's.
   sounds: >-
-    {%- if kind == 'turn_changed' and checkout and players == 1 and not bull_off and previous != 'bull_off_won' %}{{ ['yr_' ~ remaining] }}
+    {%- if visit_said | string and not turn_said | string | trim %}{{ [score | string] }}
+    {%- elif kind == 'turn_changed' and checkout and players == 1 and not bull_off and previous != 'bull_off_won'
+             and not visit_said | string %}{{ ['yr_' ~ remaining] }}
     {%- elif kind == 'bust' %}{{ ['busted'] }}
     {%- elif kind == 'leg_won' and not rounds %}{{ ['gameshot'] }}
     {%- elif kind == 'match_won' and not rounds %}{{ ['matchshot'] }}

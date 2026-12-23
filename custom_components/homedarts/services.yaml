@@ -116,6 +116,11 @@ start_game:
       selector:
         text:
           multiple: true
+    spoken_players:
+      required: false
+      example: "Alex and Anna Lena"
+      selector:
+        text:
     legs:
       required: false
       selector:
@@ -269,6 +274,7 @@ export:
           translation_key: export_format
           options:
             - csv
+            - csv_semicolon
             - json
     what:
       required: false
@@ -597,6 +603,38 @@ start_tournament:
           max: 60
           mode: box
           unit_of_measurement: s
+    best_of:
+      required: false
+      example: 4
+      selector:
+        number:
+          min: 0
+          max: 21
+          mode: box
+    win_points:
+      required: false
+      example: 2
+      selector:
+        number:
+          min: 0
+          max: 10
+          mode: box
+    draw_points:
+      required: false
+      example: 1
+      selector:
+        number:
+          min: 0
+          max: 10
+          mode: box
+    loss_points:
+      required: false
+      example: 0
+      selector:
+        number:
+          min: 0
+          max: 10
+          mode: box
 
 stop_tournament:
   fields:
@@ -607,6 +645,40 @@ stop_tournament:
           integration: homedarts
 
 next_tournament_match:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: homedarts
+
+withdraw_player:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: homedarts
+    player:
+      required: true
+      example: "Sam"
+      selector:
+        text:
+
+join_tournament:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: homedarts
+    player:
+      required: true
+      example: "Sam"
+      selector:
+        text:
+
+rematch:
   fields:
     config_entry_id:
       required: false
@@ -749,6 +821,11 @@ enter_visit:
 
 next_player:
   fields:
+    darts_out:
+      required: false
+      default: false
+      selector:
+        boolean:
     config_entry_id:
       required: false
       selector:

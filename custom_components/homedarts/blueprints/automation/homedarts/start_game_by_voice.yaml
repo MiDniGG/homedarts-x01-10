@@ -10,16 +10,28 @@ blueprint:
 
 
     In the sentences, `{game}` is the game and `{players}` the players.
-    X01 is a number from 101 to 1001, as digits or as words in the language of
-    Home Assistant, such as "five hundred one", "fünfhunderteins", "quinientos
-    uno", "cinq cent un" or "vijfhonderdeen"; any other game follows the word
+    X01 is 101, 301, 501, 701, 901 or 1001, as digits or as words in the
+    language of Home Assistant, such as "five hundred one", "fünfhunderteins",
+    "quinientos uno", "cinq cent un" or "vijfhonderdeen"; any other game follows the word
     "game", "Spiel", "partida", "partie" or "spel" and is named as the game
     list shows it, in any language of the integration, such as "Around the
     Clock" or "Doppeltraining". Players are named one word each, separated by
-    "and", "und", "y", "et", "en" or a pause. Without players, the players stay
-    as they are. A sentence that ends in "bot", such as "… for Alex and the
+    "and", "und", "y", "et", "en" or a pause; a player who has a profile already
+    can have a name of several words, such as "Anna Lena", which needs version
+    2.10.0 or later of the integration, as this blueprint does. Without players,
+    the players stay as they are. A sentence that ends in "bot", such as "… for Alex and the
     bot", "… gegen den Bot", "… contra el bot", "… contre le bot" or "… tegen de
     bot", plays against the bot, which is never taken for a player.
+
+
+    It also plays the match that has just ended once more, such as "Rematch",
+    "Revanche" or "Revancha", takes a player who has to go home out of the match
+    or the tournament, such as "Sam leaves the match", "Sam verlässt das Spiel",
+    "Sam deja la partida", "Sam quitte la partie" or "Sam verlaat het spel", and
+    brings one into the tournament who comes late or left by mistake, such as
+    "Kim joins the tournament", "Kim kommt ins Turnier", "Kim vuelve al torneo",
+    "Kim rejoint le tournoi" or "Kim doet mee aan het toernooi". This needs an
+    integration with the actions homedarts.rematch and homedarts.join_tournament.
 
 
     Assist hears these sentences before its own commands, so each needs a
@@ -77,6 +89,46 @@ blueprint:
       selector:
         text:
           multiple: true
+    rematch_sentences:
+      name: Rematch
+      description: Sentences that play the match that has just ended once more.
+      default:
+        - "(Revanche|noch ein Match)"
+        - "(rematch|play the match again)"
+        - "(revancha|otra vez el mismo partido)"
+        - "(revanche|refais le match|refaites le match)"
+        - "(revanche|dezelfde wedstrijd nog een keer)"
+      selector:
+        text:
+          multiple: true
+    leave_sentences:
+      name: A player leaves
+      description: >-
+        Sentences that take a player, `{player}`, out of the match being played or
+        out of the tournament.
+      default:
+        - "{player} verlässt (das Spiel|das Match|das Turnier)"
+        - "{player} (leaves|has left) the (game|match|tournament)"
+        - "{player} (deja|abandona) (la partida|el partido|el torneo)"
+        - "{player} (quitte|abandonne) (la partie|le match|le tournoi)"
+        - "{player} (verlaat|stopt met) (het spel|de wedstrijd|het toernooi)"
+      selector:
+        text:
+          multiple: true
+    join_sentences:
+      name: A player joins the tournament
+      description: >-
+        Sentences that bring a player, `{player}`, into the tournament being
+        played: one who left it by mistake, or into a round robin one who comes late.
+      default:
+        - "{player} kommt [zurück] ins Turnier"
+        - "{player} (joins|rejoins) the tournament"
+        - "{player} (se une al|vuelve al) torneo"
+        - "{player} (rejoint|entre dans|revient dans) le tournoi"
+        - "{player} (doet mee aan|komt terug in) het toernooi"
+      selector:
+        text:
+          multiple: true
     bot_level:
       name: Bot level
       description: The 3-dart average the bot plays in X01 when a sentence ends in "bot".
@@ -99,29 +151,60 @@ mode: queued
 
 triggers:
   - trigger: conversation
+    id: start
     command: !input sentences
+  - trigger: conversation
+    id: rematch
+    command: !input rematch_sentences
+  - trigger: conversation
+    id: leave
+    command: !input leave_sentences
+  - trigger: conversation
+    id: join
+    command: !input join_sentences
 
 variables:
   bot_level: !input bot_level
   board: !input board
+  target: "{{ dict(config_entry_id=board) if board else {} }}"
+  # The player as Assist heard them, whom the integration finds among those who play.
+  player: "{{ trigger.slots.player | default('', true) | trim }}"
   # A spoken number arrives as a number, a name as text.
   game: >-
-    {% set spoken = trigger.slots.game %}
+    {% set spoken = trigger.slots.game | default('', true) %}
     {{ (spoken | int) if spoken is number else spoken }}
-  # One name per word: the bot at the end, as in "Alex and the bot", is the bot,
-  # and "und", "and" and the like only join the names.
+  # The integration finds the names in the text, those of several words by its
+  # player profiles. The bot at the end, as in "Alex and the bot", is the bot.
   players: >-
     {{ (trigger.slots.players | default('', true))
        | regex_replace('(?i)(^| )((und|and|y|et|en|&) )?((the|a|an|der|den|dem|ein|einen|el|un|le|de|een|het) )?bot$', '')
-       | regex_replace('(?i)(^| )(und|and|y|et|en|&)(?= |$)', ' ')
-       | regex_findall('[^ ]+') }}
+       | trim }}
   bot: "{{ trigger.sentence is search('(^|[^a-z])bot[^a-z]*$', ignorecase=True) }}"
 
 actions:
-  - action: homedarts.start_game
-    data: >-
-      {{ dict(game=game, bot_level=(bot_level | int if bot else 0))
-         | combine(dict(players=players) if players else {})
-         | combine(dict(config_entry_id=board) if board else {}) }}
-    response_variable: result
-  - set_conversation_response: "{{ result.message }}"
+  - choose:
+      - conditions: "{{ trigger.id == 'rematch' }}"
+        sequence:
+          - action: homedarts.rematch
+            data: "{{ target }}"
+            response_variable: result
+          - set_conversation_response: "{{ result.message }}"
+      - conditions: "{{ trigger.id == 'leave' }}"
+        sequence:
+          - action: homedarts.withdraw_player
+            data: "{{ dict(player=player) | combine(target) }}"
+            response_variable: result
+          - set_conversation_response: "{{ result.message }}"
+      - conditions: "{{ trigger.id == 'join' }}"
+        sequence:
+          - action: homedarts.join_tournament
+            data: "{{ dict(player=player) | combine(target) }}"
+            response_variable: result
+          - set_conversation_response: "{{ result.message }}"
+    default:
+      - action: homedarts.start_game
+        data: >-
+          {{ dict(game=game, bot_level=(bot_level | int if bot else 0))
+             | combine(dict(spoken_players=players | string) if players else {}, target) }}
+        response_variable: result
+      - set_conversation_response: "{{ result.message }}"

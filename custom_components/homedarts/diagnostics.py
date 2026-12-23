@@ -1,10 +1,12 @@
 """Diagnostics contain local status only; never secrets, addresses or player names."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_BUTTON_NUMBER, CONF_LIGHT, CONF_PLANS, CONF_POWER
 from .games_coordinator import AutodartsGamesCoordinator
 from .local_coordinator import AutodartsLocalCoordinator
 from .manual_coordinator import AutodartsManualCoordinator
@@ -13,7 +15,7 @@ from .runtime import AutodartsConfigEntry
 
 # Identifiers, addresses, credentials and player names that must never leave a
 # bug report; segment names of darts are redacted with the player names.
-# The address of a Granboard as well, in the entry's data.
+# The address of a dartboard with Bluetooth as well, in the entry's data.
 TO_REDACT = {
     "board_id",
     "host",
@@ -31,6 +33,7 @@ TO_REDACT = {
     "name",
     "team_name",
     "granboard",
+    "bluetooth_address",
     # Says nothing of the board, and changes with the day.
     "plan_of_the_day",
 }
@@ -47,6 +50,7 @@ async def async_get_config_entry_diagnostics(
         "entry": {
             "version": entry.version,
             "data": async_redact_data(dict(entry.data), TO_REDACT),
+            "options": _options(entry.options),
         },
         "local": async_redact_data(local.data, TO_REDACT),
         # The motion flags, the cameras' state, frame rates and the board PC's load.
@@ -87,7 +91,8 @@ async def async_get_config_entry_diagnostics(
             local.update_interval.total_seconds() if local.update_interval else None
         ),
         # Counts, kinds of errors and durations only; no addresses or messages.
-        # A dartboard without Autodarts connects to nothing, or to its Granboard.
+        # A dartboard without Autodarts connects to nothing, or to its dartboard
+        # with Bluetooth.
         "connection": (
             board.diagnostics()
             if board
@@ -99,6 +104,18 @@ async def async_get_config_entry_diagnostics(
         "online_bridge": (
             runtime.bridge.diagnostics() if runtime.bridge else {"enabled": False}
         ),
+    }
+
+
+def _options(options: Mapping[str, Any]) -> dict[str, Any]:
+    """What was set in the options, without the entity IDs, the plans, which the
+    user named, and the address of the online bridge. A number beside the button
+    that doesn't match the ring of the board makes every bed count wrong."""
+    return {
+        "button_number": options.get(CONF_BUTTON_NUMBER),
+        "power": CONF_POWER in options,
+        "light": CONF_LIGHT in options,
+        "own_plans": len(options.get(CONF_PLANS, [])),
     }
 
 

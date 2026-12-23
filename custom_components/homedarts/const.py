@@ -39,12 +39,20 @@ CONTROL_DOMAINS: Final = {
     CONF_POWER: ("switch", "input_boolean"),
     CONF_LIGHT: ("light", "switch"),
 }
-# The Bluetooth address of the Granboard whose darts a dartboard without Autodarts
-# receives, see granboard.py.
+# The Bluetooth address of the dartboard whose darts a dartboard without Autodarts
+# receives, and its make, one of the keys of bluetooth_boards.MODELS.
+CONF_BLUETOOTH: Final = "bluetooth_address"
+CONF_BLUETOOTH_MODEL: Final = "bluetooth_model"
+# The address of a Granboard set up before the other makes, in place of both.
 CONF_GRANBOARD: Final = "granboard"
+# The number beside the button of a board whose ring of numbers turns, in its
+# options, see bluetooth_boards/smartboard.py.
+CONF_BUTTON_NUMBER: Final = "button_number"
 
 # Detection states around a start or stop; the cameras open or close meanwhile.
 LIFECYCLE_STATUSES: Final = ("starting", "stopping", "stopped", "calibrating", "error")
+# The event of the board with the status Error after a calibration that failed.
+CALIBRATION_FAILED: Final = "calibration failed"
 
 # Autodarts' guide to the headless Board Manager 2, which replaces the app.
 BOARD_MANAGER_2_URL: Final = (

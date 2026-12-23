@@ -1,0 +1,254 @@
+/*
+ * Training plans: how a card shows the one being played and the plan of the day, and the
+ * editor of own plans.
+ */
+
+import { hasOwn } from "./older-browsers.js";
+import { escapeHtml, fill, formatter, language } from "./texts.js";
+import { DRILLS } from "./games.js";
+
+// Training plans ------------------------------------------------------------------
+
+// The plans that come with the integration, whose names every language has.
+const PLAN_PRESETS = {
+  warm_up: "plan_warm_up",
+  doubles_day: "plan_doubles_day",
+  checkout_day: "plan_checkout_day",
+  jdc_week: "plan_jdc_week",
+};
+
+// The offer starts a game, so it follows the options of the new game screen:
+// none with the screen off, and only games the screen offers.
+export function offeredPlan(offer, config) {
+  if (config.lobby === false || !offer) return null;
+  const wanted = Array.isArray(config.lobby_games) && config.lobby_games.length ? config.lobby_games.map(String) : null;
+  return !wanted || offer.drills.every((drill) => wanted.includes(drill)) ? offer : null;
+}
+
+const planName = (plan, ui) => (hasOwn(PLAN_PRESETS, plan.key) ? ui.t(PLAN_PRESETS[plan.key]) : plan.name);
+
+// "Step 2 of 4: Bob's 27".
+export const planTitle = (plan, ui) =>
+  fill(ui.t("plan_step"), { step: plan.step, steps: plan.steps, game: ui.t(`drill_${plan.drill}`) });
+
+// The name of the plan and how far the step is, if it has a limit.
+export function planMeta(plan, ui) {
+  const limit =
+    plan.dartsLimit !== null
+      ? fill(ui.t("plan_limit_darts"), { value: plan.darts, limit: plan.dartsLimit })
+      : plan.roundsLimit !== null
+        ? fill(ui.t("plan_limit_visits"), { value: plan.visits, limit: plan.roundsLimit })
+        : "";
+  return [planName(plan, ui), limit].filter(Boolean).join(" · ");
+}
+
+// Skip and Stop, each with a second tap: neither can be undone.
+export function planButtons(ui, confirm) {
+  const button = (action, key) =>
+    `<button type="button" data-plan="${action}" data-focus="plan:${action}">` +
+    `${escapeHtml(ui.t(confirm === key ? "confirm" : key))}</button>`;
+  return `<div class="plan-buttons">${button("skip", "plan_skip")}${button("stop", "plan_stop")}</div>`;
+}
+
+// One tap starts the plan of the day; the games of the plan say what it is.
+export function planOfferHtml(offer, ui) {
+  if (!offer) return "";
+  const label = fill(ui.t(offer.done ? "plan_done" : "plan_of_the_day"), { name: planName(offer, ui) });
+  const games = offer.drills.map((drill) => ui.t(`drill_${drill}`)).join(" · ");
+  return (
+    `<button type="button" class="plan-offer" data-plan="start" data-value="${escapeHtml(offer.key)}" data-focus="plan:start">` +
+    `<span class="plan-offer-name">${escapeHtml(label)}</span>` +
+    `<span class="plan-offer-games">${escapeHtml(games)}</span></button>`
+  );
+}
+
+// The editor of own plans ---------------------------------------------------------
+
+// The limits of own plans, until the integration tells them with the plans.
+export const PLAN_LIMITS = { plans: 20, steps: 12, name: 40, darts: 1000, rounds: 300 };
+const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+// What ends a step: a number of darts or visits, or the end of its game, which these
+// two training games never reach.
+const PLAN_ENDS = ["darts", "rounds", "finished"];
+const ENDLESS_DRILLS = ["checkout", "checkout_121"];
+// A new step, and the number a limit starts with.
+const NEW_STEP = { drill: "around_the_clock", end: "darts", amount: "30" };
+const NEW_AMOUNT = { darts: "30", rounds: "10" };
+
+// The own plans as the options keep them, as the rows of the editor; the number of a
+// limit is the text of its field.
+export function planRows(plans) {
+  return (Array.isArray(plans) ? plans : []).map((plan) => ({
+    name: plan.name,
+    weekdays: WEEKDAYS.filter((day) => (plan.weekdays ?? []).includes(day)),
+    steps: plan.steps.map((step) => {
+      const end = PLAN_ENDS.find((key) => key in step) ?? "finished";
+      const row = { drill: step.drill, end, amount: end === "finished" ? "" : String(step[end]) };
+      return step.options ? { ...row, options: step.options } : row;
+    }),
+  }));
+}
+
+// The rows of the editor as the options keep them. The finishes a checkout training
+// stays among, which the editor leaves alone, stay while it is one.
+export function storedPlans(rows) {
+  return rows.map((row) => ({
+    name: row.name.trim(),
+    steps: row.steps.map((step) => ({
+      drill: step.drill,
+      ...(step.end === "finished" ? {} : { [step.end]: Number(step.amount) }),
+      ...(step.options && step.drill === "checkout" ? { options: step.options } : {}),
+    })),
+    ...(row.weekdays.length ? { weekdays: row.weekdays } : {}),
+  }));
+}
+
+// The first mistake the editor can tell before saving, as its text and values: a plan
+// without a name, a name twice, or a number that is not a limit. The integration checks
+// the rest.
+export function planProblem(rows, limits) {
+  const names = new Set();
+  for (const [index, row] of rows.entries()) {
+    const number = index + 1;
+    const name = row.name.trim();
+    if (!name) return ["plans_error_name", { number }];
+    if (names.has(name.toLowerCase())) return ["plans_error_taken", { name }];
+    names.add(name.toLowerCase());
+    for (const [position, step] of row.steps.entries()) {
+      const max = limits[step.end];
+      const amount = Number(step.amount);
+      if (max && !(step.amount.trim() && Number.isInteger(amount) && amount >= 1 && amount <= max)) {
+        return ["plans_error_amount", { number, step: position + 1, max }];
+      }
+    }
+  }
+  return null;
+}
+
+// The short names of the weekdays in the card's language, from Monday.
+export const weekdayNames = (hass) =>
+  WEEKDAYS.map((day, index) => [
+    day,
+    formatter("date", language(hass), { weekday: "short", timeZone: "UTC" }).format(Date.UTC(2024, 0, 1 + index)),
+  ]);
+
+// A step of a plan: its game, the number of its limit and what it counts.
+function planStepHtml(step, index, position, count, ui, limits) {
+  const t = (key, values = {}) => escapeHtml(fill(ui.t(key), values));
+  const at = `data-index="${index}" data-step="${position}"`;
+  const focus = (part) => `data-focus="plans:${index}:${position}:${part}"`;
+  const option = (value, label, chosen) => `<option value="${value}"${chosen ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  const games = DRILLS.map((drill) => option(drill, ui.t(`drill_${drill}`), drill === step.drill)).join("");
+  const ends = PLAN_ENDS.filter((end) => end !== "finished" || !ENDLESS_DRILLS.includes(step.drill))
+    .map((end) => option(end, ui.t(`plans_end_${end}`), end === step.end))
+    .join("");
+  const amount =
+    step.end === "finished"
+      ? ""
+      : `<input type="number" class="plan-amount" data-edit="amount" ${at} ${focus("amount")} min="1"` +
+        ` max="${limits[step.end]}" step="1" inputmode="numeric" required value="${escapeHtml(step.amount)}"` +
+        ` aria-label="${t("plans_amount")}">`;
+  return (
+    `<li class="plan-step"><span class="plan-step-number" aria-hidden="true">${position + 1}</span>` +
+    `<select class="plan-game" data-edit="drill" ${at} ${focus("drill")} aria-label="${t("plans_game")}">${games}</select>` +
+    amount +
+    `<select class="plan-end" data-edit="end" ${at} ${focus("end")} aria-label="${t("plans_end")}">${ends}</select>` +
+    `<button type="button" class="step-remove" data-edit="remove-step" ${at} ${focus("remove")}` +
+    ` aria-label="${t("plans_remove_step", { number: position + 1 })}"${count > 1 ? "" : " disabled"}>` +
+    `<span aria-hidden="true">×</span></button></li>`
+  );
+}
+
+// A plan: its name, the weekdays on which it is the plan of the day, and its steps.
+function planEditHtml(row, index, ui, limits, days) {
+  const t = (key, values = {}) => escapeHtml(fill(ui.t(key), values));
+  const number = index + 1;
+  const at = `data-index="${index}"`;
+  const chips = days
+    .map(
+      ([day, label]) =>
+        `<button type="button" class="day" data-edit="day" ${at} data-day="${day}" data-focus="plans:${index}:${day}"` +
+        ` aria-pressed="${row.weekdays.includes(day)}">${escapeHtml(label)}</button>`
+    )
+    .join("");
+  const steps = row.steps.map((step, position) => planStepHtml(step, index, position, row.steps.length, ui, limits));
+  return (
+    `<li class="plan-edit"><fieldset><legend>${t("plans_plan", { number })}</legend>` +
+    `<label class="manage-field">${t("plans_name")}<input type="text" data-edit="name" ${at}` +
+    ` data-focus="plans:${index}:name" maxlength="${limits.name}" autocomplete="off" required` +
+    ` value="${escapeHtml(row.name)}"></label>` +
+    `<div class="plan-days" role="group" aria-labelledby="plan-days-${index}">` +
+    `<span class="plan-days-label" id="plan-days-${index}">${t("plans_days")}</span>${chips}</div>` +
+    `<ol class="plan-steps">${steps.join("")}</ol>` +
+    `<div class="plan-edit-actions">` +
+    `<button type="button" class="action" data-edit="add-step" ${at} data-focus="plans:${index}:add-step"` +
+    `${row.steps.length < limits.steps ? "" : " disabled"}>${t("plans_add_step")}</button>` +
+    `<button type="button" class="action plan-remove" data-edit="remove" ${at} data-focus="plans:${index}:remove">` +
+    `${t("plans_remove", { number })}</button></div></fieldset></li>`
+  );
+}
+
+// Every own plan of the board, or a word that there is none yet, and a button for one more.
+export function plansEditorHtml(rows, ui, limits, days) {
+  const list = rows.length
+    ? `<ol class="plans-list">${rows.map((row, index) => planEditHtml(row, index, ui, limits, days)).join("")}</ol>`
+    : `<p class="muted plans-none">${escapeHtml(ui.t("plans_none"))}</p>`;
+  return (
+    list +
+    `<button type="button" class="action plans-add" data-edit="add" data-focus="plans:add"` +
+    `${rows.length < limits.plans ? "" : " disabled"}>${escapeHtml(ui.t("plans_add"))}</button>`
+  );
+}
+
+// What a change in the editor does to the rows, and the control that has the focus
+// afterwards; null for a change that only a field shows, which needs no new drawing.
+const PLAN_EDITS = {
+  name: (rows, { index }, value) => {
+    rows[index].name = value;
+    return null;
+  },
+  amount: (rows, { index, step }, value) => {
+    rows[index].steps[step].amount = value;
+    return null;
+  },
+  // A game that never ends by itself needs a limit.
+  drill: (rows, { index, step }, value) => {
+    const row = rows[index].steps[step];
+    row.drill = value;
+    if (row.end === "finished" && ENDLESS_DRILLS.includes(value)) Object.assign(row, { end: "rounds", amount: NEW_AMOUNT.rounds });
+    return `plans:${index}:${step}:drill`;
+  },
+  end: (rows, { index, step }, value) => {
+    const row = rows[index].steps[step];
+    row.end = value;
+    if (value !== "finished" && !row.amount) row.amount = NEW_AMOUNT[value];
+    return `plans:${index}:${step}:end`;
+  },
+  day: (rows, { index, day }) => {
+    const { weekdays } = rows[index];
+    rows[index].weekdays = WEEKDAYS.filter((key) => (key === day) !== weekdays.includes(key));
+    return `plans:${index}:${day}`;
+  },
+  "add-step": (rows, { index }) => {
+    rows[index].steps.push({ ...NEW_STEP });
+    return `plans:${index}:${rows[index].steps.length - 1}:drill`;
+  },
+  "remove-step": (rows, { index, step }) => {
+    rows[index].steps.splice(step, 1);
+    return `plans:${index}:add-step`;
+  },
+  add: (rows) => {
+    rows.push({ name: "", weekdays: [], steps: [{ ...NEW_STEP }] });
+    return `plans:${rows.length - 1}:name`;
+  },
+  remove: (rows, { index }) => {
+    rows.splice(index, 1);
+    return "plans:add";
+  },
+};
+
+// A change in the editor, by the data of its control.
+export function editPlans(rows, control) {
+  const { edit, index, step, day } = control.dataset;
+  return PLAN_EDITS[edit](rows, { index: Number(index), step: Number(step), day }, control.value);
+}

@@ -27,7 +27,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .const import SENSOR_BOARD_EVENT, SENSOR_LAST_THROW, SENSOR_NUM_THROWS
+from .const import (
+    CALIBRATION_FAILED,
+    SENSOR_BOARD_EVENT,
+    SENSOR_LAST_THROW,
+    SENSOR_NUM_THROWS,
+)
 from .entity import (
     AutodartsBoardEntity,
     AutodartsLocalEntity,
@@ -40,6 +45,7 @@ from .local_coordinator import AutodartsLocalCoordinator
 from .online import SENSOR_KEY as ONLINE_SENSOR_KEY
 from .online import OnlineBridge
 from .runtime import AutodartsConfigEntry
+from .scoring import BULL_25_50, score
 from .topics import Topic
 from .tournament import STATES as TOURNAMENT_STATES
 from .training import COUNTERS, DART_FLAGS
@@ -129,7 +135,15 @@ def _jitter(previous: dict[str, Any], dart: dict[str, Any]) -> bool:
     )
 
 
-def _dart(dart: Any) -> dict[str, Any] | None:
+def _bull_mode(data: dict[str, Any]) -> str:
+    """What the outer bull scores in the game on the board, see
+    BoardGames.bull_mode."""
+    game = data.get("practice") or {}
+    x01 = isinstance(game.get("game"), int)
+    return game.get("bull_mode", BULL_25_50) if x01 else BULL_25_50
+
+
+def _dart(dart: Any, bull_mode: str = BULL_25_50) -> dict[str, Any] | None:
     """A dart's scoring segment and normalized board position for dashboards."""
     segment = dart.get("segment") if isinstance(dart, dict) else None
     if not isinstance(segment, dict):
@@ -144,7 +158,7 @@ def _dart(dart: Any) -> dict[str, Any] | None:
         "segment": _text(segment.get("name")),
         "number": number,
         "multiplier": multiplier,
-        "score": number * multiplier,
+        "score": score({"number": number, "multiplier": multiplier}, bull_mode),
         "bed": bed if isinstance(bed, str) and bed in BEDS else None,
     }
     coords = dart.get("coords")
@@ -169,7 +183,9 @@ def _darts(data: dict[str, Any]) -> list[dict[str, Any]]:
     hand and the bot's darts, once the board was followed.
     """
     throws = data["throws"] if "throws" in data else _local(data).get("throws")
-    return list(filter(None, map(_dart, throws if isinstance(throws, list) else [])))
+    bull_mode = _bull_mode(data)
+    darts = throws if isinstance(throws, list) else []
+    return list(filter(None, (_dart(dart, bull_mode) for dart in darts)))
 
 
 def _get_last_throw(data: dict[str, Any]) -> str | None:
@@ -331,6 +347,14 @@ def _local_status(data: dict[str, Any]) -> str | None:
     return state if state in LOCAL_STATES else None
 
 
+def _error_reason(data: dict[str, Any]) -> str | None:
+    """Why the board reports an error, as far as its event names a known reason: the
+    event may also be the one before the error."""
+    event = str(_local(data).get("event")).lower()
+    failed = _local_status(data) == "error" and event == CALIBRATION_FAILED
+    return "calibration_failed" if failed else None
+
+
 def _camera_fps(data: dict[str, Any], index: int) -> float | None:
     fps = data.get("camera_stats", {}).get("fps")
     return _number(fps[index]) if isinstance(fps, list) and index < len(fps) else None
@@ -364,6 +388,7 @@ LOCAL_SENSORS = (
         device_class=SensorDeviceClass.ENUM,
         options=LOCAL_STATES,
         value_fn=_local_status,
+        attr_fn=lambda data: {"reason": _error_reason(data)},
     ),
     AutodartsSensorEntityDescription(
         key="last_throw_score",
@@ -594,6 +619,12 @@ class AutodartsVisitSensor(AutodartsLocalSensor):
         super().__init__(coordinator, description)
         self._throws: list[dict[str, Any]] = []
         self._update_throws()
+
+    @property
+    def available(self) -> bool:
+        """Also without the board while its players enter their darts by hand,
+        for the cards to show the darts of the visit."""
+        return super().available or self.coordinator.games.practice.manual_entry
 
     def _update_throws(self) -> None:
         throws: list[dict[str, Any]] = []
@@ -1019,6 +1050,7 @@ class AutodartsTournament(AutodartsStoredEntity, SensorEntity):
             "groups",
             "bracket",
             "losers_bracket",
+            "active_players",
             "current",
             "next",
             "next_ready",
