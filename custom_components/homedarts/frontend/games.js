@@ -283,10 +283,16 @@ export const WORLD_TARGETS = 21;
 export const SCORECARD_GAMES = ["golf", "baseball"];
 export const BOARD_NUMBERS = Array.from({ length: 20 }, (_, index) => index + 1);
 
-// A party game of the remaining-score sensor, which has no state then.
+// The title of a party game, or of a training game that several players play as one.
+export const partyTitle = (t, kind) => t(`${DRILLS.includes(kind) ? "drill" : "party"}_${kind}`);
+
+// A party game of the remaining-score sensor, which has no state then, or a training game of
+// several players, which the integration tells in the same way.
 export function partyView(state) {
   const attributes = state?.attributes || {};
-  if (!state || state.state === "unavailable" || !PARTY_GAMES.includes(attributes.game)) return null;
+  const known = PARTY_GAMES.includes(attributes.game) || DRILLS.includes(attributes.game);
+  if (!state || state.state === "unavailable" || !known) return null;
+  const route = typeof attributes.checkout === "string" ? attributes.checkout.split(/\s+/) : [];
   const scores = (Array.isArray(attributes.scores) ? attributes.scores : [])
     .filter((score) => score && Number.isInteger(score.player))
     .map((score) => ({
@@ -302,6 +308,8 @@ export function partyView(state) {
       // Round the World: the targets done; Gotcha: the points left to the target score.
       progress: Number.isInteger(score.progress) ? score.progress : null,
       left: Number.isInteger(score.left) ? score.left : null,
+      // A training game: whether the player has played it to its end.
+      finished: score.finished === true,
     }));
   return {
     kind: attributes.game,
@@ -328,6 +336,12 @@ export function partyView(state) {
     // While Killer's numbers are chosen: the number of the dart on the board, when somebody
     // else has it and it picks nothing.
     taken: takenNumber(attributes, scores),
+    // How many targets everybody has, and what is left of a finish in the checkout games.
+    targets: finite(attributes.targets) ?? WORLD_TARGETS,
+    remaining: finite(attributes.remaining),
+    route: route.filter((bed) => hitBeds(bed).length),
+    setup: setupView(attributes.setup),
+    checkedOut: attributes.checked_out === true,
   };
 }
 
@@ -387,10 +401,14 @@ export function targetBeds(target) {
   return ["S", "T", "D"].flatMap((bed) => hitBeds(`${bed}${target}`));
 }
 
+// Whether the player at the board checks out a score, not in the visits at the bull after a tie.
+export const checksOut = (party) => CHECKOUT_DRILLS.includes(party.kind) && !party.playoff;
+
 // Beds to aim at in a party game: a number, any double or treble, the bull, or
 // the doubles a killer hunts.
 export function partyBeds(party) {
   if (!party || party.won || party.winner !== null || party.needsPlayers) return [];
+  if (checksOut(party)) return party.checkedOut ? [] : hitBeds(party.route[0] ?? party.setup?.route[0] ?? "");
   if (party.kind === "killer") {
     if (party.phase === "choose") return [];
     if (party.target) return hitBeds(party.target);

@@ -1,4 +1,4 @@
-"""Training games on the local board.
+"""Training games on the local board, for one player; drill_match.py lets several play.
 
 Around the Clock, doubles, checkouts, Bob's 27, the 121 checkout ladder,
 Catch 40, the JDC Challenge and the singles training.
@@ -613,7 +613,9 @@ class CatchDrill(Drill):
         start = saved.get("start")
         if type(start) is int and 0 < start <= CATCH_TARGETS[index]:
             self.start = start
-            self.visits = min(_count(saved.get("visits")), CATCH_VISITS - 1)
+            # The last target keeps both of its visits once the game is over.
+            last = CATCH_VISITS - int(not self.finished)
+            self.visits = min(_count(saved.get("visits")), last)
             self.target_darts = _count(saved.get("target_darts"))
         self.checkouts = min(_count(saved.get("checkouts")), index + 1)
         self.score = min(_count(saved.get("score")), 3 * self.checkouts)

@@ -8,21 +8,23 @@ import { avatarHtml, finite, named } from "./entities.js";
 import {
   botOf,
   bullOffLeaders,
+  checksOut,
   CHECKOUT_DRILLS,
   CRICKET_MARKS,
   CRICKET_NUMBERS,
   cricketTitle,
+  gameGroup,
   hearts,
   highestCheckout,
   modeAtBoard,
   over,
   ownRule,
+  partyTitle,
   playerName,
   SCORECARD_GAMES,
   targetText,
   upScore,
   WILD_TARGETS,
-  WORLD_TARGETS,
 } from "./games.js";
 import { planMeta, planTitle } from "./plans.js";
 
@@ -177,6 +179,12 @@ function partyNote(party, ui) {
   const current = party.scores.find((score) => score.player === party.player);
   if (party.won) return note(t("game_shot"), "won");
   if (party.needsPlayers) return note(t("needs_players"));
+  if (checksOut(party)) {
+    if (party.checkedOut) return note(t("game_shot"), "won");
+    if (party.bust) return note(t("bust"), "bust");
+    const way = party.setup && !party.route.length ? setupHtml(party.setup, ui) : bedChips(ui, party.route);
+    return `<span class="bed">${party.remaining}</span> ${way}`;
+  }
   if (killer && party.phase === "choose") {
     // The number of the dart on the board that somebody else has: it picks nothing.
     const number = party.taken;
@@ -194,8 +202,10 @@ function partyPlayers(party, ui) {
   const killer = party.kind === "killer";
   return party.scores.map((score) => {
     const active = party.winner === null && score.player === party.player;
-    // Out in Killer, or out of the extra rounds after a tie.
-    const out = (killer && score.lives === 0) || Boolean(party.playoff && !party.playoff.includes(score.player));
+    // Out in Killer, out of the extra rounds after a tie,
+    // or a training game played to its end.
+    const out =
+      (killer && score.lives === 0) || (party.playoff ? !party.playoff.includes(score.player) : score.finished);
     const lives = score.lives ?? 0;
     return {
       name: playerName(ui, score, match),
@@ -213,7 +223,7 @@ function partyPlayers(party, ui) {
         ...(match ? matchScore(party, score, t) : []),
         killer && score.killer ? t("party_killer") : "",
         killer && out ? t("out") : "",
-        score.progress === null ? "" : `${score.progress}/${WORLD_TARGETS}`,
+        score.progress === null ? "" : `${score.progress}/${party.targets}`,
         // The points to go of the others; the winner has none.
         !score.left || active ? "" : fill(t("gotcha_left"), { points: score.left }),
       ],
@@ -442,6 +452,8 @@ function scorecardTable(party, ui) {
 function partyRound(party, t) {
   if (!party.rounds || party.round === null) return "";
   const name = t({ golf: "golf_hole", baseball: "baseball_inning" }[party.kind] ?? "drill_round");
+  // After a tie in a training game, the players throw at the bull until one is ahead.
+  if (party.playoff && gameGroup(party.kind) === "training") return t("playoff");
   if (party.playoff) return `${t("playoff")} · ${name} ${party.target ?? party.round}`;
   return `${name} ${party.round}/${party.rounds}`;
 }
@@ -771,7 +783,7 @@ export function scoreboardHtml(view, ui) {
         x01: () => playerTiles(x01Tiles(game, ui), ui),
       }[view.mode];
   return {
-    title: { cricket: cricketTitle(t, game.kind), party: t(`party_${game.kind}`) }[view.mode] ??
+    title: { cricket: cricketTitle(t, game.kind), party: partyTitle(t, game.kind) }[view.mode] ??
       `${t("practice")} ${game.game ?? ""}`.trim(),
     meta: [round, hint ? t(hint) : "", ...(view.mode === "x01" ? x01Rules(game, t) : []), ...matchFormat(game, t)]
       .filter(Boolean)
@@ -841,7 +853,7 @@ export function livePanel(view, ui) {
     const current = party.scores.find((score) => score.player === party.player);
     const killer = party.kind === "killer";
     return {
-      title: t(`party_${party.kind}`),
+      title: partyTitle(t, party.kind),
       meta: [partyRound(party, t), match ? turn(party) : ""].filter(Boolean).join(" · "),
       big: killer ? (party.phase === "choose" ? "?" : String(current?.number ?? "–")) : String(party.points),
       route: party.winner !== null ? winner(party) : partyNote(party, ui),

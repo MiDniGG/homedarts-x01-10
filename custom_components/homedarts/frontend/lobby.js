@@ -57,16 +57,14 @@ const FAIR_TOGGLES = ["fair_start", "teams"];
 // What a game asks of the players, and whether the X01 rules apply.
 export function gameRules(game, limit = LOBBY_LIMITS.players) {
   const group = gameGroup(game);
-  const drill = group === "training";
   return {
     x01: group === "x01",
-    drill,
     // Four players of X01 or a Cricket game may play as two teams, and the
     // bot plays these games, too.
     teams: group === "x01" || group === "cricket",
     bot: group === "x01" || group === "cricket",
     minPlayers: game === "killer" ? 2 : 1,
-    maxPlayers: drill ? 1 : group === "party" ? Math.max(PARTY_PLAYERS, limit) : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
+    maxPlayers: group === "party" || group === "training" ? Math.max(PARTY_PLAYERS, limit) : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
   };
 }
 
@@ -444,7 +442,7 @@ export function startGameData(choice, { entry = null, distance = false, bed = fa
   const data = { game: choice.game, players: players.length ? players : [""] };
   if (entry) data.config_entry_id = entry;
   // Nobody chosen is one player without a name, who may play the bot.
-  if (!rules.drill && Math.max(players.length, 1) + Number(botSeat(choice)) > 1) {
+  if (Math.max(players.length, 1) + Number(botSeat(choice)) > 1) {
     Object.assign(data, { legs: choice.legs, sets: choice.sets, bull_off: choice.bull_off });
     if (distance && choice.bull_off) data.bull_off_distance = choice.bull_off_distance;
   }
@@ -678,7 +676,7 @@ export function lobbyHtml(choice, ui) {
     ` placeholder="${full ? text("lobby_full", { count: playerLimit(choice) }) : text("lobby_name")}"` +
     ` aria-label="${text("lobby_new_player")}"${full}>` +
     `${button("add-name", undefined, text("lobby_add"), full)}</div>`;
-  const match = choice.tournament || (!rules.drill && choice.players.length + Number(bot) > 1);
+  const match = choice.tournament || choice.players.length + Number(bot) > 1;
   const stepper = (key, label, { shown = choice[key], lowest = choice[key] <= 1, highest = choice[key] >= LOBBY_LIMITS[key] } = {}) => {
     const name = { name: t(label) };
     return (
@@ -860,8 +858,8 @@ function matchesText(choice, ui) {
   return escapeHtml(fill(ui.t(key), { count: least, most }));
 }
 
-// What holds the start back or what it does besides: too few players, a training
-// game that one player plays, or detection that the start switches on.
+// What holds the start back or what it does besides: too few players, or detection that
+// the start switches on.
 export function lobbyHints(choice, ui) {
   const { t } = ui;
   const hints = [];
@@ -873,9 +871,7 @@ export function lobbyHints(choice, ui) {
     const [min, max] = tournamentPlayers(choice.format);
     hints.push(choice.tournament ? fill(t("tournament_needs_players"), { min, max }) : t("needs_players"));
   }
-  else if (!choice.tournament && rules.drill && choice.players.length > 1) {
-    hints.push(fill(t("lobby_one_player"), { name: choice.players[0] || `${t("score_player")} 1` }));
-  } else if (!choice.tournament && choice.players.length > seats) {
+  else if (!choice.tournament && choice.players.length > seats) {
     hints.push(fill(t("lobby_resting"), { game: ui.name(choice.game), count: seats }));
   } else if (choice.players.length >= limit && ui.suggestions.length) {
     // A full game takes no more of the suggestions, which fade.

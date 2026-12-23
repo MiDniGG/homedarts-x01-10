@@ -40,6 +40,7 @@ from .cricket import (
     wild_mouse_target,
 )
 from .doubles import aimed_at, hits
+from .drill_match import DrillMatch
 from .drills import CatchDrill, CheckoutDrill, Drill
 from .party import Gotcha, Killer, PartyGame, Shanghai, Visit, inner_single
 from .positions import cricket_aims, x01_aims
@@ -115,9 +116,6 @@ class GameMode:
     drawn: tuple[int, ...] | None = None
     # A match is played: players take turns, and legs make sets.
     playing = False
-    # Eight players take part, as in a party game and before a game is
-    # chosen; X01, the Cricket and the training games take four.
-    party_seats = True
     # The bot plays the game, and four players can play it as two teams.
     bot = False
     team_play = False
@@ -242,15 +240,32 @@ class GameMode:
         """Back to a checkpoint, once the store of it is restored."""
 
 
+def drill_booking(
+    booking: Booking, training: Drill, thrown: list[dict[str, Any]]
+) -> None:
+    """The beds the darts of a training game were aimed at, where it knows them,
+    and the score they checked out."""
+    if isinstance(training, CheckoutDrill | CatchDrill):
+        aims = x01_aims(training.start, thrown, DOUBLE, None, shown_way)
+        if evaluate_visit(training.start, thrown, DOUBLE)[1] == "won":
+            booking.checkout = training.start
+    else:
+        doubles = [double for double, _ in training.double_attempts()]
+        aims = [*doubles, *[None] * len(thrown)][: len(thrown)]
+    booking.aims[booking.start : booking.end] = aims
+
+
 class DrillMode(GameMode):
-    """A training game for player 1, which keeps its own score."""
+    """A training game for player 1 alone, which keeps its own score. With more
+    players, it is a match, see DrillMatchMode; `alone` keeps it for player 1
+    while the others have their seats, as in a training plan."""
 
     drill: str
-    party_seats = False
 
-    def __init__(self, match: PracticeGame, kind: str) -> None:
+    def __init__(self, match: PracticeGame, kind: str, alone: bool = False) -> None:
         super().__init__(match)
         self.drill = kind
+        self.alone = alone
 
     @property
     def training(self) -> Drill:
@@ -272,17 +287,9 @@ class DrillMode(GameMode):
         return {"game": None, **common, "drill": self.training.snapshot()}
 
     def booking(self, booking: Booking, thrown: list[dict[str, Any]]) -> None:
-        """Training games are for player 1; most know the bed aimed at."""
-        training = self.training
+        """The visit is player 1's; most games know the bed aimed at."""
         booking.player, booking.game = 0, self.drill
-        if isinstance(training, CheckoutDrill | CatchDrill):
-            aims = x01_aims(training.start, thrown, DOUBLE, None, shown_way)
-            if evaluate_visit(training.start, thrown, DOUBLE)[1] == "won":
-                booking.checkout = training.start
-        else:
-            doubles = [double for double, _ in training.double_attempts()]
-            aims = [*doubles, *[None] * len(thrown)][: len(thrown)]
-        booking.aims[booking.start : booking.end] = aims
+        drill_booking(booking, self.training, thrown)
 
     def checkpoint(self) -> dict[str, Any]:
         return {"drill_on_board": self.training.on_board}
@@ -331,7 +338,6 @@ class X01Mode(MatchMode):
     round limit lets the lowest score win."""
 
     game: int
-    party_seats = False
     bot = True
     team_play = True
     rated = True
@@ -883,7 +889,6 @@ class CricketMode(MatchMode):
     every leg."""
 
     cricket: str
-    party_seats = False
     bot = True
     team_play = True
     rated = True
@@ -1398,3 +1403,55 @@ class PartyMode(MatchMode):
         super().booking(booking, thrown)
         if isinstance(self.party, Shanghai):
             booking.shanghai = self._play().won == self.match.current
+
+
+class DrillMatchMode(PartyMode):
+    """A training game that several players play in turn, each their own."""
+
+    party: DrillMatch
+
+    def new_leg(self) -> None:
+        # The targets come from the same source as those of a player alone.
+        self.party.rng = self.match.checkout_rng
+        super().new_leg()
+
+    def book(self, now: datetime) -> Events:
+        match, party = self.match, self.party
+        player, who = match.current, match._who(match.current)
+        if not party.tied:
+            drill = party.live(player, match._thrown())
+            match._record_doubles(drill.double_attempts(), player, now)
+        events = super().book(now)
+        told: Events = [(kind, {**who, **details}) for kind, details in party.events]
+        return [*told, *events]
+
+    def turn_details(self) -> dict[str, Any]:
+        party = self.party
+        details = super().turn_details()
+        if party.tied:
+            return details
+        shown = party.attempt(party.drills[self.match.current].snapshot())
+        return {
+            **details,
+            **{key: shown[key] for key in ("remaining", "checkout", "setup")},
+        }
+
+    def snapshot(self, common: dict[str, Any]) -> dict[str, Any]:
+        match, party = self.match, self.party
+        shown = super().snapshot(common)
+        live = not match.over and match.bulling is None
+        drill = party.visit(match.current, match._thrown()).drill if live else {}
+        progress = shown["scores"][match.current]["progress"]
+        return {
+            **shown,
+            **party.attempt(drill),
+            "targets": party.targets,
+            # A race has no rounds: everybody is at a target of their own.
+            "round": None if party.race else min(progress + 1, party.targets),
+            "rounds": None if party.race else party.targets,
+        }
+
+    def booking(self, booking: Booking, thrown: list[dict[str, Any]]) -> None:
+        super().booking(booking, thrown)
+        if not self.party.tied:
+            drill_booking(booking, self.party.live(self.match.current, thrown), thrown)

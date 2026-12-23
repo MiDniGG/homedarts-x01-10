@@ -448,7 +448,6 @@ export default {
   "rules_catch_40": "Gooi 61 tot 100 uit in elk zes darts: 3 punten met twee darts, 2 met drie, 1 met maximaal zes.",
   "rules_jdc_challenge": "De routine van 57 darts van de Junior Darts Corporation: 10 tot 15, elke dubbel en de bullseye, dan 15 tot 20.",
   "rules_singles": "Eén beurt op elk getal van 1 tot 20 en op de bull: een punt per mark.",
-  "lobby_one_player": "Trainingsspellen zijn voor één speler: {name} speelt.",
   "lobby_resting": "{game} is voor {count}: de rest wacht.",
   "lobby_full": "Maximaal {count} spelers.",
   "lobby_fair_unknown": "Spelers zonder X01-legs starten met de score van het spel.",

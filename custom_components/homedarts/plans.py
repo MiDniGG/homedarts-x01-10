@@ -455,7 +455,7 @@ class PlanRunner:
         self.darts, self.visits = 0, 0
         # For player 1, like every training game; the others keep their seats for
         # the next match.
-        practice.play(step.drill)
+        practice.play(step.drill, alone=True)
 
     @staticmethod
     def _narrow(practice: PracticeGame, low: int, high: int) -> None:

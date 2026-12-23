@@ -223,6 +223,8 @@ class Visit:
     progress: list[int] = field(default_factory=list)
     # Gotcha: a visit that overshot the target score and counts nothing.
     bust: bool = False
+    # A training game played as a match: how it stands for the player who throws.
+    drill: dict[str, Any] = field(default_factory=dict)
 
 
 class PartyGame(ABC):

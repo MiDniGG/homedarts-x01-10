@@ -454,7 +454,6 @@ export default {
   "rules_catch_40": "Check out 61 to 100 within six darts each: 3 points in two darts, 2 in three, 1 in up to six.",
   "rules_jdc_challenge": "The 57-dart routine of the Junior Darts Corporation: 10 to 15, every double and the bullseye, then 15 to 20.",
   "rules_singles": "One visit at each number from 1 to 20 and the bull: a point per mark.",
-  "lobby_one_player": "Training games are for one player: {name} plays.",
   "lobby_resting": "{game} is for {count}: the others sit out.",
   "lobby_full": "{count} players at most.",
   "lobby_fair_unknown": "Players without X01 legs yet start from the game's score.",

@@ -21,18 +21,20 @@ import random
 from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from .board import distance_mm
 from .bot import DEFAULT_DELAY, MAX_DELAY, valid_level
 from .cricket import CRICKET_GAMES, CRICKET_NUMBERS
 from .doubles import DoubleHits, DoubleStats
-from .drills import DRILLS, Drill, make_drill
+from .drill_match import DrillMatch
+from .drills import DRILLS, CheckoutDrill, Drill, make_drill
 from .modes import (
     PARTY_RULES,
     STATS_KEYS,
     STATS_LEGS,
     CricketMode,
+    DrillMatchMode,
     DrillMode,
     Events,
     GameMode,
@@ -500,7 +502,13 @@ class PracticeGame:
                 {"remaining": saved.get("remaining"), "darts": saved.get("darts")}
             ]
         drill = saved.get("drill")
-        mode = self._mode(drill if drill in DRILLS else saved.get("game"), len(players))
+        # A training game of several players is stored as a match, by its game.
+        alone = drill in DRILLS
+        mode = self._mode(
+            drill if alone else saved.get("game"),
+            len(players),
+            alone and len(players) > 1,
+        )
         if mode.drill is None and not mode.playing:
             # A store without a game it knows keeps the X01 game being played.
             mode = self._mode(self.game, len(players))
@@ -554,7 +562,7 @@ class PracticeGame:
             dict(leg)
             for leg in (legs if isinstance(legs, list) else [])
             if isinstance(leg, dict)
-            and leg.get("game") in (*GAMES, *CRICKET_GAMES, *PARTY_GAMES)
+            and leg.get("game") in (*GAMES, *CRICKET_GAMES, *PARTY_GAMES, *DRILLS)
             and type(leg.get("darts")) is int
             # A party game passed without darts to its end has none, and so has
             # an X01 leg the round limit decided after passes.
@@ -562,7 +570,7 @@ class PracticeGame:
                 leg["darts"] > 0
                 or (
                     leg["darts"] == 0
-                    and (leg["game"] in PARTY_GAMES or "rounds" in leg)
+                    and (leg["game"] in (*PARTY_GAMES, *DRILLS) or "rounds" in leg)
                 )
             )
         ][:LEG_HISTORY]
@@ -671,24 +679,30 @@ class PracticeGame:
 
     # -- settings --------------------------------------------------------------
 
-    def play(self, game: int | str, players: int | None = None) -> None:
+    def play(
+        self, game: int | str, players: int | None = None, alone: bool = False
+    ) -> None:
         """Start a match of X01, a Cricket or party game, or a training game,
         with this many players besides the bot or as many as before.
 
-        0 stops playing.
+        0 stops playing. With alone, a training game is for player 1, and the
+        others keep their seats for the next match.
         """
         self._resume()
         humans = self.humans if players is None else players
-        self.mode = self._mode(game, humans)
+        self.mode = self._mode(game, humans, alone)
         # The bot joins the games it plays, and leaves the others.
         self.set_players(humans)
 
-    def _mode(self, kind: object, players: int) -> GameMode:
+    def _mode(self, kind: object, players: int, alone: bool = False) -> GameMode:
         """The mode factory: the mode that plays a game named as the select
         names it, or as an X01 start score; no game for anything else."""
         if isinstance(kind, str):
             if kind in DRILLS:
-                return DrillMode(self, kind)
+                if players > 1 and not alone:
+                    match = DrillMatch(kind, players)
+                    return DrillMatchMode(self, match)
+                return DrillMode(self, kind, alone)
             if kind in CRICKET_GAMES:
                 return CricketMode(self, kind)
             if kind in PARTY_GAMES:
@@ -734,6 +748,11 @@ class PracticeGame:
         return self.mode.drill
 
     @property
+    def checkout_rng(self) -> random.Random:
+        """Where the checkout training takes its targets from."""
+        return cast(CheckoutDrill, self.drills["checkout"])._rng
+
+    @property
     def drawn(self) -> tuple[int, ...] | None:
         """The numbers Random and Hidden Cricket drew for the leg."""
         return self.mode.drawn
@@ -750,19 +769,22 @@ class PracticeGame:
     @property
     def seats(self) -> int:
         """The players the game takes: max_players in X01 and the Cricket games,
-        as many but at least eight in a party game and before a game is chosen,
-        and four in the training games."""
+        as many but at least eight in the other games and before one is chosen."""
         if self.mode.game or self.mode.cricket:
             return self.max_players
-        if self.mode.party_seats:
-            return max(PARTY_PLAYERS, self.max_players)
-        return MAX_PLAYERS
+        return max(PARTY_PLAYERS, self.max_players)
 
     def set_players(self, count: int) -> None:
         """Players besides the bot; the bot takes a seat of its own after them."""
         self._resume()
         bot = int(self._bot_plays())
         humans = min(bounded_count(count, 1, NAME_SLOTS, 1), self.seats - bot)
+        mode = self.mode
+        if isinstance(mode, DrillMatchMode):
+            # A second player makes a training game a match, and the last one ends it.
+            self.mode = self._mode(mode.kind, humans)
+        elif isinstance(mode, DrillMode) and not mode.alone:
+            self.mode = self._mode(mode.drill, humans)
         self.players = [Player() for _ in range(humans + bot)]
         self.new_match()
 
@@ -1305,8 +1327,8 @@ class PracticeGame:
     def lineup(self) -> dict[str, Any]:
         """The game set up on the board as game_started tells it: the game, the
         players by seat with their names, the start scores in X01, the format,
-        and the seat and the level of the bot. A training game is for player 1
-        alone."""
+        and the seat and the level of the bot. A training game without a match is
+        for player 1 alone."""
         training = self.drill is not None
         seats = 1 if training else len(self.players)
         bot = self.bot_seat

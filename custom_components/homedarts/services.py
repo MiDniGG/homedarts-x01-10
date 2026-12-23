@@ -36,7 +36,7 @@ from .export import EXPORT_CONTENTS, EXPORT_FORMATS, async_export
 from .games_coordinator import AutodartsGamesCoordinator
 from .highlights import KEPT_HIGHLIGHTS, MAX_KEPT, async_save_highlight
 from .manual import parse_bed
-from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, PARTY_GAMES, WORLD_ORDERS
+from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, WORLD_ORDERS
 from .positions import MAX_DISTANCE
 from .practice import (
     FOLLOW_GAME,
@@ -693,7 +693,7 @@ def _check_players(
 ) -> None:
     """Every player needs a name of their own, X01 and the Cricket games take
     as many players as the limit, Practice max players, party games as many but
-    at least eight, and the training games four, Killer needs two players and teams four players of X01
+    at least eight, as do the training games, Killer needs two players and teams four players of X01
     or a Cricket game; the bot takes a seat of its own."""
     seen: set[str] = set()
     for name in names or []:
@@ -707,10 +707,7 @@ def _check_players(
         if key:
             seen.add(key)
     paired = game.isdigit() or game in CRICKET_GAMES
-    if game in PARTY_GAMES:
-        seats = max(PARTY_PLAYERS, limit)
-    else:
-        seats = limit if paired else MAX_PLAYERS
+    seats = limit if paired else max(PARTY_PLAYERS, limit)
     if names and len(names) > seats:
         raise ServiceValidationError(
             translation_domain=DOMAIN,

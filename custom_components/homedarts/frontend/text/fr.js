@@ -448,7 +448,6 @@ export default {
   "rules_catch_40": "Finissez de 61 à 100 en six fléchettes chacun\u00a0: 3 points en deux fléchettes, 2 en trois, 1 en six au plus.",
   "rules_jdc_challenge": "La routine de 57 fléchettes de la Junior Darts Corporation\u00a0: du 10 au 15, chaque double et le bullseye, puis du 15 au 20.",
   "rules_singles": "Une volée sur chaque numéro de 1 à 20 et sur le bull\u00a0: un point par marque.",
-  "lobby_one_player": "Les jeux d'entraînement se jouent seul\u00a0: c'est {name} qui joue.",
   "lobby_resting": "{game} se joue à {count}\u00a0: les autres attendent.",
   "lobby_full": "{count} joueurs au maximum.",
   "lobby_fair_unknown": "Les joueurs sans manche de X01 partent du score du jeu.",

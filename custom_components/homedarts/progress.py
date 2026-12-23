@@ -18,6 +18,7 @@ from typing import Any
 
 from .achievements import ACHIEVEMENTS, CATALOGUE
 from .doubles import DOUBLES
+from .drill_match import DrillMatch
 from .positions import DartLog
 from .practice import GAMES, Booking, PracticeGame
 from .profiles import Profile, Profiles
@@ -381,6 +382,14 @@ class Progress:
             results = practice.drills[pending.drill].results
             if results and results[0] is not pending.result:
                 self._result(results[0], practice.names[0])
+        elif (
+            isinstance(match := practice.party, DrillMatch)
+            and booking.game == match.kind
+            and match.result
+            and booking.name
+        ):
+            # In a match, the game of the player whose visit it was.
+            self._result(match.result, booking.name)
         return self._announced_unlocks(practice, now)
 
     def plan_finished(

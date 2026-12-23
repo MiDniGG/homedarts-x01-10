@@ -449,7 +449,6 @@ export default {
   "rules_catch_40": "Checke 61 bis 100 in je sechs Darts: 3 Punkte mit zwei Darts, 2 mit drei, 1 mit bis zu sechs.",
   "rules_jdc_challenge": "Die 57-Dart-Routine der Junior Darts Corporation: 10 bis 15, jedes Double und das Bullseye, dann 15 bis 20.",
   "rules_singles": "Je eine Aufnahme auf jede Zahl von 1 bis 20 und das Bull: ein Punkt pro Mark.",
-  "lobby_one_player": "Trainingsspiele sind für einen Spieler: {name} spielt.",
   "lobby_resting": "{game} ist für {count}: Die übrigen setzen aus.",
   "lobby_full": "Höchstens {count} Spieler.",
   "lobby_fair_unknown": "Spieler ohne X01-Legs starten mit den Punkten des Spiels.",

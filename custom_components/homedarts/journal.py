@@ -18,6 +18,7 @@ from typing import Any, NamedTuple
 from homeassistant.util import dt as dt_util
 
 from .cricket import CRICKET_GAMES
+from .drills import DRILLS
 from .party import PARTY_GAMES
 from .plans import plan_name
 from .practice import NAME_SLOTS
@@ -58,8 +59,17 @@ GAME_NAMES = {
     "bermuda": "Bermuda",
     "round_the_world": "Round the World",
     "gotcha": "Gotcha",
+    # Training games that several players played as a match.
+    "around_the_clock": "Around the Clock",
+    "doubles": "Doubles training",
+    "checkout": "Checkout training",
+    "bobs_27": "Bob's 27",
+    "checkout_121": "121 checkout",
+    "catch_40": "Catch 40",
+    "jdc_challenge": "JDC Challenge",
+    "singles": "Singles training",
 }
-GAME_KINDS = frozenset((*CRICKET_GAMES, *PARTY_GAMES))
+GAME_KINDS = frozenset((*CRICKET_GAMES, *PARTY_GAMES, *DRILLS))
 # The bot of a practice match has no name of its own.
 BOT_LABEL = "Bot"
 

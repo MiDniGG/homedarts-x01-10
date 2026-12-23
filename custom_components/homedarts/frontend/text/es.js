@@ -448,7 +448,6 @@ export default {
   "rules_catch_40": "Cierra del 61 al 100 en seis dardos cada uno: 3 puntos con dos dardos, 2 con tres, 1 con hasta seis.",
   "rules_jdc_challenge": "La rutina de 57 dardos de la Junior Darts Corporation: del 10 al 15, cada doble y el bullseye, luego del 15 al 20.",
   "rules_singles": "Una tirada a cada número del 1 al 20 y al bull: un punto por marca.",
-  "lobby_one_player": "Los juegos de entrenamiento son para un jugador: juega {name}.",
   "lobby_resting": "{game} es para {count}: los demás descansan.",
   "lobby_full": "{count} jugadores como máximo.",
   "lobby_fair_unknown": "Los jugadores sin legs de X01 empiezan con la puntuación del juego.",

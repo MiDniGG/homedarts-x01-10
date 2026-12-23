@@ -8,7 +8,7 @@ import { fill } from "./texts.js";
 import { GOLD, VISIT_COLORS } from "./board.js";
 import { dartKey, keyScore, visitThrows } from "./entities.js";
 import { hitBeds, newestVisit } from "./training.js";
-import { CHECKOUT_DRILLS, playerName, targetBeds, upScore, WILD_TARGETS } from "./games.js";
+import { CHECKOUT_DRILLS, checksOut, DRILLS, playerName, targetBeds, upScore, WILD_TARGETS } from "./games.js";
 
 // What the caller says --------------------------------------------------------
 
@@ -45,7 +45,7 @@ export function visitCount(view, keys, start) {
   }
   // Killer counts lives, and in Golf the last dart counts, whenever the darts are pulled.
   const { party } = view;
-  if (view.mode !== "party" || party.won || ["killer", "golf"].includes(party.kind)) return null;
+  if (view.mode !== "party" || party.won || ["killer", "golf", ...DRILLS].includes(party.kind)) return null;
   if (party.kind === "count_up") return { kind: "score", score: points(keys) };
   // Round the World moves on with every hit and Gotcha may bust: the integration counts.
   if (["round_the_world", "gotcha"].includes(party.kind)) {
@@ -69,7 +69,7 @@ export function callerState(visit, view, previous = null) {
   const idle = ["idle", "bulloff"].includes(current.mode) ? visitThrows(visit).map(dartKey) : [];
   const keys = game ? game.visit : (current.drill?.thrown ?? idle);
   // A checkout training has a remaining score, too.
-  const remaining = current.practice?.remaining ?? current.drill?.remaining ?? null;
+  const remaining = current.practice?.remaining ?? current.drill?.remaining ?? current.party?.remaining ?? null;
   const player = game?.player ?? null;
   const up = game ? upScore(game) : null;
   // The remaining score before the visit, which the visit's score is counted from: in
@@ -86,7 +86,7 @@ export function callerState(visit, view, previous = null) {
   const { drill, party } = current;
   const aim = drill
     ? !drill.finished && !CHECKOUT_DRILLS.includes(drill.kind) && drill.target
-    : party && !party.won && party.winner === null && !party.needsPlayers && party.target;
+    : party && !party.won && party.winner === null && !party.needsPlayers && !checksOut(party) && party.target;
   return {
     darts: keys.length,
     visit: keys.join(" "),
@@ -103,10 +103,11 @@ export function callerState(visit, view, previous = null) {
     players: game?.scores?.length ?? 0,
     remaining,
     start,
-    route: current.practice?.route ?? current.drill?.route ?? [],
-    setup: current.practice?.setup?.leave ?? current.drill?.setup?.leave ?? null,
+    route: current.practice?.route ?? current.drill?.route ?? current.party?.route ?? [],
+    setup: (current.practice ?? current.drill ?? current.party)?.setup?.leave ?? null,
     target: aim || null,
-    bust: game?.bust === true,
+    // A bust of a checkout training ends the visit but is no call of its own.
+    bust: game?.bust === true && !(party && checksOut(party)),
     // A visit that counts nothing more: a bust, in a game or a checkout training, which calls
     // no bust of its own.
     voided: game?.bust === true || current.drill?.bust === true,
@@ -174,7 +175,7 @@ export function callerCalls(previous, current, options) {
   // The route exists only for a score the darts of a visit can finish; without
   // one, the caller names the score to leave.
   const next =
-    ["x01", "drill"].includes(current.mode) &&
+    ["x01", "drill", "party"].includes(current.mode) &&
     current.darts === 0 &&
     turn &&
     current.winner === null &&
