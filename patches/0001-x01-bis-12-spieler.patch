@@ -1,4 +1,4 @@
-From d4e1c76b0ee0e7d1893f2bdeff04b77481b06874 Mon Sep 17 00:00:00 2001
+From 94aa8c811c24a9592215224c4f9b955125fbec55 Mon Sep 17 00:00:00 2001
 From: Andreas Pries <6615476+MiDniGG@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 10:39:03 +0100
 Subject: [PATCH] =?UTF-8?q?:sparkles:=20X01,=20Cricket=20und=20Party-Spiel?=
@@ -106,7 +106,7 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/strategy.test.mjs              |  83 +++
  tests/frontend/takeout-button.test.mjs        | 166 ++++++
  tests/frontend/training-match.test.mjs        |  80 +++
- tests/frontend/update-reload.test.mjs         |  45 ++
+ tests/frontend/update-reload.test.mjs         |  49 ++
  tests/test_board_manager_2_1.py               |  22 +-
  tests/test_drill_match.py                     | 308 +++++++++++
  tests/test_events.py                          |   4 +-
@@ -131,7 +131,7 @@ Content-Transfer-Encoding: 8bit
  tests/test_tournament.py                      |   2 +-
  tests/test_training_undo.py                   |  50 +-
  tests/test_visit_by_hand.py                   | 364 +++++++++++++
- 102 files changed, 5733 insertions(+), 461 deletions(-)
+ 102 files changed, 5737 insertions(+), 461 deletions(-)
  create mode 100644 custom_components/homedarts/drill_match.py
  create mode 100644 custom_components/homedarts/frontend/update-reload.js
  create mode 100644 tests/frontend/more-players.test.mjs
@@ -2832,7 +2832,7 @@ index b05b37ef..5541a31d 100644
    "strategy_overlay": "Weergave stream-overlay",
 diff --git a/custom_components/homedarts/frontend/update-reload.js b/custom_components/homedarts/frontend/update-reload.js
 new file mode 100644
-index 00000000..5f24b1a4
+index 00000000..29d6de98
 --- /dev/null
 +++ b/custom_components/homedarts/frontend/update-reload.js
 @@ -0,0 +1,26 @@
@@ -2856,10 +2856,10 @@ index 00000000..5f24b1a4
 +  reload();
 +}
 +
-+export async function watchUpdates(page = window, reload = () => window.location.reload()) {
++export async function watchUpdates(page = window) {
 +  const connected = await Promise.resolve(page.hassConnection).catch(() => null);
 +  connected?.conn.addEventListener("ready", () => {
-+    for (const wait of LOOKS) setTimeout(() => followUpdate(connected.conn, reload), wait);
++    for (const wait of LOOKS) setTimeout(() => followUpdate(connected.conn, () => page.location.reload()), wait);
 +  });
 +}
 diff --git a/custom_components/homedarts/games.py b/custom_components/homedarts/games.py
@@ -8336,10 +8336,10 @@ index 00000000..f3d5f620
 +});
 diff --git a/tests/frontend/update-reload.test.mjs b/tests/frontend/update-reload.test.mjs
 new file mode 100644
-index 00000000..99d55d27
+index 00000000..ba32c5e7
 --- /dev/null
 +++ b/tests/frontend/update-reload.test.mjs
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,49 @@
 +// A page that stays open loads again once an update brought other cards.
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
@@ -8373,14 +8373,18 @@ index 00000000..99d55d27
 +  let looks = 0;
 +  const conn = {
 +    addEventListener: (event, call) => (event === "ready" ? (back = call) : null),
-+    sendMessagePromise: async () => (looks++, []),
++    sendMessagePromise: async () => (looks++, [{ url: "/homedarts/9-z/homedarts-strategy.js" }]),
 +  };
-+  await watchUpdates({ hassConnection: Promise.resolve({ conn }) });
++  let reloads = 0;
++  window.sessionStorage.clear();
++  await watchUpdates({ hassConnection: Promise.resolve({ conn }), location: { reload: () => reloads++ } });
 +  back();
 +  assert.equal(looks, 0);
 +  t.mock.timers.tick(10000);
 +  t.mock.timers.tick(90000);
 +  assert.equal(looks, 3);
++  await new Promise((resolve) => setImmediate(resolve));
++  assert.equal(reloads, 1);
 +  // A page without the connection of Home Assistant, such as that of Cast.
 +  await watchUpdates({});
 +  await watchUpdates({ hassConnection: Promise.reject(new Error("no")) });
