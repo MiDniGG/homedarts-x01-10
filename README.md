@@ -13,11 +13,13 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Spieler in X01 und Cricket | 4 | einstellbar 4-12, Standard 4 (Entität „Übungsspiel maximale Spieler“) |
 | Spieler in Party-Spielen | 8 | wie die Einstellung, aber mindestens 8 |
 | Spieler in Trainingsspielen (Around the Clock, Bob's 27, ...) | 1 | wie Party-Spiele: alle reihum, eigener Stand je Spieler, Sieger; Gleichstand wird am Bull ausgeworfen |
+| Board hängt nach der Entnahme, weil es noch eine Hand sieht | bleibt hängen | wird nach 5 Sekunden von selbst zurückgesetzt |
+| Offene Dashboards nach einem Update | alte Karten bis zum Neuladen | laden sich nach dem HA-Neustart selbst neu |
 | Namensfelder „Übungsspiel Spieler N“ | 1-8 | 1-12 |
 | Scoreboard mit 9-12 Spielern | - | zwei Reihen, große Punkte |
 | Aufnahme über den Spielern | - | Schalter `visit_on_top` im Karten-Editor des Scoreboards und in den Einstellungen des HomeDarts-Dashboards |
 | Schalter in der Live-Ansicht | - | Einstellung „Schalter in der Live-Ansicht“ des HomeDarts-Dashboards, z. B. Strom des Boards |
-| Knopf „Nächster Spieler“ / „Pfeile sind raus“ | - | in der Anzeigetafel während eines Spiels, beendet die Aufnahme immer, auch wenn kein Dart erkannt wurde (dann zweimal tippen); wartet das Board auf die Entnahme, setzt er es auch zurück (Schalter `takeout_button`, `homedarts.next_player` mit `darts_out`) |
+| Knopf „Nächster Spieler“ / „Pfeile sind raus“ | - | in der Anzeigetafel während eines Spiels, ein Tipp, und der nächste Spieler ist dran, egal ob Darts erkannt wurden oder das Board noch auf die Entnahme wartet; hängt das Board, setzt er es zurück. Ein Tipp in der ersten Sekunde nach einem Wechsel zählt nicht (Schalter `takeout_button`, `homedarts.next_player` mit `darts_out`) |
 | Sprachausgabe über Home Assistant | - | Einstellung `caller_tts`, z. B. Piper, für Tablets ohne Browser-Stimme |
 | In-/Out-Modus pro Spieler | - | Plätze 1-4 je „Übungsspiel In-Modus/Out-Modus Spieler N“, Standard „Wie Spiel“ |
 | Out-Modus in der Spielerliste | - | Knopf „OUT / wie Spiel“ neben den Startpunkten, Tippen wechselt Straight, Double, Master |
@@ -55,7 +57,7 @@ Bedienung, Karten und alles Weitere: [Dokumentation des Originals](https://denni
 
 ## Versionen
 
-Version = Version des Originals + Revision der Patches, z. B. `2.11.0.2`.
+Version = Version des Originals + Revision der Patches, z. B. `2.11.0.3`.
 Der Workflow [`build.yml`](.github/workflows/build.yml) prüft täglich, ob es ein
 neues Release des Originals gibt, spielt die Patches ein, lässt alle Tests des
 Originals laufen und veröffentlicht ein Release mit `homedarts.zip`.

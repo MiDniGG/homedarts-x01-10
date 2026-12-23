@@ -1,4 +1,4 @@
-From 74c58634389009f425772b5a0fa389c6b7cde702 Mon Sep 17 00:00:00 2001
+From d4e1c76b0ee0e7d1893f2bdeff04b77481b06874 Mon Sep 17 00:00:00 2001
 From: Andreas Pries <6615476+MiDniGG@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 10:39:03 +0100
 Subject: [PATCH] =?UTF-8?q?:sparkles:=20X01,=20Cricket=20und=20Party-Spiel?=
@@ -24,6 +24,10 @@ Content-Transfer-Encoding: 8bit
 
 - Alle Trainingsspiele auch mit mehreren Spielern: reihum, eigener Stand je
   Spieler, Sieger; Trainingspläne bleiben für Spieler 1
+
+- Board, das mit einer Hand in der leeren Entnahme hängt, nach 5 s zurücksetzen;
+  „Nächster Spieler“ mit einem Tipp, auch ohne Darts und während der Entnahme
+- Offene Seiten laden nach einem Update die neuen Karten selbst
 ---
  .github/labeler.yml                           |   1 +
  custom_components/homedarts/bot.py            |  13 +-
@@ -37,20 +41,22 @@ Content-Transfer-Encoding: 8bit
  .../homedarts/frontend/entities.js            |  26 +
  .../homedarts/frontend/game-panels.js         |  44 +-
  custom_components/homedarts/frontend/games.js |  44 +-
+ .../homedarts/frontend/homedarts-card.js      |   9 +-
  .../homedarts/frontend/keypad.js              |  22 +-
  .../homedarts/frontend/live-card.js           |  29 +-
  custom_components/homedarts/frontend/lobby.js | 119 ++++-
- .../homedarts/frontend/scoreboard-card.js     | 185 ++++++-
+ .../homedarts/frontend/scoreboard-card.js     | 190 ++++++-
  .../homedarts/frontend/text/de.js             |  29 +-
  .../homedarts/frontend/text/en.js             |  29 +-
  .../homedarts/frontend/text/es.js             |  29 +-
  .../homedarts/frontend/text/fr.js             |  29 +-
  .../homedarts/frontend/text/nl.js             |  29 +-
+ .../homedarts/frontend/update-reload.js       |  26 +
  custom_components/homedarts/games.py          | 175 +++++--
  .../homedarts/games_coordinator.py            |  32 +-
  custom_components/homedarts/icons.json        |  12 +
  custom_components/homedarts/journal.py        |  18 +-
- .../homedarts/local_coordinator.py            | 147 +++++-
+ .../homedarts/local_coordinator.py            | 197 ++++++-
  custom_components/homedarts/manual.py         | 188 ++++++-
  custom_components/homedarts/modes.py          | 177 +++++--
  custom_components/homedarts/number.py         |  34 +-
@@ -72,8 +78,8 @@ Content-Transfer-Encoding: 8bit
  .../homedarts/translations/nl.json            |  59 ++-
  docs/cards.de.md                              |   2 +-
  docs/cards.md                                 |   2 +-
- docs/entities.de.md                           |   6 +-
- docs/entities.md                              |   6 +-
+ docs/entities.de.md                           |  10 +-
+ docs/entities.md                              |  10 +-
  docs/games.de.md                              |   4 +-
  docs/games.md                                 |   4 +-
  docs/security.de.md                           |   2 +-
@@ -98,9 +104,10 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/scoreboard-card.test.mjs       |   4 +-
  tests/frontend/status-card.test.mjs           |   6 +-
  tests/frontend/strategy.test.mjs              |  83 +++
- tests/frontend/takeout-button.test.mjs        | 162 ++++++
+ tests/frontend/takeout-button.test.mjs        | 166 ++++++
  tests/frontend/training-match.test.mjs        |  80 +++
- tests/test_board_manager_2_1.py               |   7 +-
+ tests/frontend/update-reload.test.mjs         |  45 ++
+ tests/test_board_manager_2_1.py               |  22 +-
  tests/test_drill_match.py                     | 308 +++++++++++
  tests/test_events.py                          |   4 +-
  tests/test_games.py                           | 115 ++++-
@@ -116,18 +123,22 @@ Content-Transfer-Encoding: 8bit
  tests/test_practice_rules.py                  |   9 +-
  tests/test_realtime.py                        |   5 +-
  tests/test_restart_visit.py                   |   2 +-
- tests/test_second_socket.py                   |   8 +-
+ tests/test_second_socket.py                   |  17 +-
  tests/test_start_game_and_quality.py          |   2 +-
+ tests/test_stuck_hand.py                      |   5 +-
+ tests/test_stuck_takeout.py                   |  23 +-
  tests/test_takeout_miss.py                    | 194 +++++++
  tests/test_tournament.py                      |   2 +-
  tests/test_training_undo.py                   |  50 +-
- tests/test_visit_by_hand.py                   | 320 ++++++++++++
- 97 files changed, 5530 insertions(+), 421 deletions(-)
+ tests/test_visit_by_hand.py                   | 364 +++++++++++++
+ 102 files changed, 5733 insertions(+), 461 deletions(-)
  create mode 100644 custom_components/homedarts/drill_match.py
+ create mode 100644 custom_components/homedarts/frontend/update-reload.js
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/frontend/player-modes.test.mjs
  create mode 100644 tests/frontend/takeout-button.test.mjs
  create mode 100644 tests/frontend/training-match.test.mjs
+ create mode 100644 tests/frontend/update-reload.test.mjs
  create mode 100644 tests/test_drill_match.py
  create mode 100644 tests/test_more_players.py
  create mode 100644 tests/test_player_modes.py
@@ -1391,6 +1402,37 @@ index 038543b6..bdc4d148 100644
    if (party.kind === "killer") {
      if (party.phase === "choose") return [];
      if (party.target) return hitBeds(party.target);
+diff --git a/custom_components/homedarts/frontend/homedarts-card.js b/custom_components/homedarts/frontend/homedarts-card.js
+index 7eeb58f3..12058f25 100644
+--- a/custom_components/homedarts/frontend/homedarts-card.js
++++ b/custom_components/homedarts/frontend/homedarts-card.js
+@@ -41,6 +41,7 @@ import { scoreboardCard } from "./scoreboard-card.js";
+ import { playersCard } from "./players-card.js";
+ import { leaderboardCard } from "./leaderboard-card.js";
+ import { doublesCard } from "./doubles-card.js";
++import { watchUpdates } from "./update-reload.js";
+ 
+ // Every file of the cards, the ones that others need first; none of them imports this one. The
+ // tests read the functions of the cards from here.
+@@ -70,6 +71,7 @@ export * from "./scoreboard-card.js";
+ export * from "./players-card.js";
+ export * from "./leaderboard-card.js";
+ export * from "./doubles-card.js";
++export * from "./update-reload.js";
+ 
+ export function createElements(Base) {
+   const { CardBase, PadCard } = cardBases(Base);
+@@ -158,4 +160,9 @@ export async function frontendReady(timeout = 30000) {
+   clearTimeout(timer);
+ }
+ 
+-if (globalThis.window?.customElements) frontendReady().then(register);
++if (globalThis.window?.customElements) {
++  frontendReady().then(() => {
++    register();
++    watchUpdates();
++  });
++}
 diff --git a/custom_components/homedarts/frontend/keypad.js b/custom_components/homedarts/frontend/keypad.js
 index 3a6bb829..c7832e06 100644
 --- a/custom_components/homedarts/frontend/keypad.js
@@ -1814,7 +1856,7 @@ index 294153fe..177d6334 100644
    } else if (choice.players.length >= limit && ui.suggestions.length) {
      // A full game takes no more of the suggestions, which fade.
 diff --git a/custom_components/homedarts/frontend/scoreboard-card.js b/custom_components/homedarts/frontend/scoreboard-card.js
-index 801ed873..33959b10 100644
+index 801ed873..7c93ebe9 100644
 --- a/custom_components/homedarts/frontend/scoreboard-card.js
 +++ b/custom_components/homedarts/frontend/scoreboard-card.js
 @@ -8,10 +8,12 @@ import { cssColor, documentation, escapeHtml, fill, formatClock, voiceLanguage }
@@ -1846,7 +1888,17 @@ index 801ed873..33959b10 100644
    silenceCaller,
    soundUrl,
    unsaid,
-@@ -220,6 +224,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -90,6 +94,9 @@ import {
+ } from "./caller.js";
+ 
+ // Two tiles beside each other on a narrow screen, an odd last one in the middle.
++// How long after a change of the turn a tap on the button still means the player before.
++const TURN_MS = 1000;
++
+ const PAIRS = `.players:is(.n3, .n4, .n5, .n6, .n7, .n8) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+     .players:is(.n3, .n4, .n5, .n6, .n7, .n8) > .player:nth-child(n) { grid-column: auto / span 2; }
+     .players:is(.n3, .n5, .n7) > .player:last-child { grid-column: 2 / span 2; }`;
+@@ -220,6 +227,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    :is(.n5, .n6, .n7, .n8) > .player .name { font-size: clamp(14px, 2cqi, 30px); }
    :is(.n5, .n6, .n7, .n8) > .player .route { font-size: clamp(12px, 1.6cqi, 22px); }
    :is(.n5, .n6, .n7, .n8) > .player .details { font-size: clamp(11px, 1.4cqi, 18px); }
@@ -1861,7 +1913,7 @@ index 801ed873..33959b10 100644
    .player {
      display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqi, 12px); min-width: 0;
      padding: clamp(12px, 2.2cqi, 32px) 12px; border-radius: 20px; border: 2px solid transparent;
-@@ -281,10 +293,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -281,10 +296,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .n3 .big { font-size: clamp(48px, min(10cqi, 22vh), 170px); }
    .n4 .big { font-size: clamp(44px, min(8cqi, 20vh), 140px); }
    :is(.n5, .n6, .n7, .n8) .big { font-size: clamp(36px, min(7cqi, 13vh), 120px); }
@@ -1876,7 +1928,7 @@ index 801ed873..33959b10 100644
    }
    /* The route, a note and the details keep their lines while empty, so a tile stays as
       high from the first dart to the game shot. A tile too narrow for a route with what it
-@@ -384,6 +400,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -384,6 +403,9 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .visit .dart { container-type: inline-size; }
    .dart .segment { font-size: clamp(16px, 24cqi, 72px); font-weight: 800; color: var(--primary-text-color); }
    .dart.empty .segment { color: var(--ad-muted-text); }
@@ -1886,7 +1938,7 @@ index 801ed873..33959b10 100644
    .dart .points { font-size: clamp(11px, 8cqi, 28px); line-height: 1.2; min-height: 1.2em; }
    .sum .muted { font-size: clamp(11px, 1.6cqi, 28px); min-height: 1.2em; }
    .dart .points { color: var(--ad-muted-text); }
-@@ -414,6 +433,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -414,6 +436,14 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    .sum .value { font-size: clamp(22px, 4.2cqi, 72px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
    /* The new game screen: large targets for a finger, readable from the oche. */
    .lobby-toggle, .lobby-cta, .lobby button { font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -1901,7 +1953,7 @@ index 801ed873..33959b10 100644
    .lobby-toggle {
      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
      font-size: clamp(12px, 1.5cqi, 18px); font-weight: 700; color: var(--ad-accent-text);
-@@ -484,16 +511,27 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
+@@ -484,16 +514,27 @@ const SCOREBOARD_CSS = `${BASE_CSS}${PAD_CSS}
    /* In a narrow column the moves go below the name and the start score. */
    .lobby-player { flex-wrap: wrap; row-gap: 4px; }
    .lobby-player .who { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
@@ -1934,7 +1986,7 @@ index 801ed873..33959b10 100644
    .suggestion .home { margin-left: 6px; color: var(--ad-ok-text); }
    .lobby .suggestion.guest { border-style: dashed; }
    .name-entry { display: flex; gap: 8px; }
-@@ -1360,8 +1398,12 @@ export function scoreboardCard(PadCard) {
+@@ -1360,8 +1401,12 @@ export function scoreboardCard(PadCard) {
        return bySeat(this._hass, this._index?.["number.practice_start"]);
      }
  
@@ -1948,7 +2000,7 @@ index 801ed873..33959b10 100644
      }
  
      _build() {
-@@ -1407,8 +1449,10 @@ export function scoreboardCard(PadCard) {
+@@ -1407,8 +1452,10 @@ export function scoreboardCard(PadCard) {
                  <div class="banner appear" role="status" hidden></div>
                  <div class="again" hidden></div>
                </div>
@@ -1960,7 +2012,7 @@ index 801ed873..33959b10 100644
                <div class="pad-area appear" hidden></div>
                <div class="loupe" hidden aria-hidden="true"></div>
                <div class="celebrate" aria-hidden="true"></div>
-@@ -1427,6 +1471,7 @@ export function scoreboardCard(PadCard) {
+@@ -1427,6 +1474,7 @@ export function scoreboardCard(PadCard) {
          outcome: root.querySelector(".outcome"),
          banner: root.querySelector(".banner"),
          again: root.querySelector(".again"),
@@ -1968,7 +2020,7 @@ index 801ed873..33959b10 100644
          main: root.querySelector(".main"),
          visit: root.querySelector(".visit"),
          caller: root.querySelector(".caller-toggle"),
-@@ -1448,6 +1493,7 @@ export function scoreboardCard(PadCard) {
+@@ -1448,6 +1496,7 @@ export function scoreboardCard(PadCard) {
        this._callerState = null;
        this._followed = null;
        this._el.caller?.addEventListener("click", () => this._toggleCaller());
@@ -1976,7 +2028,7 @@ index 801ed873..33959b10 100644
        this._el.lobby.addEventListener("click", () => this._lobbyAction("open"));
        this._el.fullscreen.addEventListener("click", () => this._toggleFullscreen());
        this._el.keypadToggle.addEventListener("click", () => this._toggleKeypad());
-@@ -1466,7 +1512,9 @@ export function scoreboardCard(PadCard) {
+@@ -1466,7 +1515,9 @@ export function scoreboardCard(PadCard) {
          if (plan) this._planAction(plan.dataset.plan, plan.dataset.value);
        });
        this._el.main.addEventListener("input", (event) => {
@@ -1987,7 +2039,7 @@ index 801ed873..33959b10 100644
        });
        this._el.main.addEventListener("keydown", (event) => {
          const late = event.target.classList.contains("lobby-late");
-@@ -1490,7 +1538,7 @@ export function scoreboardCard(PadCard) {
+@@ -1490,7 +1541,7 @@ export function scoreboardCard(PadCard) {
          if (!callerAudio.context && Context) callerAudio.context = new Context();
          callerAudio.context?.resume?.();
          // Speaking inside the tap keeps browsers from blocking later calls.
@@ -1996,7 +2048,7 @@ index 801ed873..33959b10 100644
          // Each time the caller is switched on, the pack is asked for anew, with the files
          // copied there since.
          this._voiceFor = undefined;
-@@ -1531,14 +1579,24 @@ export function scoreboardCard(PadCard) {
+@@ -1531,14 +1582,24 @@ export function scoreboardCard(PadCard) {
        const words = callerText(call, t);
        const voice = this._voice;
        const context = callerAudio.context;
@@ -2024,7 +2076,7 @@ index 801ed873..33959b10 100644
        callerVoice.queue = callerVoice.queue.then(() => playCall(plan, words, options));
      }
  
-@@ -1558,7 +1616,14 @@ export function scoreboardCard(PadCard) {
+@@ -1558,7 +1619,14 @@ export function scoreboardCard(PadCard) {
      }
  
      _speak(text) {
@@ -2040,7 +2092,7 @@ index 801ed873..33959b10 100644
      }
  
      _announce(visit, view, tournament) {
-@@ -1612,6 +1677,7 @@ export function scoreboardCard(PadCard) {
+@@ -1612,6 +1680,7 @@ export function scoreboardCard(PadCard) {
          out_mode: this._state("outMode")?.state,
          bull_mode: this._state("bullMode")?.state,
          max_rounds: this._number("maxRounds"),
@@ -2048,7 +2100,7 @@ index 801ed873..33959b10 100644
          double_out: !this._state("doubleOut") || on("doubleOut"),
          double_in: on("doubleIn"),
          bull_off: on("bullOff"),
-@@ -1622,6 +1688,7 @@ export function scoreboardCard(PadCard) {
+@@ -1622,6 +1691,7 @@ export function scoreboardCard(PadCard) {
            const start = Number(this._hass.states[id]?.state);
            return Number.isInteger(start) ? start : 0;
          }),
@@ -2056,7 +2108,7 @@ index 801ed873..33959b10 100644
          format: this._state("tournamentFormat")?.state,
          third_place: on("tournamentThird"),
          random_draw: on("tournamentDraw"),
-@@ -1703,7 +1770,11 @@ export function scoreboardCard(PadCard) {
+@@ -1703,7 +1773,11 @@ export function scoreboardCard(PadCard) {
          this._lobby = games.includes(next.game) ? next : lobbyChange(next, "game", games.includes("501") ? "501" : games[0]);
        } else if (action === "add-name") {
          const field = this._el.main.querySelector(".lobby-name");
@@ -2069,7 +2121,7 @@ index 801ed873..33959b10 100644
          // An added name leaves the field; one that is there already stays in it, with the reason.
          if (choice.draft && lobbyHas(choice, field.value)) {
            this._lobbyError = fill(this._t("lobby_twice"), { name: field.value.trim() });
-@@ -1725,6 +1796,15 @@ export function scoreboardCard(PadCard) {
+@@ -1725,6 +1799,15 @@ export function scoreboardCard(PadCard) {
        (this._lobby ? inside : (main.querySelector(".lobby-cta") ?? lobby)).focus({ preventScroll: true });
      }
  
@@ -2085,7 +2137,7 @@ index 801ed873..33959b10 100644
      // What a stepper shows after its button, for a screen reader.
      _lobbyValue(action, value) {
        const choice = this._lobby;
-@@ -1741,6 +1821,10 @@ export function scoreboardCard(PadCard) {
+@@ -1741,6 +1824,10 @@ export function scoreboardCard(PadCard) {
          const name = choice.players[index] || `${this._t("score_player")} ${index + 1}`;
          return `${name} ${choice.starts[index] || choice.game}`;
        }
@@ -2096,7 +2148,7 @@ index 801ed873..33959b10 100644
        return action === "bot" && choice.bot ? `${this._t("bot")} ${choice.bot}` : "";
      }
  
-@@ -1837,7 +1921,11 @@ export function scoreboardCard(PadCard) {
+@@ -1837,7 +1924,11 @@ export function scoreboardCard(PadCard) {
      _pad(view, darts) {
        const disabled = botAtBoard(view);
        const base = this._padBase(darts);
@@ -2109,36 +2161,35 @@ index 801ed873..33959b10 100644
        if (this._keypad()) {
          const confirm = this._confirm === "next" ? "next" : null;
          return this._keypadPad(view, disabled, base, { confirm });
-@@ -1853,9 +1941,36 @@ export function scoreboardCard(PadCard) {
+@@ -1853,9 +1944,35 @@ export function scoreboardCard(PadCard) {
        this._update();
      }
  
 -    // The last visit can be undone while the board is empty.
 -    _undoable(darts) {
 -      return this._state("practice")?.attributes?.undo === true && !darts.length;
-+    // The button below the header: "out" while the board waits for its darts to be
-+    // pulled, "next" while a player of a game is up, whatever the board saw of the darts,
-+    // and null without either, or where the keypad has its own.
++    // The button below the header: "next" while a player of a game is up, whatever the board
++    // saw of the darts and whatever it waits for, "out" while it waits for its darts to be
++    // pulled otherwise, and null without either, or where the keypad has its own.
 +    _turnButton(status, view) {
 +      const c = this._config;
 +      if (c.takeout_button === false || this._overlay || this._manualBoard()) return null;
-+      if (status === "takeout") return this._ids.reset ? "out" : null;
 +      const up = ["x01", "cricket", "party"].includes(view.mode) && gameState(view) === "running" && !botAtBoard(view);
-+      return up && c.corrections && !this._keypad() && !this._lobby && !this._idle ? "next" : null;
++      if (up && c.corrections && !this._keypad() && !this._lobby && !this._idle) return "next";
++      return status === "takeout" && this._ids.reset ? "out" : null;
 +    }
 +
-+    // Ends the visit. One with fewer than three darts asks for a second tap, as it may
-+    // still go on. With darts, the board starts afresh too, as it may have missed that
-+    // they are out; without one, the player passes.
++    // Ends the visit with one tap, which undoing takes back. With darts, the board starts
++    // afresh too, as it may have missed that they are out; without one, the player passes.
++    // A tap right after the turn changed was meant for the player before.
 +    _nextTurn() {
-+      if (this.preview) return;
++      if (this.preview || Date.now() - this._turnAt < TURN_MS) return;
 +      const out = this._turn === "out";
 +      const darts = visitThrows(this._state("visit")).filter((dart) => Number.isInteger(dart.dart)).length;
-+      if (out || darts >= 3 || this._confirmed("turn")) {
-+        this._pick = null;
-+        this._adding = null;
-+        this._call("homedarts", "next_player", { ...this._entryData(), ...(out || darts ? { darts_out: true } : {}) });
-+      }
++      this._turnAt = Date.now();
++      this._pick = null;
++      this._adding = null;
++      this._call("homedarts", "next_player", { ...this._entryData(), ...(out || darts ? { darts_out: true } : {}) });
 +      this._update();
 +    }
 +
@@ -2149,7 +2200,7 @@ index 801ed873..33959b10 100644
      }
  
      // The tile beside the darts: the score of the visit being thrown, or, while the board
-@@ -1866,6 +1981,18 @@ export function scoreboardCard(PadCard) {
+@@ -1866,6 +1983,18 @@ export function scoreboardCard(PadCard) {
        // Before the first dart of a match, the last visit belongs to the game before.
        const fresh = gameState(view) === "running" && this._state("practice")?.attributes?.fresh === true;
        const last = fresh && !undo ? undefined : recentVisits(visit?.attributes?.recent_visits, 1)[0];
@@ -2168,24 +2219,27 @@ index 801ed873..33959b10 100644
        if (view.mode !== "idle" && darts.length) {
          return (
            `<div class="sum"><span class="muted">${escapeHtml(t("visit_short"))}</span>` +
-@@ -2150,9 +2277,15 @@ export function scoreboardCard(PadCard) {
+@@ -2150,9 +2279,18 @@ export function scoreboardCard(PadCard) {
        this.style.setProperty("--ad-accent", cssColor(c.accent_color, "var(--primary-color)"));
        if (overlay) this.style.setProperty("--ad-key", overlay.key);
        if (el.pill) this._showStatus(el.pill, statusText);
 -
        const visit = this._state("visit");
        const view = gameView((name) => this._state(name));
++      const player = this._state("practice")?.attributes?.player;
++      if (this._turnOf !== undefined && this._turnOf !== player) this._turnAt = Date.now();
++      this._turnOf = player;
 +      const turn = this._turnButton(status, view);
 +      this._turn = turn;
 +      el.takeout.hidden = !turn;
 +      if (turn) {
 +        el.takeout.classList.toggle("quiet", turn === "next");
-+        this._text(el.takeout, t(turn === "out" ? "takeout_done" : this._confirm === "turn" ? "confirm" : "next_player"));
++        this._text(el.takeout, t(turn === "out" ? "takeout_done" : "next_player"));
 +      }
        const ui = { ...this._ui(), name: this._deviceName(), stats: this._stats() };
        const summary = this._matchSummary(view);
        const board = scoreboardHtml({ ...view, summary }, ui);
-@@ -2255,6 +2388,7 @@ export function scoreboardCard(PadCard) {
+@@ -2255,6 +2393,7 @@ export function scoreboardCard(PadCard) {
        this._hints = hints;
        const field = this._lobby ? el.main.querySelector(".lobby-name") : null;
        if (field && field !== this.shadowRoot.activeElement) field.value = this._lobby.draft;
@@ -2193,7 +2247,7 @@ index 801ed873..33959b10 100644
        // The countdown to the next match changes every second, the rest stays; on the page only,
        // because nothing but leaving it stops the countdown.
        const counting = this.isConnected && between && !this._lobby && !panel && tournament.tournament.status === "waiting";
-@@ -2270,6 +2404,9 @@ export function scoreboardCard(PadCard) {
+@@ -2270,6 +2409,9 @@ export function scoreboardCard(PadCard) {
        const darts = visitThrows(visit).slice(-3);
        // Darts of the current visit correct with a tap; the bot's darts do not.
        const tappable = c.corrections && !this.preview && !away;
@@ -2203,7 +2257,7 @@ index 801ed873..33959b10 100644
        const pad = this.preview || away ? null : this._pad(view, darts);
        // Without the board, players may go on by hand, which nobody finds in the settings then.
        const byHand = !pad && !away && !this.preview && status === "offline" && gameState(view) === "running" && !onCast() && Boolean(this._ids.manualEntry);
-@@ -2283,13 +2420,21 @@ export function scoreboardCard(PadCard) {
+@@ -2283,13 +2425,21 @@ export function scoreboardCard(PadCard) {
        if (!this._keepPad(pad)) this._setHtml(el.pad, pad ? padHtml(pad, { t }) : waits);
        if (!el.visit) return;
        el.visit.hidden = away;
@@ -2776,6 +2830,38 @@ index b05b37ef..5541a31d 100644
    "strategy_scoreboard": "Scorebordweergave",
    "strategy_scoreboard_helper": "Opties van het scorebord in zijn weergave; wat je niet instelt, houdt de standaard van de kaart.",
    "strategy_overlay": "Weergave stream-overlay",
+diff --git a/custom_components/homedarts/frontend/update-reload.js b/custom_components/homedarts/frontend/update-reload.js
+new file mode 100644
+index 00000000..5f24b1a4
+--- /dev/null
++++ b/custom_components/homedarts/frontend/update-reload.js
+@@ -0,0 +1,26 @@
++// Brings the cards of an update to the pages that are open.
++
++// A page that stays open, such as that of a tablet on the wall, keeps the cards it loaded
++// when an update restarts Home Assistant. Once the page is connected again, it looks for
++// the address of the cards in the dashboard resources a few times, as the boards set up a
++// while later, and loads again when it is another, once for each.
++const LOOKS = [10_000, 30_000, 90_000];
++const RELOADED = "homedarts-reloaded";
++
++export async function followUpdate(connection, reload, own = import.meta.url) {
++  const folder = (path) => path.split("/")[2];
++  const resources = await connection.sendMessagePromise({ type: "lovelace/resources" }).catch(() => []);
++  const current = resources
++    .map(({ url }) => String(url).split("?")[0])
++    .find((url) => /^\/homedarts\/[^/]+\/homedarts-strategy\.js$/.test(url));
++  if (!current || folder(current) === folder(new URL(own).pathname) || window.sessionStorage.getItem(RELOADED) === current) return;
++  window.sessionStorage.setItem(RELOADED, current);
++  reload();
++}
++
++export async function watchUpdates(page = window, reload = () => window.location.reload()) {
++  const connected = await Promise.resolve(page.hassConnection).catch(() => null);
++  connected?.conn.addEventListener("ready", () => {
++    for (const wait of LOOKS) setTimeout(() => followUpdate(connected.conn, reload), wait);
++  });
++}
 diff --git a/custom_components/homedarts/games.py b/custom_components/homedarts/games.py
 index f653a8e3..d291bdc4 100644
 --- a/custom_components/homedarts/games.py
@@ -3316,7 +3402,7 @@ index d2a9b2d7..bf5bd2d0 100644
      started = _moment(saved.get("started"))
      winner = saved.get("winner")
 diff --git a/custom_components/homedarts/local_coordinator.py b/custom_components/homedarts/local_coordinator.py
-index 1125d6a8..be750695 100644
+index 1125d6a8..93ba56cd 100644
 --- a/custom_components/homedarts/local_coordinator.py
 +++ b/custom_components/homedarts/local_coordinator.py
 @@ -45,6 +45,7 @@ from .local_api import (
@@ -3327,7 +3413,13 @@ index 1125d6a8..be750695 100644
  from .online import ONLINE_EVENT_TYPES
  from .reads import BoardReads
  from .stuck_hand import STUCK_HAND_SECONDS, HandWatch
-@@ -86,6 +87,17 @@ STUCK_TAKEOUT_SECONDS = 10
+@@ -83,9 +84,23 @@ STREAM_WARN_ATTEMPTS = 5
+ # 2.5 seconds, so one that holds ten seconds without a hand at the board is
+ # stuck, while a player who waits for the board hardly notices the delay.
+ STUCK_TAKEOUT_SECONDS = 10
++# With a hand that the board sees all the while, such as one that came back right after
++# the takeout: it sees no dart until a reset, and the next player is about to throw.
++HELD_TAKEOUT_SECONDS = 5
  # Resets in a row, a period apart, before a board that stays stuck is left to
  # its player; a dart on the board allows them again.
  STUCK_TAKEOUT_RESETS = 3
@@ -3345,7 +3437,7 @@ index 1125d6a8..be750695 100644
  # A stop of a real board took 0.1 seconds. A start before its end could get lost and
  # leave the detection off, so a restart reads the board this often and this far apart.
  STOP_READS = 10
-@@ -296,6 +308,15 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+@@ -296,12 +311,22 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
          self._observed_state: dict[str, Any] | None = None
          self._observed_motion: dict[str, Any] | None = None
          self._taking_out = False
@@ -3361,7 +3453,14 @@ index 1125d6a8..be750695 100644
          # A restart of the detection ends a takeout, and says so.
          self._restarting_detection = False
          # Reset the board when it keeps a takeout without darts; a stored setting.
-@@ -357,6 +378,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+         self.free_stuck_takeout = True
+         self._takeout_unsub: CALLBACK_TYPE | None = None
+         # Resets of a stuck takeout since the last dart on the board.
++        self._takeout_held = False
+         self._takeout_resets = 0
+         # A hand Board Manager 2.1 sees all the time, and the wait for it to count so.
+         self._hand = HandWatch()
+@@ -357,6 +382,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
              self._stream_task = None
          self._cancel_takeout()
          self._cancel_hand_wait()
@@ -3369,7 +3468,7 @@ index 1125d6a8..be750695 100644
          self._end_motion_frames()
          async with self._poll_lock:
              pass
-@@ -646,26 +668,149 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+@@ -646,26 +672,162 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
  
      # -- the board's state and takeouts ------------------------------------------
  
@@ -3472,6 +3571,19 @@ index 1125d6a8..be750695 100644
 +        finally:
 +            self._clearing = False
 +
++    async def async_next_player(self) -> None:
++        """End the visit or pass; a board that waits on without darts starts afresh,
++        or it would see none of the next player."""
++        waits = not self.games.training.visit() and self._empty_takeout(self.data or {})
++        await super().async_next_player()
++        if waits:
++            try:
++                await self.client.command("reset")
++            except AutodartsApiError as err:
++                _LOGGER.debug("The board took no reset: %s", _error_name(err))
++            else:
++                await self.async_request_refresh()
++
 +    async def async_darts_out(self) -> None:
 +        """The visit ends, and the board starts afresh: it still waits for darts
 +        that are out already."""
@@ -3520,6 +3632,82 @@ index 1125d6a8..be750695 100644
          self._watch_takeout(data)
          self._watch_hand(data)
          self._watch_calibration(data)
+@@ -748,38 +910,46 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+     # -- stuck takeouts ----------------------------------------------------------
+ 
+     def _takeout_stuck(self, data: dict[str, Any]) -> bool:
+-        """The board shows a takeout without darts and no hand at it, and the
+-        switch to free such a takeout is on."""
++        """The board shows a takeout without darts, and the switch to free such a
++        takeout is on."""
++        return self.free_stuck_takeout and self._empty_takeout(data)
++
++    def _empty_takeout(self, data: dict[str, Any]) -> bool:
++        """The board shows a takeout without darts, in which it sees no dart."""
+         state = data.get("local") or {}
+         status = str(state.get("status", "")).lower()
+         count = state.get("numThrows")
+         return (
+-            self.free_stuck_takeout
+-            and state.get("running") is True
++            state.get("running") is True
+             and status not in LIFECYCLE_STATUSES
+             and "takeout in progress" in (status, str(state.get("event", "")).lower())
+             and type(count) is int
+             and count == 0
+-            and (self.readings.get("motion") or {}).get("isHand") is not True
+         )
+ 
+     @callback
+     def _watch_takeout(self, data: dict[str, Any]) -> None:
+         """Time a stuck takeout from the state that first shows it; any other
+-        state, a hand at the board or the switch turned off ends the wait."""
++        state or the switch turned off ends the wait. A hand at the board starts a
++        shorter one, which goes on while the hand flickers."""
+         count = (data.get("local") or {}).get("numThrows")
+         if type(count) is int and count > 0:
+             # The board counts darts again, so a later takeout may be freed anew.
+             self._takeout_resets = 0
+-        if not self._takeout_stuck(data):
++        hand = self._hand_seen(self.readings.get("motion"))
++        if not self._takeout_stuck(data) or (hand and not self._takeout_held):
+             self._cancel_takeout()
+-        elif (
+-            self._takeout_unsub is None
++        if (
++            self._takeout_stuck(data)
++            and self._takeout_unsub is None
+             and self._takeout_resets < STUCK_TAKEOUT_RESETS
+             and not self._shutting_down
+         ):
++            self._takeout_held = hand
+             self._takeout_unsub = async_call_later(
+-                self.hass, STUCK_TAKEOUT_SECONDS, self._async_free_takeout
++                self.hass,
++                HELD_TAKEOUT_SECONDS if hand else STUCK_TAKEOUT_SECONDS,
++                self._async_free_takeout,
+             )
+ 
+     @callback
+@@ -807,7 +977,8 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+         # The wait runs on during this look: what ends it meanwhile also ends this,
+         # and a wait that starts anew meanwhile has its own timer.
+         waiting = self._takeout_unsub
+-        hand = await self._hand_may_have_come()
++        held = self._takeout_held
++        hand = not held and await self._hand_may_have_come()
+         if self._takeout_unsub is not waiting:
+             return
+         self._takeout_unsub = None
+@@ -830,7 +1001,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
+             _LOGGER.info(
+                 "Board Manager kept a takeout on the empty board for %s seconds, "
+                 "counting no darts; reset the board (%s of %s in a row)",
+-                STUCK_TAKEOUT_SECONDS,
++                HELD_TAKEOUT_SECONDS if held else STUCK_TAKEOUT_SECONDS,
+                 self._takeout_resets,
+                 STUCK_TAKEOUT_RESETS,
+             )
 diff --git a/custom_components/homedarts/manual.py b/custom_components/homedarts/manual.py
 index fb801fd7..1b7cd78a 100644
 --- a/custom_components/homedarts/manual.py
@@ -6252,7 +6440,7 @@ index 0678b36a..9c87dbcd 100644
  - **Options:** for X01 the in and out mode, *Straight*, *Double* or *Master*, the bull mode *25/50* or *50/50* and *Max rounds* in steps up to 50, a tournament straight or double in and out alone; and the bull-off for a match, with bull-off by distance where the board offers it. With four players of X01 or a Cricket game, *Teams* plays 1 and 3 against 2 and 4. In X01, *Fair start* works the [start scores](games.md#fair-start) out from the averages.
  - **Start:** starts the game with [`homedarts.start_game`](entities.md#start-a-practice-game-homedartsstart_game), and the scoreboard shows it as soon as the integration started it. If the integration refuses the start, the screen stays with its players and shows why above the button. If detection is stopped, the start switches it on once the game started, because no dart counts without it; the screen says so above the button, as it does while the board reports an error. The start stays at the bottom of the screen while the page scrolls. On a phone, where the players are below all the games, it says who plays, and a tap on the names goes there. While a game is being played, it says that the start ends it.
 diff --git a/docs/entities.de.md b/docs/entities.de.md
-index 79451abd..720862af 100644
+index 79451abd..e14f0dde 100644
 --- a/docs/entities.de.md
 +++ b/docs/entities.de.md
 @@ -428,7 +428,7 @@ Die [Spielerkarte](cards.de.md#spielerkarte) zeigt alles davon, und ihr Menü be
@@ -6282,8 +6470,20 @@ index 79451abd..720862af 100644
  
  ## Turniere
  
+@@ -648,9 +648,9 @@ Jede Aktion wird **genau einmal** gesendet. Lehnt das Board sie ab oder antworte
+ 
+ Board Manager 2.0.2 beginnt manchmal direkt nach einer Entnahme eine neue und bleibt bei leerem Board darin hängen, wie ein Spieler berichtet hat: Der Status bleibt *Darts werden entnommen*, danach geworfene Darts zählen nicht, und `takeout_finished` kommt nie, sodass auch Automationen hängen, die darauf warten. Ein Zurücksetzen löst das Board, und solange *Hängende Entnahme lösen* an ist, schickt die Integration es von selbst, als eine von nur zwei Aktionen, die sie je ungefragt am Board ausführt:
+ 
+-- **Wann:** Die Erkennung läuft, das Board zeigt eine Entnahme ohne Darts und meldet keine Hand davor, zehn Sekunden lang ab dem ersten Zustand, der das zeigt. Eine echte Entnahme dauert höchstens ein paar Sekunden. Jeder andere Zustand, eine Hand am Board, ein fehlgeschlagener Lesevorgang oder das Ausschalten des Schalters beendet das Warten.
++- **Wann:** Die Erkennung läuft, das Board zeigt eine Entnahme ohne Darts, zehn Sekunden lang ab dem ersten Zustand, der das zeigt. Eine echte Entnahme dauert höchstens ein paar Sekunden. Jeder andere Zustand, ein fehlgeschlagener Lesevorgang oder das Ausschalten des Schalters beendet das Warten.
+ - **Dann:** Das Board wartet wieder auf Darts, und mit seinem leeren Zustand folgt `takeout_finished`.
+-- **Ein Board, das hängen bleibt,** wird zehn Sekunden später erneut zurückgesetzt, höchstens dreimal in Folge. Nach einem Dart im Board bekommt die nächste hängende Entnahme wieder drei Versuche.
++- **Ein Board, das hängen bleibt,** wird zehn Sekunden später erneut zurückgesetzt, höchstens dreimal in Folge. Nach einem Dart im Board bekommt die nächste hängende Entnahme wieder drei Versuche. Sieht das Board die ganze Zeit eine Hand, kommt das Zurücksetzen schon nach fünf Sekunden.
+ 
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="images/de/stuck-takeout-dark.png">
 diff --git a/docs/entities.md b/docs/entities.md
-index 1686c21c..611bc112 100644
+index 1686c21c..fceb1f44 100644
 --- a/docs/entities.md
 +++ b/docs/entities.md
 @@ -428,7 +428,7 @@ The [players card](cards.md#players-card) shows all of it, and its menu renames,
@@ -6313,6 +6513,18 @@ index 1686c21c..611bc112 100644
  
  ## Tournaments
  
+@@ -648,9 +648,9 @@ Every action is sent **once**. If the board rejects it or does not answer, Home
+ 
+ Board Manager 2.0.2 sometimes starts a takeout again right after a takeout and keeps it on the empty board, as a player reported: the status stays *Takeout in progress*, darts thrown then are not counted, and `takeout_finished` never comes, so automations that wait for it wait as well. A reset frees the board, and while *Free a stuck takeout* is on, the integration sends it by itself, one of only two things it ever does to the board without being asked:
+ 
+-- **When:** the detection runs, the board shows a takeout without darts, and the board reports no hand in front of it, for ten seconds from the first state that shows it. A real takeout lasts a few seconds at most. Any other state, a hand at the board, a read that fails or turning the switch off ends the wait.
++- **When:** the detection runs, the board shows a takeout without darts for ten seconds from the first state that shows it. A real takeout lasts a few seconds at most. Any other state, a read that fails or turning the switch off ends the wait.
+ - **Then:** the board waits for darts again, and `takeout_finished` follows with its empty state.
+-- **A board that stays stuck** is reset again ten seconds later, three times in a row at most. After a dart on the board, the next stuck takeout gets three resets again.
++- **A board that stays stuck** is reset again ten seconds later, three times in a row at most. After a dart on the board, the next stuck takeout gets three resets again. With a hand that the board sees all the while, the reset comes after five seconds already.
+ 
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="images/en/stuck-takeout-dark.png">
 diff --git a/docs/games.de.md b/docs/games.de.md
 index 781f1783..8089f1d0 100644
 --- a/docs/games.de.md
@@ -7866,10 +8078,10 @@ index d0011399..5e9a58cc 100644
 +});
 diff --git a/tests/frontend/takeout-button.test.mjs b/tests/frontend/takeout-button.test.mjs
 new file mode 100644
-index 00000000..de84551f
+index 00000000..38ac4496
 --- /dev/null
 +++ b/tests/frontend/takeout-button.test.mjs
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,166 @@
 +// The button of the scoreboard that tells the board its darts are out, while it waits for them.
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
@@ -7990,37 +8202,41 @@ index 00000000..de84551f
 +  },
 +});
 +
-+test("in a game, the button passes the turn whatever the board saw of the darts", (t) => {
-+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
++test("in a game, one tap passes the turn whatever the board saw of the darts", (t) => {
++  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 100000 });
 +  const hass = makeHass({ states: { ...READY, ...leg(), ...visit(0) } });
 +  const card = mount("homedarts-scoreboard-card", hass);
 +  const press = () => button(card).click();
++  const last = () => card._hass.calls.at(-1);
 +  assert.equal(button(card).hidden, false);
 +  assert.equal(button(card).className.includes("quiet"), true);
 +  assert.equal(button(card).textContent, "Next player");
-+  // Nothing was detected: a second tap passes the turn.
++  // Nothing was detected: the player passes. A second tap in a hurry changes nothing.
 +  press();
-+  assert.equal(button(card).textContent, "Confirm?");
-+  assert.deepEqual(hass.calls, []);
 +  press();
 +  assert.deepEqual(hass.calls, [["homedarts", "next_player", {}]]);
-+  // So does a visit that may still go on; the board then starts afresh as well.
++  // With darts, the board starts afresh as well.
++  t.mock.timers.tick(5000);
 +  card.hass = update(hass, visit(2));
 +  press();
++  assert.deepEqual(last(), ["homedarts", "next_player", { darts_out: true }]);
++  // It says and does the same while the board waits for its darts, also without any.
++  t.mock.timers.tick(5000);
++  card.hass = update(card._hass, { ...visit(0), "sensor.local_status": "Takeout in progress" });
++  assert.equal(button(card).textContent, "Next player");
 +  press();
-+  assert.deepEqual(card._hass.calls.at(-1), ["homedarts", "next_player", { darts_out: true }]);
-+  // A full visit needs no second tap.
-+  const before = card._hass.calls.length;
-+  card.hass = update(card._hass, visit(3));
++  assert.deepEqual(last(), ["homedarts", "next_player", {}]);
++  // A tap as the turn changes was meant for the player before.
++  t.mock.timers.tick(5000);
++  const taps = card._hass.calls.length;
++  const sam = leg();
++  sam["sensor.practice_remaining"].attributes.player = 2;
++  card.hass = update(card._hass, sam);
 +  press();
-+  assert.equal(card._hass.calls.length, before + 1);
-+  // While the board waits for its darts, it says so, also in the moment it is held.
-+  card.hass = update(card._hass, { ...visit(1), "sensor.local_status": "Takeout in progress" });
-+  assert.equal(button(card).textContent, "Darts are out");
-+  assert.equal(button(card).className.includes("quiet"), false);
-+  card.hass = update(card._hass, { "sensor.local_status": "Throw" });
++  assert.equal(card._hass.calls.length, taps);
++  t.mock.timers.tick(1000);
 +  press();
-+  assert.equal(card._hass.calls.length, before + 2);
++  assert.equal(card._hass.calls.length, taps + 1);
 +});
 +
 +test("the button to pass the turn stays away from the bot, without corrections and beside the keypad", () => {
@@ -8118,8 +8334,59 @@ index 00000000..f3d5f620
 +  assert.match(scoreboardHtml(tie, ui).meta, /^playoff/);
 +  assert.equal(callerState(null, tie).target, "25");
 +});
+diff --git a/tests/frontend/update-reload.test.mjs b/tests/frontend/update-reload.test.mjs
+new file mode 100644
+index 00000000..99d55d27
+--- /dev/null
++++ b/tests/frontend/update-reload.test.mjs
+@@ -0,0 +1,45 @@
++// A page that stays open loads again once an update brought other cards.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { loadCards } from "./dom.mjs";
++
++const { followUpdate, watchUpdates } = await loadCards();
++
++const OWN = "http://ha.local:8123/homedarts/1-a/homedarts-card.js";
++const connection = (...urls) => ({ sendMessagePromise: async () => urls.map((url) => ({ url })) });
++
++test("other cards in the dashboard resources load the page again, once", async () => {
++  window.sessionStorage.clear();
++  let reloads = 0;
++  const look = (conn) => followUpdate(conn, () => reloads++, OWN);
++  await look(connection("/hacsfiles/other.js", "/homedarts/1-a/homedarts-strategy.js"));
++  await look(connection("/hacsfiles/other.js"));
++  await look({ sendMessagePromise: () => Promise.reject(new Error("YAML")) });
++  assert.equal(reloads, 0);
++  const updated = connection("/homedarts/2-b/homedarts-strategy.js?x=1");
++  await look(updated);
++  await look(updated);
++  assert.equal(reloads, 1);
++  await look(connection("/homedarts/3-c/homedarts-strategy.js"));
++  assert.equal(reloads, 2);
++});
++
++test("it looks a few times once Home Assistant is back", async (t) => {
++  t.mock.timers.enable({ apis: ["setTimeout"] });
++  let back;
++  let looks = 0;
++  const conn = {
++    addEventListener: (event, call) => (event === "ready" ? (back = call) : null),
++    sendMessagePromise: async () => (looks++, []),
++  };
++  await watchUpdates({ hassConnection: Promise.resolve({ conn }) });
++  back();
++  assert.equal(looks, 0);
++  t.mock.timers.tick(10000);
++  t.mock.timers.tick(90000);
++  assert.equal(looks, 3);
++  // A page without the connection of Home Assistant, such as that of Cast.
++  await watchUpdates({});
++  await watchUpdates({ hassConnection: Promise.reject(new Error("no")) });
++});
 diff --git a/tests/test_board_manager_2_1.py b/tests/test_board_manager_2_1.py
-index 91cfcc79..9f36554d 100644
+index 91cfcc79..64ad1875 100644
 --- a/tests/test_board_manager_2_1.py
 +++ b/tests/test_board_manager_2_1.py
 @@ -293,7 +293,9 @@ def test_a_dart_in_the_surround_keeps_its_position():
@@ -8143,6 +8410,42 @@ index 91cfcc79..9f36554d 100644
                  coordinator.async_receive(kind, data)
                  await hass.async_block_till_done()
      visits = [
+@@ -888,31 +893,24 @@ def resets(aioclient_mock) -> int:
+     )
+ 
+ 
+-async def test_a_hand_in_the_system_read_holds_back_a_stuck_takeout(
+-    hass, aioclient_mock
+-):
++async def test_a_hand_in_the_system_read_keeps_the_wait(hass, aioclient_mock):
+     coordinator = await empty_takeout(hass, aioclient_mock)
+     assert coordinator.diagnostics()["stuck_takeout"]["waiting"] is True
+     answer(aioclient_mock, "/api/system", json=motion_2_1(**A_HAND))
+     await reread(hass, coordinator)
+-    assert coordinator.diagnostics()["stuck_takeout"]["waiting"] is False
++    assert coordinator.diagnostics()["stuck_takeout"]["waiting"] is True
+     answer(aioclient_mock, "/api/system", json=motion_2_1(isHand=False))
+     await reread(hass, coordinator)
+     assert coordinator.diagnostics()["stuck_takeout"]["waiting"] is True
+ 
+ 
+-async def test_a_stuck_takeout_is_not_reset_with_a_hand_at_the_board(
++async def test_a_takeout_held_by_a_hand_is_reset_after_five_seconds(
+     hass, aioclient_mock, freezer
+ ):
+     coordinator = await empty_takeout(hass, aioclient_mock)
+     answer(aioclient_mock, "/api/system", json=motion_2_1(**A_HAND))
+     await reread(hass, coordinator)
+-    await pass_time(hass, freezer, 30)
+-    assert resets(aioclient_mock) == 0
+-    # The hand is gone: the takeout gets its whole period from the read that shows it.
+-    answer(aioclient_mock, "/api/system", json=motion_2_1(isHand=False))
+-    await reread(hass, coordinator)
+-    await pass_time(hass, freezer, 9)
++    await pass_time(hass, freezer, 4)
+     assert resets(aioclient_mock) == 0
+     await pass_time(hass, freezer, 2)
+     assert resets(aioclient_mock) == 1
 diff --git a/tests/test_drill_match.py b/tests/test_drill_match.py
 new file mode 100644
 index 00000000..e4447ac2
@@ -9638,7 +9941,7 @@ index 429e0adb..57095f27 100644
      follow(games, board(T20, ("D1", 1, 2)))
      games = restarted(games)
 diff --git a/tests/test_second_socket.py b/tests/test_second_socket.py
-index 63d00f70..d70167bd 100644
+index 63d00f70..81356f13 100644
 --- a/tests/test_second_socket.py
 +++ b/tests/test_second_socket.py
 @@ -20,6 +20,7 @@ import pytest
@@ -9665,6 +9968,31 @@ index 63d00f70..d70167bd 100644
      entry = await setup_local(hass, aioclient_mock, state=LEFT_OVER)
      coordinator = entry.runtime_data.local
      client = coordinator.client
+@@ -752,8 +756,8 @@ async def test_a_hand_in_the_read_still_starts_a_takeout_without_frames(
+ # -- the guard of a stuck takeout -----------------------------------------------------
+ 
+ 
+-async def test_a_hand_in_a_frame_holds_back_a_stuck_takeout_at_once(
+-    hass, aioclient_mock
++async def test_a_hand_in_a_frame_shortens_the_wait_at_once(
++    hass, aioclient_mock, freezer
+ ):
+     empty = {
+         "connected": True,
+@@ -766,10 +770,11 @@ async def test_a_hand_in_a_frame_holds_back_a_stuck_takeout_at_once(
+     coordinator = entry.runtime_data.local
+     coordinator.stream_connected = True
+     assert coordinator.diagnostics()["stuck_takeout"]["waiting"] is True
++    aioclient_mock.post(f"{BASE}/api/reset")
+     receive(coordinator, motion(**A_HAND))
+-    assert coordinator.diagnostics()["stuck_takeout"]["waiting"] is False
+-    receive(coordinator, motion())
+     assert coordinator.diagnostics()["stuck_takeout"]["waiting"] is True
++    await pass_time(hass, freezer, 6)
++    assert resets(aioclient_mock) == 1
+ 
+ 
+ async def test_with_frames_a_stuck_takeout_needs_no_look_at_the_board_before_its_reset(
 diff --git a/tests/test_start_game_and_quality.py b/tests/test_start_game_and_quality.py
 index 230092fd..43215e41 100644
 --- a/tests/test_start_game_and_quality.py
@@ -9678,6 +10006,72 @@ index 230092fd..43215e41 100644
      assert state(hass, "sensor", "practice_target") == "1"
  
      await hass.services.async_call(
+diff --git a/tests/test_stuck_hand.py b/tests/test_stuck_hand.py
+index 3ccbfa80..c7082e05 100644
+--- a/tests/test_stuck_hand.py
++++ b/tests/test_stuck_hand.py
+@@ -810,7 +810,8 @@ async def test_a_restart_finishes_the_takeout_that_held_the_board(hass, at_board
+     await board.play(hand_recording(START))
+     assert ("takeout_started", None) in fired_kinds(fired)
+     await stuck_at(board)
+-    assert board.commands == ["stop", "start"]
++    # Resets come first; a board that ignores them restarts its detection.
++    assert board.commands == ["reset"] * 3 + ["stop", "start"]
+     assert fired_kinds(fired).count(("takeout_finished", None)) == 1
+ 
+ 
+@@ -820,7 +821,7 @@ async def test_a_refused_stop_finishes_no_takeout(hass, at_board):
+     await board.play(hand_recording(START))
+     board.errors["stop"] = AutodartsLocalCommandError("refused")
+     await stuck_at(board)
+-    assert board.commands == ["stop"]
++    assert board.commands == ["reset"] * 3 + ["stop"]
+     assert ("takeout_finished", None) not in fired_kinds(fired)
+     # What the restart left behind doesn't change what a later stop does.
+     board.show(STOPPED)
+diff --git a/tests/test_stuck_takeout.py b/tests/test_stuck_takeout.py
+index e132bc47..df29728c 100644
+--- a/tests/test_stuck_takeout.py
++++ b/tests/test_stuck_takeout.py
+@@ -222,21 +222,32 @@ async def test_the_wait_starts_with_the_first_state_that_shows_it(
+     assert simulated.commands == ["reset"]
+ 
+ 
+-async def test_a_hand_at_the_board_waits(hass, at_board, freezer):
++async def test_a_hand_the_board_keeps_seeing_is_freed_sooner(hass, at_board, freezer):
+     _, _, simulated = at_board
+     simulated.show(STUCK)
+-    await pass_time(hass, freezer, 5)
++    await pass_time(hass, freezer, 7)
++    # A hand comes back to the empty board: five seconds from now, flickering or not.
+     simulated.feel(HAND)
+-    await pass_time(hass, freezer, 60)
+-    assert simulated.commands == []
+-    # Ten seconds after the hand has gone.
++    await pass_time(hass, freezer, 3)
+     simulated.feel(NO_HAND)
+-    await pass_time(hass, freezer, 9)
++    simulated.feel(HAND)
++    await pass_time(hass, freezer, 1)
+     assert simulated.commands == []
+     await pass_time(hass, freezer, 2)
+     assert simulated.commands == ["reset"]
+ 
+ 
++async def test_a_hand_at_a_board_that_goes_on_is_left_alone(hass, at_board, freezer):
++    _, _, simulated = at_board
++    simulated.show(STUCK)
++    simulated.feel(HAND)
++    await pass_time(hass, freezer, 3)
++    simulated.show(FREED)
++    simulated.feel(NO_HAND)
++    await pass_time(hass, freezer, 60)
++    assert simulated.commands == []
++
++
+ async def test_a_board_that_stays_stuck_is_reset_three_times_a_period_apart(
+     hass, at_board, freezer, caplog
+ ):
 diff --git a/tests/test_takeout_miss.py b/tests/test_takeout_miss.py
 new file mode 100644
 index 00000000..e51f4e39
@@ -9966,10 +10360,10 @@ index a48f62d4..becf28fd 100644
      visit(session, board(S20))
 diff --git a/tests/test_visit_by_hand.py b/tests/test_visit_by_hand.py
 new file mode 100644
-index 00000000..b2cc99e6
+index 00000000..c736ddd8
 --- /dev/null
 +++ b/tests/test_visit_by_hand.py
-@@ -0,0 +1,320 @@
+@@ -0,0 +1,364 @@
 +"""A visit with darts the board missed: it ends when the board could not know it was
 +full, a hand at the board throws no dart, and corrections go on as often as needed.
 +Follows an evening at a real board, where visits grew to seven darts."""
@@ -10171,9 +10565,24 @@ index 00000000..b2cc99e6
 +    simulated.show(board(**PULLING))
 +    await press(darts_out=True)
 +    assert (up(coordinator), simulated.commands) == ("Ben", ["reset", "reset"])
-+    # Nothing was seen at all: Ben passes.
++    # Nothing was seen at all: Ben passes. The board that waits starts afresh, too.
++    simulated.show(board(**PULLING))
 +    await press()
 +    assert (up(coordinator), left(coordinator)[1]) == ("Cid", 501)
++    assert simulated.commands == ["reset"] * 3
++    # Undone and passed on again, as often as needed, also when the board refuses.
++    await coordinator.async_undo_visit()
++    assert up(coordinator) in ("Ann", "Ben")
++    while up(coordinator) != "Cid":
++        await press()
++    simulated.show(board(**PULLING))
++    simulated.reset_error = AutodartsConnectionError("gone")
++    await press()
++    assert up(coordinator) == "Ann"
++    simulated.reset_error = None
++    await press()
++    await press()
++    assert up(coordinator) == "Cid"
 +    # Without the board, the game goes on.
 +    await throw(coordinator, "S5")
 +    coordinator.last_update_success = False
@@ -10290,6 +10699,35 @@ index 00000000..b2cc99e6
 +        for kind, attributes in fired
 +        if kind == "visit_completed"
 +    )
++
++
++async def test_a_hand_that_comes_back_does_not_end_the_evening(hass, at_board, freezer):
++    """As it happened: after Ann's visit the hand came back, the board saw none of Ben's
++    darts, nobody could pass the turn, and Ann's visit was undone."""
++    coordinator, simulated = at_board
++    simulated.show(board(S20, S5))
++    await pass_time(hass, freezer, 5)
++    simulated.show(board(S20, S5, **PULLING))
++    simulated.feel(HAND)
++    simulated.show(board(**PULLED))
++    simulated.feel(NO_HAND)
++    assert up(coordinator) == "Ben"
++    simulated.show(board(**PULLING))
++    simulated.feel(HAND)
++    # Ben passes at once, and the board is free for Cid.
++    await coordinator.async_next_player()
++    assert (up(coordinator), simulated.commands) == ("Cid", ["reset"])
++    # Undoing goes back to the last visit with darts, and passing goes on from there.
++    await coordinator.async_undo_visit()
++    assert (up(coordinator), names(coordinator)) == ("Ann", ["S20", "S5"])
++    await coordinator.async_darts_out()
++    assert (up(coordinator), left(coordinator)[0]) == ("Ben", 476)
++    # Left alone, the board frees itself.
++    simulated.show(board(**PULLING))
++    simulated.feel(HAND)
++    count = len(simulated.commands)
++    await pass_time(hass, freezer, 6)
++    assert len(simulated.commands) == count + 1
 -- 
 2.54.0 (Apple Git-157)
 
