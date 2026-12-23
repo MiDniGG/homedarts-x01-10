@@ -6,7 +6,8 @@ stores of the board as Home Assistant keeps them, each with its version: the
 training with the games, the personal bests, the player profiles, their progress
 and badges and the tournament; the weekly report; and the training calendar.
 Backups go to homedarts/backups/<board ID> in the media folder, which needs a
-login, like the exports; the newest five of every board stay.
+login, like the exports; the newest five of every board stay, and the one that a
+restore brings back.
 
 homedarts.restore brings a backup back. Replace writes its stores as they are,
 and the board migrates a store of an older version as it loads it. Merge adds
@@ -176,9 +177,11 @@ def has_data(backup: dict[str, Any]) -> bool:
     )
 
 
-def _write(folder: Path, name: str, backup: dict[str, Any]) -> Path:
+def _write(
+    folder: Path, name: str, backup: dict[str, Any], keep: Path | None = None
+) -> Path:
     """Write the backup and remove the oldest beyond the newest five of the
-    board; runs in the executor."""
+    board, but not the one to keep; runs in the executor."""
     folder.mkdir(parents=True, exist_ok=True)
     # Under a name of its own until it is whole: half a backup, as of a full disk,
     # would count among the newest five.
@@ -195,7 +198,11 @@ def _write(folder: Path, name: str, backup: dict[str, Any]) -> Path:
         partial.unlink(missing_ok=True)
     # The new backup stays whatever the clock of the file system says.
     older = sorted(
-        (found for found in folder.glob("*.json") if found != path),
+        (
+            found
+            for found in folder.glob("*.json")
+            if found != path and (keep is None or found.resolve() != keep.resolve())
+        ),
         key=lambda found: (found.stat().st_mtime_ns, found.name),
     )
     for old in older[: max(len(older) - KEPT_BACKUPS + 1, 0)]:
@@ -204,13 +211,18 @@ def _write(folder: Path, name: str, backup: dict[str, Any]) -> Path:
 
 
 async def async_backup(
-    hass: HomeAssistant, entry: AutodartsConfigEntry, *, removed: bool = False
+    hass: HomeAssistant,
+    entry: AutodartsConfigEntry,
+    *,
+    removed: bool = False,
+    keep: Path | None = None,
 ) -> dict[str, Any] | None:
     """Write a backup of the board and describe it for the service response.
 
     For a board being deleted or restored into, nothing is written while it
     holds no player data, so that an empty board added again and deleted again
-    neither becomes the newest backup nor pushes an older one out.
+    neither becomes the newest backup nor pushes an older one out. The backup to
+    keep stays as well: a restore must not push out what it restores.
     """
     try:
         backup = await async_collect(hass, entry)
@@ -219,7 +231,7 @@ async def async_backup(
         now = dt_util.now()
         name = f"{slugify(_board_name(entry), separator='-')}-{now:%Y%m%d-%H%M%S}"
         path = await hass.async_add_executor_job(
-            _write, _board_folder(hass.config, entry), name, backup
+            _write, _board_folder(hass.config, entry), name, backup, keep
         )
     except (HomeAssistantError, OSError) as err:
         raise HomeAssistantError(
@@ -413,9 +425,13 @@ def merge_stores(
 
 
 async def _async_write_stores(
-    hass: HomeAssistant, entry: AutodartsConfigEntry, backup: dict[str, Any], mode: str
+    hass: HomeAssistant,
+    entry: AutodartsConfigEntry,
+    file: str,
+    backup: dict[str, Any],
+    mode: str,
 ) -> tuple[bool, dict[str, Any] | None]:
-    """Write the stores of the backup, or merge it in, after a backup of what
+    """Write the stores of the backup in the file, or merge it in, after a backup of what
     the board holds: whether that changed the board, False for a backup merged
     before, and the backup written first, if any."""
     stores = _stores(hass, entry)
@@ -440,7 +456,8 @@ async def _async_write_stores(
         }
     # What the board holds now, so that the restore can be undone.
     try:
-        previous = await async_backup(hass, entry, removed=True)
+        keep = await hass.async_add_executor_job(backup_file, hass.config, file)
+        previous = await async_backup(hass, entry, removed=True, keep=keep)
     except HomeAssistantError as err:
         # A store of a newer version, which this release cannot read: the
         # restore is what brings such a board back.
@@ -507,11 +524,10 @@ async def async_restore(
     if not await hass.config_entries.async_unload(entry.entry_id):
         raise HomeAssistantError(
             translation_domain=DOMAIN,
-            translation_key="restore_failed",
-            translation_placeholders={"error": "the board does not unload"},
+            translation_key="restore_unload",
         )
     try:
-        changed, previous = await _async_write_stores(hass, entry, backup, mode)
+        changed, previous = await _async_write_stores(hass, entry, file, backup, mode)
     except BackupFileError as err:
         raise ServiceValidationError(
             translation_domain=DOMAIN,

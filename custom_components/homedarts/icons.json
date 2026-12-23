@@ -54,6 +54,9 @@
       "reset": {
         "default": "mdi:restore"
       },
+      "restart_detection": {
+        "default": "mdi:refresh"
+      },
       "calibrate": {
         "default": "mdi:bullseye-arrow"
       },
@@ -333,6 +336,15 @@
       },
       "favourite_double": {
         "default": "mdi:target"
+      },
+      "practise_next": {
+        "default": "mdi:compass-outline",
+        "state": {
+          "scoring": "mdi:numeric",
+          "numbers": "mdi:clock-outline",
+          "doubles": "mdi:circle-double",
+          "checkouts": "mdi:flag-checkered"
+        }
       },
       "online_bridge_last_event": {
         "default": "mdi:web"

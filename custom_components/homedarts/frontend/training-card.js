@@ -7,7 +7,7 @@ import { styles } from "./older-browsers.js";
 import { cssColor, escapeHtml, fill, formatDateTime, language } from "./texts.js";
 import { bedPath, boardSvg, fmt, numbersSvg, STATUS_COLORS, VISIT_COLORS } from "./board.js";
 import { finite, HEAT_MODES, named, nameKey, TRAINING_DEFAULTS, TRAINING_KEYS, usable } from "./entities.js";
-import { withFocus } from "./page.js";
+import { openPage, viewPage, withFocus } from "./page.js";
 import { BASE_CSS, cueHtml, DIALOG_CSS } from "./styles.js";
 import {
   heatColor,
@@ -41,6 +41,7 @@ import {
   weekdayNames,
 } from "./plans.js";
 import { bestsHtml, bestsView } from "./players.js";
+import { formHtml, formView, WEAK_SPOT } from "./form.js";
 import { AIM_FLOOR, AimFields, aimHtml, aimRequest, aimRows, aimSummaryHtml, aimView } from "./aim-map.js";
 
 const TRAINING_CSS = `${BASE_CSS}${DIALOG_CSS}
@@ -109,6 +110,35 @@ const TRAINING_CSS = `${BASE_CSS}${DIALOG_CSS}
   .goal-text { font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .total .value { font-size: 22px; font-weight: 700; color: var(--primary-text-color); font-variant-numeric: tabular-nums; text-align: right; }
   .total .name { font-size: 11px; color: var(--secondary-text-color); text-align: right; }
+  /* Whether the player gets better: a row per skill, its bar on the scale that all share. */
+  .form { padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--ad-accent) 7%, transparent); }
+  .form-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+  .form-said { margin: 8px 0 12px; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--primary-text-color); }
+  .form-said .said-up { color: var(--ad-ok-text); }
+  .form-said .said-down { color: var(--ad-error-text); }
+  .skills { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .skill { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) minmax(8em, 1.2fr); gap: 2px 14px; align-items: center; font-size: 14px; }
+  .skill-name { font-weight: 600; color: var(--primary-text-color); overflow-wrap: break-word; }
+  .skill-figures { display: flex; flex-wrap: wrap; gap: 0 10px; font-variant-numeric: tabular-nums; }
+  .skill-change { color: var(--ad-muted-text); }
+  .skill-change.up { font-weight: 700; color: var(--ad-ok-text); }
+  .skill-change.down { font-weight: 700; color: var(--ad-error-text); }
+  .skill-level { display: flex; align-items: center; gap: 10px; }
+  .skill-level b { min-width: 2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
+  .skill-bar { flex: 1; height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
+  .skill-bar span { display: block; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--ad-accent) 55%, var(--ad-muted-text)); }
+  .skill.focus .skill-bar span { background: ${STATUS_COLORS.stopped}; }
+  .form-hint { margin: 10px 0 0; font-size: 12px; }
+  .form-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 12px; }
+  .form-words { flex: 1 1 220px; display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+  .form-words b { font-size: 16px; color: var(--primary-text-color); }
+  .form-next button.action { flex: 0 0 auto; min-width: 8em; }
+  @container (max-width: 560px) {
+    .skill { grid-template-columns: auto minmax(0, 1fr); }
+    .skill-figures { justify-content: flex-end; font-size: 13px; }
+    .skill-level { grid-column: 1 / -1; }
+    .form-next button.action { flex: 1 1 100%; }
+  }
   .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .body.single { grid-template-columns: minmax(0, 1fr); }
   @container (max-width: 560px) { .body { grid-template-columns: minmax(0, 1fr); } }
@@ -158,6 +188,8 @@ const TRAINING_CSS = `${BASE_CSS}${DIALOG_CSS}
     position: relative; height: 104px; display: flex; align-items: stretch; gap: 4px; margin-top: 8px;
     container-type: inline-size;
   }
+  /* Before the first visit, a line of text needs no room for the bars. */
+  .history-chart.bare { height: auto; margin-top: 0; }
   @container (max-width: 560px) { .visit-bar.far { display: none; } }
   .visit-bar {
     flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
@@ -239,6 +271,9 @@ export function trainingCard(CardBase) {
       this._aimFor = null;
       this._aimFields = new AimFields();
       this._aimDrawn = null;
+      // The form of a player who did not practise alone last, and what it was asked for.
+      this._form = null;
+      this._formFor = null;
     }
 
     // A new configuration shows its own mode and player again.
@@ -412,6 +447,7 @@ export function trainingCard(CardBase) {
                 </div>
               </div>
               <div class="empty-hint" hidden>${t("no_darts")}</div>
+              ${c.show_form ? `<div class="form" role="group" aria-label="${t("form_title")}" hidden></div>` : ""}
               ${this._bodyHtml(t)}
               ${c.show_bests ? `<div class="bests" hidden><div class="section-label">${t("personal_bests")}</div><dl></dl></div>` : ""}
               ${
@@ -460,6 +496,7 @@ export function trainingCard(CardBase) {
         sessionState: root.querySelector(".session-state"),
         sessions: root.querySelector(".sessions"),
         sessionRows: root.querySelector(".session-table tbody"),
+        form: root.querySelector(".form"),
         plansOpen: root.querySelector(".plans-open"),
         plansDialog: root.querySelector(".plans-dialog"),
       };
@@ -477,6 +514,9 @@ export function trainingCard(CardBase) {
           this._call("switch", running ? "turn_off" : "turn_on", { entity_id: this._ids.session });
         }
         this._confirmChanged();
+      });
+      this._el.form?.addEventListener("click", (event) => {
+        if (event.target.closest("[data-form-start]")) this._startWeakSpot();
       });
       // A tap on the tiles opens the details; keyboards and screen readers have a button of their own.
       root.querySelector(".details")?.addEventListener("click", () => this._moreInfo(this._ids.darts));
@@ -634,6 +674,7 @@ export function trainingCard(CardBase) {
         toggle.classList.toggle("primary", !running);
         toggle.classList.toggle("confirm", confirming);
       }
+      this._updateForm();
     }
 
     _updateSessions() {
@@ -742,6 +783,57 @@ export function trainingCard(CardBase) {
       this._updateHistory();
       this._updateSessions();
       this._confirmChanged();
+    }
+
+    // Whether the player gets better, and what to practise next: of whoever practised alone
+    // last, or of the player whose darts the card shows, who may be another one.
+    _formView() {
+      const state = this._state("form");
+      const last = formView(state ? { ...state.attributes, focus: state.state } : null);
+      const source = this._heatSource();
+      if (!last || !source || nameKey(last.player) === nameKey(source)) return last;
+      this._loadForm(source);
+      return this._form?.source === source ? this._form.view : null;
+    }
+
+    async _loadForm(source) {
+      const key = this._positionsKey(source);
+      if (this._formFor === key || typeof this._hass.callWS !== "function") return;
+      this._formFor = key;
+      let view;
+      try {
+        view = formView(await this._hass.callWS({ type: "homedarts/form", device_id: this._deviceId, player: source }));
+      } catch {
+        // As for the positions: the next update asks again.
+        if (this._formFor === key) this._formFor = null;
+        return;
+      }
+      if (this._formFor !== key) return;
+      this._form = { source, view };
+      this._updateForm();
+    }
+
+    _updateForm() {
+      const el = this._el?.form;
+      if (!el) return;
+      const view = this._formView();
+      el.hidden = !view;
+      this._setHtml(el, view ? formHtml(view, this._ui(), this._confirm === "weak_spot") : "");
+    }
+
+    // One tap starts the training for the weak spot and goes to the scoreboard, where the
+    // settings name it. A game on the board ends with it, so then it takes a second tap.
+    _startWeakSpot() {
+      if (this.preview) return;
+      const game = this._state("game");
+      const free = !usable(game) || game.state === "off";
+      if (free || this._confirmed("weak_spot")) {
+        const player = this._formView()?.player;
+        this._call("homedarts", "start_plan", { ...this._entryData(), plan: WEAK_SPOT, ...(player ? { player } : {}) });
+        const path = String(this._config.scoreboard_path ?? "").trim();
+        if (path) openPage(viewPage(path));
+      }
+      this._updateForm();
     }
 
     // The heatmap mode chosen in the card, otherwise the configured one.
@@ -1105,6 +1197,7 @@ export function trainingCard(CardBase) {
       // The stream draws only while the chart exists: without it, the stream is closed.
       const chart = this._el.history;
       const visits = this._visits.slice(-this._historySize());
+      chart.classList.toggle("bare", !visits.length);
       if (!visits.length) {
         chart.removeAttribute("role");
         chart.removeAttribute("aria-label");

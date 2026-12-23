@@ -22,12 +22,22 @@ RECORDS: dict[str, bool] = {
     "catch_40": True,
     "jdc_challenge": True,
     "singles": True,
+    "treble_20": True,
     "best_session_average": True,
 }
 # Training games whose score is the record.
-SCORED_DRILLS = ("catch_40", "jdc_challenge", "singles")
+SCORED_DRILLS = ("catch_40", "jdc_challenge", "singles", "treble_20")
 # Training games whose highest finish checked out is the record.
 FINISHED_DRILLS = ("checkout", "checkout_121")
+# Records of a leg, which its winner holds; the others are those of a visit, of a
+# training game or of a session.
+LEG_RECORDS = frozenset(
+    {
+        "highest_checkout",
+        "best_cricket_mpr",
+        *(f"fewest_darts_{game}" for game in GAMES),
+    }
+)
 # A session average needs this many darts to count as a record.
 SESSION_DARTS = 30
 DAILY_GOAL_MAX = 2000
@@ -262,11 +272,12 @@ class PersonalRecords:
         ):
             return None
         self.bests[record] = {"value": value, "date": now.isoformat(), "name": name}
-        if previous is None:
+        if best is None:
             return None
         details = {"record": record, "value": value, "previous": previous, "name": name}
         self.latest = {**details, "date": now.isoformat()}
-        return "personal_best", details
+        # The records are those of the board: the best before may be somebody else's.
+        return "personal_best", {**details, "previous_name": best["name"]}
 
     # -- undo and deleted players ----------------------------------------------
 

@@ -168,20 +168,29 @@ variables:
   board: !input board
   target: "{{ dict(config_entry_id=board) if board else {} }}"
   # The player as Assist heard them, whom the integration finds among those who play.
-  player: "{{ trigger.slots.player | default('', true) | trim }}"
+  player: "{{ (trigger.slots | default({})).player | default('', true) | trim }}"
   # A spoken number arrives as a number, a name as text.
   game: >-
-    {% set spoken = trigger.slots.game | default('', true) %}
+    {% set spoken = (trigger.slots | default({})).game | default('', true) %}
     {{ (spoken | int) if spoken is number else spoken }}
   # The integration finds the names in the text, those of several words by its
   # player profiles. The bot at the end, as in "Alex and the bot", is the bot.
   players: >-
-    {{ (trigger.slots.players | default('', true))
+    {{ ((trigger.slots | default({})).players | default('', true))
        | regex_replace('(?i)(^| )((und|and|y|et|en|&) )?((the|a|an|der|den|dem|ein|einen|el|un|le|de|een|het) )?bot$', '')
        | trim }}
-  bot: "{{ trigger.sentence is search('(^|[^a-z])bot[^a-z]*$', ignorecase=True) }}"
+  bot: "{{ (trigger.sentence | default('')) is search('(^|[^a-z])bot[^a-z]*$', ignorecase=True) }}"
 
 actions:
+  - alias: Assist starts this automation, "Run actions" of Home Assistant only says how
+    if: "{{ trigger.sentence is not defined }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: "🎯 HomeDarts: start a game by voice"
+          message: 'Say it to Assist, or type it there, for example: "Start 501 for Alex".'
+          notification_id: homedarts_start_game_by_voice
+      - stop: No sentence of Assist
   - choose:
       - conditions: "{{ trigger.id == 'rematch' }}"
         sequence:

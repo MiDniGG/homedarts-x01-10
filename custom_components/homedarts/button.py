@@ -52,6 +52,7 @@ async def async_setup_entry(
         entities.extend(
             AutodartsButton(board, key) for key in BUTTONS if key not in unsupported
         )
+        entities.append(AutodartsDetectionRestart(board))
     entities.extend(
         (
             AutodartsTrainingReset(coordinator),
@@ -93,6 +94,19 @@ class AutodartsButton(AutodartsBoardEntity, ButtonEntity):
         await self.coordinator.async_action(
             lambda: self.coordinator.client.command(self._command)
         )
+
+
+class AutodartsDetectionRestart(AutodartsBoardEntity, ButtonEntity):
+    """Stop the detection and start it again, for a board that waits for a takeout or
+    sees a hand all the time, which a reset doesn't clear."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: AutodartsLocalCoordinator) -> None:
+        super().__init__(coordinator, "restart_detection")
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_restart_detection()
 
 
 class AutodartsCameraCalibration(AutodartsBoardEntity, ButtonEntity):

@@ -64,8 +64,13 @@ MOTION_SILENCE_SECONDS = 2
 # The quick reads of Board Manager 2.1 report the frame rates and the load as often
 # as those reads, which a timer may start a second early.
 TELEMETRY_SECONDS = 8
-# A board that stays away, for example while its PC is off, is asked less often.
+# A board that is away, for example without its Wi-Fi, is asked every second, so that
+# darts count again right after it is back; one that stays away longer, for example
+# while its PC is off, less often.
+AWAY_POLL_INTERVAL = timedelta(seconds=1)
 OFFLINE_POLL_INTERVAL = timedelta(seconds=15)
+OFFLINE_AFTER_SECONDS = 600
+# So is one that answers, but not as this board, after so many reads.
 OFFLINE_AFTER_FAILURES = 10
 # Failed polls in a row that keep the last values, like a short Wi-Fi hiccup.
 TOLERATED_FAILURES = 2
@@ -134,6 +139,7 @@ EVENT_TYPES = [
     "leg_won",
     "match_won",
     "match_drawn",
+    "leg_tied",
     "turn_changed",
     "game_started",
     "game_ended",
@@ -146,6 +152,7 @@ EVENT_TYPES = [
     "bull_off_won",
     "weekly_report",
     "achievement_unlocked",
+    "form_improved",
     *TOURNAMENT_EVENTS,
     "visit_undone",
     "player_left",
@@ -244,6 +251,8 @@ class ConnectionStats:
     last_error: str | None = None
     last_success: datetime | None = None
     offline_since: float | None = None
+    # Realtime messages since the last read that failed, see _poll_succeeded.
+    heard: bool = False
     poll_seconds: float | None = None
     connects: int = 0
     stream_failures: int = 0
@@ -496,6 +505,15 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
             _LOGGER.info("Realtime events from the Board Manager are available again")
 
     def _poll_interval(self) -> timedelta:
+        connection = self.connection
+        if self.client.away and connection.failures > TOLERATED_FAILURES:
+            assert connection.offline_since is not None
+            away = time.monotonic() - connection.offline_since
+            return (
+                AWAY_POLL_INTERVAL
+                if away < OFFLINE_AFTER_SECONDS
+                else OFFLINE_POLL_INTERVAL
+            )
         if self.client.interface_2_1 and self.stream_connected:
             # While Board Manager 2.1 sends its motion on the socket, the read only
             # reconciles. Without those frames only /api/system reports the motion, so
@@ -514,7 +532,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
                 if self.board_manager_2
                 else STREAM_POLL_INTERVAL
             )
-        if self.connection.failures >= OFFLINE_AFTER_FAILURES:
+        if connection.failures >= OFFLINE_AFTER_FAILURES:
             return OFFLINE_POLL_INTERVAL
         return POLL_INTERVAL
 
@@ -563,6 +581,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
             or self._shutting_down
         ):
             return
+        self.connection.heard = True
         if kind == "vantage":
             self._receive_motion_frame(payload)
             return
@@ -1255,9 +1274,11 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         if not self._identity_valid:
             # Notifications are ignored meanwhile, so darts may be missed.
             self._suspend_tracking()
+            self.client.away = False
             self._offline("wrong board")
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="wrong_board")
-        self._poll_succeeded()
+        if self._poll_succeeded():
+            await self.client.renew_socket()
         if config is not None:
             # A failed read keeps the last settings instead of hiding controls.
             self._settings = config
@@ -1334,12 +1355,17 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         connection = self.connection
         connection.failures += 1
         connection.last_error = error
+        connection.heard = False
         if connection.offline_since is None:
             connection.offline_since = time.monotonic()
 
     def _poll_failed(self, error: AutodartsApiError) -> dict[str, Any]:
         """Keep the last values through a short hiccup; then the board is offline."""
         self._offline(_error_name(error))
+        # A board that refuses or that answers something unknown is there.
+        self.client.away = not isinstance(
+            error, AutodartsLocalAuthError | AutodartsProtocolError
+        )
         if isinstance(error, AutodartsLocalAuthError) and not self._access_denied:
             _LOGGER.warning(
                 "Board Manager at %s refused access (HTTP 401 or 403); it "
@@ -1377,11 +1403,15 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
         return dict(self.data or {})
 
     @callback
-    def _poll_succeeded(self) -> None:
+    def _poll_succeeded(self) -> bool:
+        """The board answered; whether it was away and its socket stayed silent since,
+        so that a new one takes its place."""
         connection = self.connection
-        if connection.failures and not self.stream_connected:
+        renew = self.client.away and self.stream_connected and not connection.heard
+        if connection.failures and (renew or not self.stream_connected):
             # The board is back: reconnect realtime events now, not after a back-off.
             self._reconnect_now.set()
+        self.client.away = False
         connection.failures = 0
         connection.offline_since = None
         connection.last_success = dt_util.utcnow()
@@ -1389,6 +1419,7 @@ class AutodartsLocalCoordinator(AutodartsGamesCoordinator):
             self._access_denied = False
             self._report_access()
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id("board_moved"))
+        return renew
 
     def diagnostics(self) -> dict[str, Any]:
         """How the connection went, without addresses, messages or secrets."""

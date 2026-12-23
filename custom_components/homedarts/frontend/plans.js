@@ -5,7 +5,8 @@
 
 import { hasOwn } from "./older-browsers.js";
 import { escapeHtml, fill, formatter, language } from "./texts.js";
-import { DRILLS } from "./games.js";
+import { DRILLS, ENDLESS_DRILLS } from "./games.js";
+import { weakestText } from "./form.js";
 
 // Training plans ------------------------------------------------------------------
 
@@ -15,17 +16,18 @@ const PLAN_PRESETS = {
   doubles_day: "plan_doubles_day",
   checkout_day: "plan_checkout_day",
   jdc_week: "plan_jdc_week",
+  weak_spot: "plan_weak_spot",
 };
 
 // The offer starts a game, so it follows the options of the new game screen:
 // none with the screen off, and only games the screen offers.
-export function offeredPlan(offer, config) {
-  if (config.lobby === false || !offer) return null;
+export function offeredPlan(offers, config) {
+  if (config.lobby === false) return null;
   const wanted = Array.isArray(config.lobby_games) && config.lobby_games.length ? config.lobby_games.map(String) : null;
-  return !wanted || offer.drills.every((drill) => wanted.includes(drill)) ? offer : null;
+  return offers.find((offer) => !wanted || offer.drills.every((drill) => wanted.includes(drill))) ?? null;
 }
 
-const planName = (plan, ui) => (hasOwn(PLAN_PRESETS, plan.key) ? ui.t(PLAN_PRESETS[plan.key]) : plan.name);
+export const planName = (plan, ui) => (hasOwn(PLAN_PRESETS, plan.key) ? ui.t(PLAN_PRESETS[plan.key]) : plan.name);
 
 // "Step 2 of 4: Bob's 27".
 export const planTitle = (plan, ui) =>
@@ -50,15 +52,21 @@ export function planButtons(ui, confirm) {
   return `<div class="plan-buttons">${button("skip", "plan_skip")}${button("stop", "plan_stop")}</div>`;
 }
 
-// One tap starts the plan of the day; the games of the plan say what it is.
+// One tap starts the plan of the day, whose games say what it is, or the training for the
+// weakest skill of a player, with the reason.
 export function planOfferHtml(offer, ui) {
   if (!offer) return "";
-  const label = fill(ui.t(offer.done ? "plan_done" : "plan_of_the_day"), { name: planName(offer, ui) });
-  const games = offer.drills.map((drill) => ui.t(`drill_${drill}`)).join(" · ");
+  const label = offer.skill
+    ? [offer.player, fill(ui.t("form_next"), { skill: ui.t(`skill_${offer.skill}`) })].filter(Boolean).join(" · ")
+    : fill(ui.t(offer.done ? "plan_done" : "plan_of_the_day"), { name: planName(offer, ui) });
+  const line = offer.skill
+    ? weakestText(offer.level, offer.best, ui)
+    : offer.drills.map((drill) => ui.t(`drill_${drill}`)).join(" · ");
   return (
-    `<button type="button" class="plan-offer" data-plan="start" data-value="${escapeHtml(offer.key)}" data-focus="plan:start">` +
+    `<button type="button" class="plan-offer" data-plan="start"` +
+    ` data-value="${escapeHtml(offer.key)}" data-player="${escapeHtml(offer.player ?? "")}" data-focus="plan:start">` +
     `<span class="plan-offer-name">${escapeHtml(label)}</span>` +
-    `<span class="plan-offer-games">${escapeHtml(games)}</span></button>`
+    `<span class="plan-offer-games">${escapeHtml(line)}</span></button>`
   );
 }
 
@@ -67,10 +75,9 @@ export function planOfferHtml(offer, ui) {
 // The limits of own plans, until the integration tells them with the plans.
 export const PLAN_LIMITS = { plans: 20, steps: 12, name: 40, darts: 1000, rounds: 300 };
 const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-// What ends a step: a number of darts or visits, or the end of its game, which these
-// two training games never reach.
+// What ends a step: a number of darts or visits, or the end of its game, which two of the
+// training games never reach.
 const PLAN_ENDS = ["darts", "rounds", "finished"];
-const ENDLESS_DRILLS = ["checkout", "checkout_121"];
 // A new step, and the number a limit starts with.
 const NEW_STEP = { drill: "around_the_clock", end: "darts", amount: "30" };
 const NEW_AMOUNT = { darts: "30", rounds: "10" };

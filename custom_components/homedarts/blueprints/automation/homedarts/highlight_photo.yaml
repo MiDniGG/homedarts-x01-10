@@ -213,20 +213,27 @@ triggers:
         - leg_won
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # takes a picture right now, to try the camera.
+  example:
+    attributes:
+      event_type: visit_thrown
+      score: 180
+      darts: 3
   minimum_score: !input minimum_score
   camera_entity: !input camera
   image: "/api/camera_proxy/{{ camera_entity }}"
   # In an X01 game, what comes off the score: a bust scores nothing.
   score: >-
-    {{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0)
-       if trigger.id == 'visit' else 0 }}
+    {{ (trigger.to_state | default(example)).attributes.get('scored', (trigger.to_state | default(example)).attributes.get('score')) | int(0)
+       if trigger.id | default('visit') == 'visit' else 0 }}
   checkout: >-
-    {{ trigger.to_state.attributes.get('checkout') | int(0) if trigger.id == 'checkout' else 0 }}
+    {{ (trigger.to_state | default(example)).attributes.get('checkout') | int(0) if trigger.id == 'checkout' else 0 }}
   # The player at the board: the winner of a leg, or who threw the visit.
   # Template characters leave the name: some fields, such as the message of a
   # notification, are rendered once more.
   who: >-
-    {{ (trigger.to_state.attributes.get('name') or '')
+    {{ ((trigger.to_state | default(example)).attributes.get('name') or '')
        | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
   save_photo: !input save_photo
   gallery_folder: !input gallery_folder
@@ -242,11 +249,11 @@ conditions:
   - alias: The visit reaches the score, or the leg has a checkout to show
     condition: template
     value_template: >-
-      {{ score >= minimum_score if trigger.id == 'visit' else checkout > 0 }}
+      {{ score >= minimum_score if trigger.id | default('visit') == 'visit' else checkout > 0 }}
   # The darts of the practice game's bot are not in the board to take a picture of.
   - alias: Not a visit or a leg of the bot
     condition: template
-    value_template: "{{ 'bot' not in trigger.to_state.attributes }}"
+    value_template: "{{ 'bot' not in (trigger.to_state | default(example)).attributes }}"
 
 actions:
   - delay:

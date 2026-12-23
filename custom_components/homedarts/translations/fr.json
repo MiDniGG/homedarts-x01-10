@@ -115,7 +115,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "La cible est configurée. Pour un tableau de bord prêt à l'emploi avec le tableau des scores, l'entraînement et les statistiques, ouvrez **Paramètres → Tableaux de bord → Ajouter un tableau de bord** et choisissez **HomeDarts**."
+      "default": "La cible est configurée. Pour un tableau de bord prêt à l'emploi avec le tableau des scores, l'entraînement et les statistiques, ouvrez [Paramètres → Tableaux de bord](/config/lovelace/dashboards), sélectionnez **Ajouter un tableau de bord** et choisissez **HomeDarts**."
     }
   },
   "options": {
@@ -303,6 +303,15 @@
       "favourite_double": {
         "name": "Double préféré"
       },
+      "practise_next": {
+        "name": "À travailler",
+        "state": {
+          "scoring": "Marquer",
+          "numbers": "Numéros",
+          "doubles": "Doubles",
+          "checkouts": "Checkouts"
+        }
+      },
       "online_bridge_last_event": {
         "name": "Dernier événement de la passerelle en ligne"
       },
@@ -376,6 +385,9 @@
       },
       "reset": {
         "name": "Réinitialiser la détection"
+      },
+      "restart_detection": {
+        "name": "Redémarrer la détection"
       },
       "restart": {
         "name": "Redémarrer Board Manager"
@@ -522,7 +534,8 @@
           "checkout_121": "121 checkout",
           "catch_40": "Catch 40",
           "jdc_challenge": "JDC Challenge",
-          "singles": "Entraînement aux simples"
+          "singles": "Entraînement aux simples",
+          "treble_20": "99 au triple 20"
         }
       },
       "practice_in_mode": {
@@ -748,6 +761,7 @@
               "leg_won": "Manche gagnée",
               "match_won": "Match gagné",
               "match_drawn": "Match nul",
+              "leg_tied": "Manche à égalité",
               "turn_changed": "Changement de joueur",
               "game_started": "Partie démarrée",
               "game_ended": "Partie terminée",
@@ -774,6 +788,7 @@
               "online_match_left": "En ligne\u00a0: match quitté",
               "weekly_report": "Rapport hebdomadaire",
               "achievement_unlocked": "Succès débloqué",
+              "form_improved": "En progrès",
               "visit_undone": "Volée annulée",
               "player_left": "Un joueur a quitté le match",
               "player_renamed": "Joueur renommé"
@@ -1036,11 +1051,11 @@
     "tournament_went_on": {
       "message": "{name} ne peut pas revenir\u00a0: le tournoi a continué avec ses adversaires."
     },
-    "late_round_robin": {
-      "message": "{name} n'est pas dans ce tournoi. Seul un tournoi toutes rondes accepte les joueurs qui arrivent en retard."
+    "too_late_for_tournament": {
+      "message": "{name} arrive trop tard\u00a0: il n'y a plus de place libre dans le tableau."
     },
     "tournament_full": {
-      "message": "Un tournoi toutes rondes accueille {max} joueurs au maximum."
+      "message": "Ce tournoi accueille {max} joueurs au maximum."
     },
     "no_rematch": {
       "message": "Il n'y a pas de match terminé à rejouer."
@@ -1070,7 +1085,7 @@
       "message": "Aucun plan d'entraînement n'est en cours sur cette cible."
     },
     "unknown_plan": {
-      "message": "Il n'existe aucun plan d'entraînement nommé {plan}. Utilisez warm_up, doubles_day, checkout_day, jdc_week ou le nom d'un plan personnel."
+      "message": "Il n'existe aucun plan d'entraînement nommé {plan}. Utilisez warm_up, doubles_day, checkout_day, jdc_week, weak_spot ou le nom d'un plan personnel."
     },
     "invalid_plan": {
       "message": "Ces étapes ne forment pas un plan d'entraînement. Un plan a une à douze étapes. Chaque étape nomme un jeu d'entraînement avec drill et au plus un de darts, rounds et until. L'entraînement au checkout et l'échelle 121 ont besoin de darts ou rounds."
@@ -1164,6 +1179,9 @@
     },
     "backup_merged_board": {
       "message": "La sauvegarde {file} contient des fléchettes que cette cible a déjà\u00a0: c'est une sauvegarde de cette cible, une deuxième sauvegarde d'une cible déjà fusionnée, ou une sauvegarde qui apporte une cible ou une sauvegarde déjà fusionnée ici. Fusionnées, elles compteraient deux fois. Fusionnez chaque autre cible une seule fois, ou restaurez avec remplacer."
+    },
+    "restore_unload": {
+      "message": "La sauvegarde n'a pas pu être restaurée, car la cible ne s'est pas déchargée. Redémarrez Home Assistant, puis restaurez à nouveau la sauvegarde."
     },
     "restore_failed": {
       "message": "Impossible de restaurer la sauvegarde\u00a0: {error}"
@@ -1279,6 +1297,9 @@
     "caller_bull_off_turn": {
       "message": "{name}, lancez pour le bull"
     },
+    "caller_leg_tied": {
+      "message": "La manche se termine à égalité. Elle est rejouée."
+    },
     "caller_bull_off": {
       "message": "{name} commence. Game on\u00a0!"
     },
@@ -1350,6 +1371,27 @@
     },
     "report_plans": {
       "message": "{count} plans d'entraînement terminés."
+    },
+    "form_better": {
+      "message": "{name} progresse\u00a0: {skills}."
+    },
+    "form_better_alone": {
+      "message": "En progrès\u00a0: {skills}."
+    },
+    "form_next": {
+      "message": "À travailler\u00a0: {skill}."
+    },
+    "skill_scoring": {
+      "message": "marquer"
+    },
+    "skill_numbers": {
+      "message": "toucher un numéro"
+    },
+    "skill_doubles": {
+      "message": "doubles"
+    },
+    "skill_checkouts": {
+      "message": "checkouts"
     },
     "training_summary": {
       "message": "{darts} fléchettes, moyenne 3 fléchettes {average}, meilleure volée {highest}."
@@ -2036,7 +2078,7 @@
     },
     "join_tournament": {
       "name": "Rejoindre le tournoi",
-      "description": "Fait entrer un joueur dans le tournoi en cours\u00a0: celui qui l'avait quitté revient, avec les matchs attribués à ses adversaires, tant qu'aucun de ces résultats n'a mené à un match déjà commencé\u00a0; tout autre joueur rejoint en retard un tournoi toutes rondes et rencontre tous les autres.",
+      "description": "Fait entrer un joueur dans le tournoi en cours\u00a0: celui qui l'avait quitté revient, avec les matchs attribués à ses adversaires, tant qu'aucun de ces résultats n'a mené à un match déjà commencé\u00a0; tout autre joueur arrive en retard et rencontre tous les joueurs de la poule\u00a0; dans un tableau, il affronte un joueur exempt ou quelqu'un qui n'a pas encore commencé.",
       "fields": {
         "config_entry_id": {
           "name": "Cible",
@@ -2210,7 +2252,8 @@
         "checkout_121": "121 checkout",
         "catch_40": "Catch 40",
         "jdc_challenge": "JDC Challenge",
-        "singles": "Entraînement aux simples"
+        "singles": "Entraînement aux simples",
+        "treble_20": "99 au triple 20"
       }
     },
     "world_order": {
@@ -2267,7 +2310,8 @@
         "warm_up": "Échauffement 15 minutes",
         "doubles_day": "Journée des doubles",
         "checkout_day": "Journée des checkouts",
-        "jdc_week": "Semaine JDC"
+        "jdc_week": "Semaine JDC",
+        "weak_spot": "Point faible"
       }
     }
   }

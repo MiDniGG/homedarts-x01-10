@@ -17,6 +17,7 @@ start_plan:
             - doubles_day
             - checkout_day
             - jdc_week
+            - weak_spot
     name:
       required: false
       example: Tuesday doubles
@@ -110,6 +111,7 @@ start_game:
             - catch_40
             - jdc_challenge
             - singles
+            - treble_20
     players:
       required: false
       example: '["Dennis", "Lea"]'

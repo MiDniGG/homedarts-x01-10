@@ -70,8 +70,16 @@ blueprint:
         alert_actions:
           name: Alert actions
           description: >-
-            For example a notification to your phone. `problem` is `offline`,
-            `cameras` or `calibration`.
+            How you are told, for example the action
+            `notify.mobile_app_your_phone`. `problem` is `offline`, `cameras`
+            or `calibration`, and `sensor` the entity that tells it. By
+            default, a notification in Home Assistant.
+          default:
+            - action: persistent_notification.create
+              data:
+                title: "🎯"
+                message: "{{ state_attr(sensor, 'friendly_name') }}: {{ state_translated(sensor) }}"
+                notification_id: homedarts_board_alert
           selector:
             action: {}
         recovery_actions:
@@ -141,8 +149,11 @@ variables:
   grace_seconds: >-
     {{ (grace_period.days | default(0)) * 86400 + (grace_period.hours | default(0)) * 3600
     + (grace_period.minutes | default(0)) * 60 + (grace_period.seconds | default(0)) }}
-  problem: "{{ trigger.id | replace('_recovered', '') }}"
-  recovered: "{{ trigger.id.endswith('_recovered') }}"
+  # "Run actions" of Home Assistant has no problem: the alert is that of a board that is
+  # offline, to see how it arrives.
+  problem: "{{ trigger.id | default('offline') | replace('_recovered', '') }}"
+  recovered: "{{ (trigger.id | default('')).endswith('_recovered') }}"
+  sensor: "{{ {'cameras': camera_problem, 'calibration': calibration_problem}.get(problem, connection) }}"
   # The problems a start forgot: every problem at the start of Home Assistant.
   # A reload, which also comes when another automation is saved, only forgets
   # the problems of this automation when it was saved: those that started
@@ -151,7 +162,7 @@ variables:
   # for; unless an earlier reload took care of them already.
   forgotten: >-
     {%- set found = namespace(problems=[]) %}
-    {%- if trigger.id == 'startup' %}
+    {%- if trigger.id | default('') == 'startup' %}
       {%- set setup = as_timestamp(this.last_changed) %}
       {%- set ran = this.attributes.get('last_triggered') %}
       {%- set watched = [('offline', connection, 'off'), ('cameras', camera_problem, 'on')]
@@ -180,12 +191,7 @@ conditions:
 
 actions:
   - choose:
-      - conditions:
-          - condition: trigger
-            id:
-              - offline
-              - cameras
-              - calibration
+      - conditions: "{{ trigger.id | default('offline') in ['offline', 'cameras', 'calibration'] }}"
         sequence: !input alert_actions
       - conditions:
           - condition: trigger
@@ -218,4 +224,5 @@ actions:
                   then:
                     - variables:
                         problem: "{{ repeat.item.problem }}"
+                        sensor: "{{ repeat.item.entity }}"
                     - sequence: !input alert_actions

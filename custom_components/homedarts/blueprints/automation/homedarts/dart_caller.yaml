@@ -162,22 +162,30 @@ triggers:
         - dart_detected
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # calls a 180, to try the speakers. A number is a word in every language.
+  example:
+    attributes:
+      event_type: visit_thrown
+      score: 180
+      darts: 3
+      call: "180"
   # Read from the triggering state: the next event may already have replaced it.
-  kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
+  kind: "{{ (trigger.to_state | default(example)).attributes.get('event_type', '') }}"
   # In an X01 game, what comes off the score: a bust scores nothing.
-  score: "{{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0) }}"
-  darts: "{{ trigger.to_state.attributes.get('darts') | int(0) }}"
-  segments: "{{ trigger.to_state.attributes.get('segments') | default([], true) }}"
-  segment: "{{ trigger.to_state.attributes.get('segment') | default('', true) }}"
-  dart_score: "{{ trigger.to_state.attributes.get('score') | int(0) }}"
-  dart_index: "{{ trigger.to_state.attributes.get('dart_index') | int(0) }}"
-  game: "{{ trigger.to_state.attributes.get('game') }}"
+  score: "{{ (trigger.to_state | default(example)).attributes.get('scored', (trigger.to_state | default(example)).attributes.get('score')) | int(0) }}"
+  darts: "{{ (trigger.to_state | default(example)).attributes.get('darts') | int(0) }}"
+  segments: "{{ (trigger.to_state | default(example)).attributes.get('segments') | default([], true) }}"
+  segment: "{{ (trigger.to_state | default(example)).attributes.get('segment') | default('', true) }}"
+  dart_score: "{{ (trigger.to_state | default(example)).attributes.get('score') | int(0) }}"
+  dart_index: "{{ (trigger.to_state | default(example)).attributes.get('dart_index') | int(0) }}"
+  game: "{{ (trigger.to_state | default(example)).attributes.get('game') }}"
   # What the caller says, in the language of Home Assistant: the words the
   # integration gives the event. A caller says a bed as T20 "Treble 20", S5
   # "5" and M "Miss", and a visit of 180 "One hundred and eighty!". An older
   # version of the integration gives none; then it is English.
   call: >-
-    {% set said = trigger.to_state.attributes.get('call') %}
+    {% set said = (trigger.to_state | default(example)).attributes.get('call') %}
     {%- set bed = segment | string %}
     {%- if said is string %}{{ said }}
     {%- elif trigger.id != 'dart' %}{{ 'One hundred and eighty!' if score == 180 else (score if score else 'No score') }}
@@ -222,7 +230,7 @@ conditions:
   - alias: A visit called with its third dart is not called again
     condition: template
     value_template: >-
-      {{ kind != 'visit_completed' or not trigger.to_state.attributes.get('thrown', false) }}
+      {{ kind != 'visit_completed' or not (trigger.to_state | default(example)).attributes.get('thrown', false) }}
   - alias: The third dart is called with its visit
     condition: template
     value_template: "{{ trigger.id != 'dart' or dart_index < 3 }}"

@@ -118,7 +118,7 @@ const CSS = `${BASE_CSS}${PAD_CSS}
   .player-score .rest { font-weight: 800; font-variant-numeric: tabular-nums; }
   .player-score .badge {
     margin-left: .3em; padding: 0 .35em; border-radius: 6px; font-size: 11px; font-weight: 600;
-    color: var(--secondary-text-color); border: 1px solid var(--divider-color, rgba(127,127,127,.4));
+    color: var(--ad-muted-text); border: 1px solid var(--divider-color, rgba(127,127,127,.4));
   }
   .cricket { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: fixed; }
   .cricket th, .cricket td { padding: 3px 6px; text-align: center; }

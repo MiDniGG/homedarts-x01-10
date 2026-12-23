@@ -103,36 +103,51 @@ triggers:
         - weekly_report
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # reports the week so far, from the "Weekly report" sensor of the board.
+  board_events: !input board_events
+  example: >-
+    {% set ns = namespace(week={}) %}
+    {%- for sensor in expand(device_entities(device_id(board_events) or ''))
+          if sensor.domain == 'sensor' and sensor.attributes.week_start is defined
+             and trigger.to_state is not defined %}
+    {%- for key in ['visits', 'sessions', 'training_minutes', 'average', 'highest_visit',
+                    'scores_180', 'checkout_rate', 'streak', 'title', 'summary'] %}
+    {%- set ns.week = dict(ns.week, **{key: sensor.attributes.get(key)}) %}
+    {%- endfor %}
+    {%- set ns.week = dict(ns.week, darts=sensor.state | int(0)) %}
+    {%- endfor %}
+    {{- {'attributes': ns.week} }}
   minimum_darts: !input minimum_darts
   # Read from the triggering state: the next event may already have replaced it.
-  darts: "{{ trigger.to_state.attributes.get('darts') | int(0) }}"
-  visits: "{{ trigger.to_state.attributes.get('visits') | int(0) }}"
-  sessions: "{{ trigger.to_state.attributes.get('sessions') | int(0) }}"
-  training_minutes: "{{ trigger.to_state.attributes.get('training_minutes') | int(0) }}"
+  darts: "{{ (trigger.to_state | default(example)).attributes.get('darts') | int(0) }}"
+  visits: "{{ (trigger.to_state | default(example)).attributes.get('visits') | int(0) }}"
+  sessions: "{{ (trigger.to_state | default(example)).attributes.get('sessions') | int(0) }}"
+  training_minutes: "{{ (trigger.to_state | default(example)).attributes.get('training_minutes') | int(0) }}"
   average: >-
-    {% set value = trigger.to_state.attributes.get('average') %}
+    {% set value = (trigger.to_state | default(example)).attributes.get('average') %}
     {{- none if value is none else value | float(0) | round(1) }}
   average_change: >-
-    {% set value = trigger.to_state.attributes.get('average_change') %}
+    {% set value = (trigger.to_state | default(example)).attributes.get('average_change') %}
     {{- none if value is none else value | float(0) | round(1) }}
-  highest_visit: "{{ trigger.to_state.attributes.get('highest_visit') | int(0) }}"
-  scores_180: "{{ trigger.to_state.attributes.get('scores_180') | int(0) }}"
+  highest_visit: "{{ (trigger.to_state | default(example)).attributes.get('highest_visit') | int(0) }}"
+  scores_180: "{{ (trigger.to_state | default(example)).attributes.get('scores_180') | int(0) }}"
   checkout_rate: >-
-    {% set value = trigger.to_state.attributes.get('checkout_rate') %}
+    {% set value = (trigger.to_state | default(example)).attributes.get('checkout_rate') %}
     {{- none if value is none else value | float(0) | round(1) }}
-  legs: "{{ trigger.to_state.attributes.get('legs') | int(0) }}"
-  matches: "{{ trigger.to_state.attributes.get('matches') | int(0) }}"
-  streak: "{{ trigger.to_state.attributes.get('streak') | int(0) }}"
-  daily_goals: "{{ trigger.to_state.attributes.get('daily_goals') | int(0) }}"
-  personal_bests: "{{ trigger.to_state.attributes.get('personal_bests') | default([], true) | count }}"
-  week_start: "{{ trigger.to_state.attributes.get('week_start') }}"
-  week_end: "{{ trigger.to_state.attributes.get('week_end') }}"
+  legs: "{{ (trigger.to_state | default(example)).attributes.get('legs') | int(0) }}"
+  matches: "{{ (trigger.to_state | default(example)).attributes.get('matches') | int(0) }}"
+  streak: "{{ (trigger.to_state | default(example)).attributes.get('streak') | int(0) }}"
+  daily_goals: "{{ (trigger.to_state | default(example)).attributes.get('daily_goals') | int(0) }}"
+  personal_bests: "{{ (trigger.to_state | default(example)).attributes.get('personal_bests') | default([], true) | count }}"
+  week_start: "{{ (trigger.to_state | default(example)).attributes.get('week_start') }}"
+  week_end: "{{ (trigger.to_state | default(example)).attributes.get('week_end') }}"
   # The title and the summary in the language of Home Assistant, from the
   # integration. An older version of the integration gives neither; then they
   # are English.
-  week_title: "{{ trigger.to_state.attributes.get('title') or 'Your darts week' }}"
+  week_title: "{{ (trigger.to_state | default(example)).attributes.get('title') or 'Your darts week' }}"
   summary: >-
-    {% set said = trigger.to_state.attributes.get('summary') %}
+    {% set said = (trigger.to_state | default(example)).attributes.get('summary') %}
     {%- if said is string %}{{ said }}{% else %}
     {%- set change = '' if average_change is none
       else ' (' ~ ('+' if average_change > 0 else '') ~ average_change ~ ' on the week before)' %}

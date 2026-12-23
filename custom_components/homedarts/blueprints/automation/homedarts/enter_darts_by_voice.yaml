@@ -171,12 +171,12 @@ variables:
   target: "{{ dict(config_entry_id=board) if board else {} }}"
   # The player as Assist heard them, checked by the integration.
   who: >-
-    {% set player = trigger.slots.player | default('', true) | trim %}
+    {% set player = (trigger.slots | default({})).player | default('', true) | trim %}
     {{ dict(player=player) if player else {} }}
   # The bed of a dart, from the words of the sentence: S20, D16, T19, 25, BULL or MISS.
   bed: >-
-    {% set words = trigger.sentence | lower %}
-    {% set number = trigger.slots.number | default(0) | int %}
+    {% set words = (trigger.sentence | default('')) | lower %}
+    {% set number = (trigger.slots | default({})).number | default(0) | int %}
     {% if words is search('miss|fehlwurf|daneben|raté|fallo|(^| )mis( |$)') %}MISS
     {% elif words is search('single bull|outer bull|simple bull|bull simple|enkel bull|25') %}25
     {% elif words is search('bull') %}BULL
@@ -185,11 +185,20 @@ variables:
     {% else %}S{{ number }}{% endif %}
 
 actions:
+  - alias: Assist starts this automation, "Run actions" of Home Assistant only says how
+    if: "{{ trigger.sentence is not defined }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: "🎯 HomeDarts: enter darts by voice"
+          message: 'Say it to Assist, or type it there, for example: "140 points".'
+          notification_id: homedarts_enter_darts_by_voice
+      - stop: No sentence of Assist
   - choose:
       - conditions: "{{ trigger.id == 'score' }}"
         sequence:
           - action: homedarts.enter_visit
-            data: "{{ dict(score=trigger.slots.score | int) | combine(who, target) }}"
+            data: "{{ dict(score=(trigger.slots | default({})).score | int) | combine(who, target) }}"
             response_variable: result
           - set_conversation_response: "{{ result.message }}"
       - conditions: "{{ trigger.id == 'checkout' }}"
@@ -197,8 +206,8 @@ actions:
           - action: homedarts.enter_visit
             data: >-
               {{ dict(checkout=true)
-                 | combine(dict(darts=trigger.slots.darts | int)
-                           if trigger.slots.darts is defined else {}, who, target) }}
+                 | combine(dict(darts=(trigger.slots | default({})).darts | int)
+                           if (trigger.slots | default({})).darts is defined else {}, who, target) }}
             response_variable: result
           - set_conversation_response: "{{ result.message }}"
       - conditions: "{{ trigger.id == 'dart' }}"

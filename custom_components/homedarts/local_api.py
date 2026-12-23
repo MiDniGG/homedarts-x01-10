@@ -30,6 +30,10 @@ MAX_TEXT = 255
 # aiohttp has inflated it, not what was sent.
 MAX_ANSWER = 1024 * 1024
 MAX_PICTURE = 8 * 1024 * 1024
+# How long a board that was away may take to accept a connection, or to open its
+# socket. A lost packet of a new connection is sent again after a second.
+AWAY_CONNECT_SECONDS = 1.5
+AWAY_SOCKET_SECONDS = 3
 # The media types of JSON, as aiohttp accepts them for a JSON answer.
 JSON_TYPE = re.compile(r"^application/(?:[\w.+-]+?\+)?json")
 # The sockets of a board. Board Manager 2.1 sends everything of the first on the
@@ -349,6 +353,10 @@ class AutodartsLocalClient:
         # The last answer to /api/system had the shape of Board Manager 2.1, which
         # reports its motion on a socket of its own.
         self.interface_2_1 = False
+        # The board gave no answer: until it does, a connection that it doesn't take
+        # at once fails quickly, so that the next one finds the board soon after it
+        # is back, instead of an attempt that waits for its lost packets to be resent.
+        self.away = False
         # The socket that is open, and the one that was asked for when it opened.
         self.socket_path: str | None = None
         self._open_socket: aiohttp.ClientWebSocketResponse | None = None
@@ -369,7 +377,12 @@ class AutodartsLocalClient:
         try:
             async with asyncio.timeout(timeout):
                 async with open_session(self._session).request(
-                    method, f"{self.base_url}{path}", json=payload
+                    method,
+                    f"{self.base_url}{path}",
+                    json=payload,
+                    timeout=aiohttp.ClientTimeout(
+                        sock_connect=AWAY_CONNECT_SECONDS if self.away else None
+                    ),
                 ) as response:
                     if response.status in (404, 405):
                         raise AutodartsEndpointMissing(
@@ -577,11 +590,11 @@ class AutodartsLocalClient:
         return socket
 
     async def _connect(self, path: str) -> aiohttp.ClientWebSocketResponse:
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(AWAY_SOCKET_SECONDS if self.away else 10):
             return await open_session(self._session).ws_connect(
                 f"{self.base_url}{path}",
                 heartbeat=30,
-                timeout=aiohttp.ClientWSTimeout(ws_close=5),
+                timeout=aiohttp.ClientWSTimeout(ws_close=1),
                 max_msg_size=1024 * 1024,
             )
 
@@ -593,6 +606,12 @@ class AutodartsLocalClient:
         if socket is not None and self.interface_2_1 and not self._asked_second_socket:
             self._leaving_first_socket = True
             await socket.close()
+
+    async def renew_socket(self) -> None:
+        """Close the socket after an outage: the frames that were lost on it can take
+        as long again as the outage took, while a new one brings the next at once."""
+        if self._open_socket is not None:
+            await self._open_socket.close()
 
     def _event(self, message: aiohttp.WSMessage) -> tuple[str, dict[str, Any]] | None:
         """A known notification; other frames are counted and skipped."""

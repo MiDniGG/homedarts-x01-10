@@ -1,7 +1,7 @@
 """Training games on the local board, for one player; drill_match.py lets several play.
 
 Around the Clock, doubles, checkouts, Bob's 27, the 121 checkout ladder,
-Catch 40, the JDC Challenge and the singles training.
+Catch 40, the JDC Challenge, the singles training and 99 darts at the treble 20.
 
 Every game follows the darts of the current visit like the X01 game does, and
 books a visit when the darts are pulled. A finished game stays on the card
@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import random
 from abc import ABC, abstractmethod
+from collections.abc import Iterable, Iterator
 from datetime import datetime
 from typing import Any
 
 from .checkout import checkout, setup
 from .doubles import aimed_at, double_of
 from .doubles import hits as hits_double
+from .facts import Count, Fact, aim, finished
 from .moments import stamp
 from .scoring import BULL, DOUBLE, VISIT_DARTS, evaluate_visit, is_double, rate, score
 from .training import hit_key
@@ -31,6 +33,7 @@ DRILLS = (
     "catch_40",
     "jdc_challenge",
     "singles",
+    "treble_20",
 )
 RESULTS = 10
 # The targets in order: 1 to 20, then the bull.
@@ -59,6 +62,8 @@ JDC_PARTS = (6, 27)
 JDC_SHANGHAI = 100
 JDC_DOUBLE = 50
 JDC_BULL = 100
+# 99 darts at the treble 20, in visits of three.
+TREBLE_VISITS = 33
 
 
 def _count(value: object, default: int = 0) -> int:
@@ -75,6 +80,42 @@ def _double_attempts(start: int, darts: list[dict[str, Any]]) -> list[tuple[str,
             attempts.append((double, hits_double(dart, double)))
         running -= score(dart)
     return attempts
+
+
+def _done(target: str | None, hits: int, at: int | None = None) -> Fact:
+    """The game goes on to its next target after so many hits of this one: with a dart,
+    or once the visit at it is over."""
+    return Fact("target_done", {"target": target, "hits": hits}, at)
+
+
+def _way(start: int, darts: list[dict[str, Any]], index: int) -> str | None:
+    """The first bed of the checkout or the setup that the cards show before the dart
+    at this index of a visit from `start`."""
+    remaining, outcome, _ = evaluate_visit(start, darts[:index], DOUBLE)
+    if outcome:
+        return None
+    left = VISIT_DARTS - index
+    plan = None if (route := checkout(remaining, left)) else setup(remaining, left)
+    return next(iter(plan.route if plan else route), None)
+
+
+def _attempt(
+    start: int, darts: list[dict[str, Any]], goal: int, before: int, last: bool
+) -> Count:
+    """A visit of an attempt at a finish: `before` are the darts of the attempt before
+    it, and with `last` the attempt is over after it, finished or not."""
+    _, outcome, counted = evaluate_visit(start, darts, DOUBLE)
+    won = outcome == "won"
+    effects = []
+    if won or last:
+        details = {"goal": goal, "success": won, "darts": before + counted}
+        effects.append(Fact("checkout_attempt", details, counted if won else None))
+    full = VISIT_DARTS if len(darts) >= VISIT_DARTS else None
+    return Count(
+        done=counted if outcome else full,
+        bust=outcome == "bust",
+        effects=tuple(effects),
+    )
 
 
 def _results(saved: object) -> list[dict[str, Any]]:
@@ -140,6 +181,34 @@ class Drill(ABC):
         """Darts of the visit thrown at a double, and whether they hit it."""
         return []
 
+    def number_attempts(self) -> tuple[int, int]:
+        """The darts of the visit thrown at any bed of a number, and those that hit
+        it, for the form of the player, see coach."""
+        return 0, 0
+
+    def scoring_attempts(self) -> tuple[int, int]:
+        """The darts of the visit thrown for points alone, as those of an X01 leg
+        above the highest finish, and what they scored, for the form of the player."""
+        return 0, 0
+
+    def count(self, ended: bool) -> Count:
+        """What the game makes of the darts of the visit, for its facts, see facts.py;
+        with `ended`, as it counts them once they are pulled."""
+        thrown = self._thrown()
+        return Count(
+            done=VISIT_DARTS if len(thrown) >= VISIT_DARTS else None,
+            effects=tuple(self._effects(thrown, ended)),
+        )
+
+    def _effects(self, darts: list[dict[str, Any]], ended: bool) -> Iterable[Fact]:
+        """The targets that the visit completes: with a dart, or once it ended."""
+        return ()
+
+    @abstractmethod
+    def aimed(self, index: int) -> str | None:
+        """What the dart at this index of the visit was to hit before it landed, in
+        the words of facts.aim."""
+
     def finish_visit(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
         events = self._book(now) if not self.finished and self._thrown() else []
         self._visit, self._skip, self._announced = [], 0, False
@@ -191,17 +260,47 @@ class TargetDrill(Drill):
             return False
         return is_double(dart) if self.doubles else True
 
-    def _progress(self) -> tuple[int, int]:
-        """Target index and counted darts after the darts of this visit."""
-        index = self.index
-        for count, dart in enumerate(self._thrown(), 1):
+    def _progress(self, darts: int = VISIT_DARTS) -> tuple[int, int]:
+        """Target index and counted darts after the darts of this visit, or the first
+        ones of them."""
+        index, thrown = self.index, self._thrown()[:darts]
+        for count, dart in enumerate(thrown, 1):
             if index == len(TARGETS):
                 break
             if self._hit(dart, TARGETS[index]):
                 index += 1
                 if index == len(TARGETS):
                     return index, count
-        return index, len(self._thrown())
+        return index, len(thrown)
+
+    def _name(self, index: int) -> str | None:
+        """A target by its place: its number, or its double; None after the last one."""
+        if index == len(TARGETS):
+            return None
+        target = TARGETS[index]
+        return double_of(target) if self.doubles else str(target)
+
+    def _effects(self, darts: list[dict[str, Any]], ended: bool) -> Iterator[Fact]:
+        """Every target that a dart hits, and the end of the game with the last one."""
+        done = self.index
+        for at in range(1, len(darts) + 1):
+            index, thrown = self._progress(at)
+            if index > done:
+                yield _done(aim(self._name(done)), 1, at)
+                done = index
+                if index == len(TARGETS):
+                    hits = self.hits + index - self.index
+                    result = self._summary(self.darts + thrown, hits)
+                    yield Fact("drill_finished", finished(result), at)
+
+    def count(self, ended: bool) -> Count:
+        """The dart at the last target completes the visit, like the third one."""
+        count = super().count(ended)
+        index, darts = self._progress()
+        return count._replace(done=darts) if index == len(TARGETS) else count
+
+    def aimed(self, index: int) -> str | None:
+        return aim(self._name(self._progress(index)[0]))
 
     def double_attempts(self) -> list[tuple[str, bool]]:
         if not self.doubles or self.finished:
@@ -216,6 +315,12 @@ class TargetDrill(Drill):
             result.append((double, hit))
             index += int(hit)
         return result
+
+    def number_attempts(self) -> tuple[int, int]:
+        if self.doubles or self.finished:
+            return 0, 0
+        index, darts = self._progress()
+        return darts, index - self.index
 
     def _summary(self, darts: int, hits: int) -> dict[str, Any]:
         return {
@@ -259,14 +364,10 @@ class TargetDrill(Drill):
 
     def snapshot(self) -> dict[str, Any]:
         index, darts = self._progress()
-        target = None if index == len(TARGETS) else TARGETS[index]
         hits = self.hits + index - self.index
-        name = None
-        if target is not None:
-            name = double_of(target) if self.doubles else str(target)
         return {
             **super().snapshot(),
-            "target": name,
+            "target": self._name(index),
             "progress": index,
             "targets": len(TARGETS),
             "darts": self.darts + darts,
@@ -309,6 +410,14 @@ class BobsDrill(Drill):
             return []
         double = double_of(TARGETS[self.index])
         return [(double, hits_double(dart, double)) for dart in self._thrown()]
+
+    def _effects(self, darts: list[dict[str, Any]], ended: bool) -> Iterator[Fact]:
+        if ended:
+            yield _done(self.aimed(0), self._visit_hits())
+
+    def aimed(self, index: int) -> str | None:
+        """The double of the visit."""
+        return double_of(TARGETS[self.index])
 
     def _book(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
         hits = self._visit_hits()
@@ -424,6 +533,14 @@ class CheckoutDrill(Drill):
 
     def double_attempts(self) -> list[tuple[str, bool]]:
         return _double_attempts(self.start, self._thrown())
+
+    def count(self, ended: bool) -> Count:
+        last = ended and self.visits + 1 >= CHECKOUT_VISITS
+        darts = self.attempt_darts
+        return _attempt(self.start, self._thrown(), self.target, darts, last)
+
+    def aimed(self, index: int) -> str | None:
+        return _way(self.start, self._thrown(), index)
 
     def _book(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
         remaining, outcome, darts = evaluate_visit(self.start, self._thrown(), DOUBLE)
@@ -580,6 +697,16 @@ class CatchDrill(Drill):
     def double_attempts(self) -> list[tuple[str, bool]]:
         return [] if self.finished else _double_attempts(self.start, self._thrown())
 
+    def count(self, ended: bool) -> Count:
+        """An attempt at every target; the darts are those that its points count."""
+        thrown = self._thrown()
+        last = ended and self.visits + 1 >= CATCH_VISITS
+        goal = CATCH_TARGETS[self.index]
+        return _attempt(self.start, thrown, goal, self.target_darts, last)
+
+    def aimed(self, index: int) -> str | None:
+        return _way(self.start, self._thrown(), index)
+
     def _book(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
         remaining, outcome, darts = evaluate_visit(self.start, self._thrown(), DOUBLE)
         self.visits += 1
@@ -731,6 +858,27 @@ class JdcDrill(Drill):
             return []
         return [(double, hit) for _, double, hit in self._doubles()]
 
+    def _effects(self, darts: list[dict[str, Any]], ended: bool) -> Iterator[Fact]:
+        """A double takes one dart, a Shanghai number the whole visit."""
+        kind, number = JDC_STEPS[self.step]
+        if kind == "double":
+            for at, (_, double, hit) in enumerate(self._doubles(), 1):
+                yield _done(double, int(hit), at)
+        elif ended:
+            hits = sum(
+                dart["number"] == number and dart["multiplier"] > 0 for dart in darts
+            )
+            yield _done(str(number), hits)
+
+    def aimed(self, index: int) -> str | None:
+        kind, number = JDC_STEPS[self.step]
+        if kind == "shanghai":
+            return str(number)
+        doubles = self._doubles()
+        step = self.step + min(index, len(doubles))
+        kind, number = JDC_STEPS[step]
+        return double_of(number) if kind == "double" else None
+
     def _book(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
         shanghai = JDC_STEPS[self.step][0] == "shanghai"
         step, self.parts, darts = self._play()
@@ -817,6 +965,17 @@ class SinglesDrill(Drill):
         ]
         return sum(hits), len(hits)
 
+    def number_attempts(self) -> tuple[int, int]:
+        return (0, 0) if self.finished else (len(self._thrown()), self._scored()[1])
+
+    def _effects(self, darts: list[dict[str, Any]], ended: bool) -> Iterator[Fact]:
+        if ended:
+            yield _done(self.aimed(0), self._scored()[1])
+
+    def aimed(self, index: int) -> str | None:
+        """The number of the visit."""
+        return aim(str(TARGETS[self.index]))
+
     def _book(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
         points, hits = self._scored()
         self.score += points
@@ -868,6 +1027,95 @@ class SinglesDrill(Drill):
         }
 
 
+class TrebleDrill(Drill):
+    """99 at treble 20: 33 visits at the treble 20, for points.
+
+    Every dart counts what its bed is worth, as in the scoring of a leg, so the
+    points per dart times three are the 3-dart average of somebody's scoring. A
+    visit counts as one of the 33 also where the board missed a dart of it.
+    """
+
+    kind = "treble_20"
+
+    def __init__(self) -> None:
+        self.index = 0
+        self.score = 0
+        self.darts = 0
+        self.hits = 0
+        super().__init__()
+
+    def reset(self, on_board: int = 0) -> None:
+        super().reset(on_board)
+        self.index, self.score, self.darts, self.hits = 0, 0, 0, 0
+
+    def _scored(self) -> tuple[int, int]:
+        """The points of the visit and its trebles 20."""
+        thrown = self._thrown()
+        trebles = sum(hit_key(dart) == "T20" for dart in thrown)
+        return sum(score(dart) for dart in thrown), trebles
+
+    def scoring_attempts(self) -> tuple[int, int]:
+        return (0, 0) if self.finished else (len(self._thrown()), self._scored()[0])
+
+    def aimed(self, index: int) -> str | None:
+        """Always the treble 20, so no visit completes a target."""
+        return "T20"
+
+    def _totals(self, points: int, darts: int, hits: int) -> dict[str, Any]:
+        return {
+            "score": points,
+            "darts": darts,
+            "hits": hits,
+            "hit_rate": rate(hits, darts),
+            "average": round(3 * points / darts, 2) if darts else None,
+        }
+
+    def _book(self, now: datetime) -> list[tuple[str, dict[str, Any]]]:
+        points, hits = self._scored()
+        self.score += points
+        self.hits += hits
+        self.darts += len(self._thrown())
+        self.index += 1
+        if self.index < TREBLE_VISITS:
+            return []
+        self.finished = True
+        result = {
+            "drill": self.kind,
+            **self._totals(self.score, self.darts, self.hits),
+        }
+        self._record(result, now)
+        return [("drill_finished", result)]
+
+    def restore(self, saved: dict[str, Any]) -> None:
+        super().restore(saved)
+        last = TREBLE_VISITS if self.finished else TREBLE_VISITS - 1
+        self.index = min(_count(saved.get("index")), last)
+        self.darts = min(_count(saved.get("darts")), VISIT_DARTS * self.index)
+        self.hits = min(_count(saved.get("hits")), self.darts)
+        self.score = min(_count(saved.get("score")), 60 * self.darts)
+
+    def stored(self) -> dict[str, Any]:
+        return {
+            **super().stored(),
+            "index": self.index,
+            "score": self.score,
+            "darts": self.darts,
+            "hits": self.hits,
+        }
+
+    def snapshot(self) -> dict[str, Any]:
+        points, hits = (0, 0) if self.finished else self._scored()
+        darts = self.darts + (0 if self.finished else len(self._thrown()))
+        return {
+            **super().snapshot(),
+            "target": None if self.finished else "T20",
+            "progress": self.index,
+            "targets": TREBLE_VISITS,
+            **self._totals(self.score + points, darts, self.hits + hits),
+            "best": max(self._values("score"), default=None),
+        }
+
+
 # The training games that need nothing to start with.
 DRILL_RULES: dict[str, type[Drill]] = {
     "bobs_27": BobsDrill,
@@ -875,6 +1123,7 @@ DRILL_RULES: dict[str, type[Drill]] = {
     "catch_40": CatchDrill,
     "jdc_challenge": JdcDrill,
     "singles": SinglesDrill,
+    "treble_20": TrebleDrill,
 }
 
 

@@ -44,6 +44,8 @@ export const DEFAULTS = {
 export const TRAINING_DEFAULTS = {
   mode: "beds",
   board_style: "muted",
+  show_form: true,
+  scoreboard_path: "",
   show_heatmap: true,
   show_stats: true,
   show_bests: true,
@@ -129,8 +131,20 @@ export const SCOREBOARD_DEFAULTS = {
   idle_interval: 10,
   show_summary: true,
   summary_seconds: 0,
-  // Confetti and a glow for a 180, a ton, nine marks, a game shot and the match.
-  celebrations: true,
+  // The big moments: a film of the user where there is one, else confetti and a glow for a
+  // 180, a ton, nine marks, a game shot and the match. `celebrations: false` of earlier
+  // releases is "off".
+  moments: "full",
+  // How much each kind of moment may show, as { fails: "off" }, see showtime.js.
+  moment_rules: {},
+  moments_screen: true,
+  moments_sound: true,
+  // A heartbeat around the scoreboard before a dart that can win the leg, the set or the match.
+  tension: false,
+  // The clip that a camera records of a highlight, once more in the next break.
+  replay: false,
+  // A second screen, which shows nothing but the big moments.
+  show_only: false,
   // A tap on a dart of the visit corrects it; the keypad enters darts by hand
   // while Practice manual entry is on, and on a dartboard without Autodarts.
   corrections: true,
@@ -165,6 +179,7 @@ const BOARD_KEYS = {
   start: "button.start",
   stop: "button.stop",
   reset: "button.reset",
+  restartDetection: "button.restart_detection",
   calibrate: "button.calibrate",
 };
 
@@ -216,6 +231,9 @@ export const TRAINING_KEYS = {
   today: "sensor.darts_today",
   bests: "sensor.personal_best",
   profiles: "sensor.player_profiles",
+  // The form of who practised alone last, and whether a game is on the board.
+  form: "sensor.practise_next",
+  game: "select.practice_game",
 };
 
 export const STATUS_KEYS = {

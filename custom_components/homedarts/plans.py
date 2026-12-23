@@ -165,24 +165,28 @@ PRESET_NAMES = {
         "doubles_day": "Doppel-Tag",
         "checkout_day": "Checkout-Tag",
         "jdc_week": "JDC-Woche",
+        "weak_spot": "Schwachstelle",
     },
     "nl": {
         "warm_up": "Opwarmen 15 minuten",
         "doubles_day": "Dubbelsdag",
         "checkout_day": "Checkoutdag",
         "jdc_week": "JDC-week",
+        "weak_spot": "Zwakke plek",
     },
     "fr": {
         "warm_up": "Échauffement 15 minutes",
         "doubles_day": "Journée des doubles",
         "checkout_day": "Journée des checkouts",
         "jdc_week": "Semaine JDC",
+        "weak_spot": "Point faible",
     },
     "es": {
         "warm_up": "Calentamiento 15 minutos",
         "doubles_day": "Día de dobles",
         "checkout_day": "Día de checkouts",
         "jdc_week": "Semana JDC",
+        "weak_spot": "Punto débil",
     },
 }
 # The plan of the day, from Monday to Sunday.
@@ -400,17 +404,24 @@ class PlanRunner:
     def today(self) -> Plan:
         """The plan of the day: an own plan that names this weekday, or else the
         rotation of the plans that come with the integration."""
+        return self.own_day() or PRESETS[ROTATION[self.day.weekday()]]
+
+    def own_day(self) -> Plan | None:
+        """The own plan that names this weekday, if there is one."""
         weekday = self.day.weekday()
-        for plan in self.custom:
-            if weekday in plan.weekdays:
-                return plan
-        return PRESETS[ROTATION[weekday]]
+        return next((plan for plan in self.custom if weekday in plan.weekdays), None)
+
+    def is_done(self, key: str) -> bool:
+        """Whether a plan was played to its end today."""
+        return self.done_day == self.day.isoformat() and key in self.done
 
     def find(self, name: str) -> Plan | None:
         """A plan that comes with the integration by its key, or an own plan by
         its name in any case."""
-        if name in PRESETS:
-            return PRESETS[name]
+        return PRESETS[name] if name in PRESETS else self.own(name)
+
+    def own(self, name: str) -> Plan | None:
+        """An own plan by its name in any case."""
         wanted = name.strip().casefold()
         return next(
             (plan for plan in self.custom if plan.key.casefold() == wanted), None
@@ -617,7 +628,7 @@ class PlanRunner:
             "plan": plan.key,
             "name": plan.name,
             "drills": [step.drill for step in plan.steps],
-            "done": self.done_day == self.day.isoformat() and plan.key in self.done,
+            "done": self.is_done(plan.key),
         }
 
     def stored(self) -> dict[str, Any]:

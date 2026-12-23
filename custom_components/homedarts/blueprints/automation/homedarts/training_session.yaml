@@ -106,13 +106,19 @@ max: 5
 max_exceeded: silent
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # does what it does when a session starts.
+  example:
+    attributes:
+      event_type: session_started
+      reason: manual
   detection: !input detection
   calibration: !input calibration
   run_for_new_session: !input run_for_new_session
-  reason: "{{ trigger.to_state.attributes.get('reason') or '' }}"
-  darts: "{{ trigger.to_state.attributes.get('darts') | int(0) }}"
-  average: "{{ trigger.to_state.attributes.get('average') }}"
-  duration_minutes: "{{ trigger.to_state.attributes.get('duration_minutes') | float(0) }}"
+  reason: "{{ (trigger.to_state | default(example)).attributes.get('reason') or '' }}"
+  darts: "{{ (trigger.to_state | default(example)).attributes.get('darts') | int(0) }}"
+  average: "{{ (trigger.to_state | default(example)).attributes.get('average') }}"
+  duration_minutes: "{{ (trigger.to_state | default(example)).attributes.get('duration_minutes') | float(0) }}"
 
 triggers:
   - trigger: event.received
@@ -138,8 +144,8 @@ conditions:
 actions:
   - choose:
       - conditions:
-          - condition: trigger
-            id: started
+          - condition: template
+            value_template: "{{ trigger.id | default('started') == 'started' }}"
         sequence:
           - sequence: !input session_started
             continue_on_error: true

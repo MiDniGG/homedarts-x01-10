@@ -18,6 +18,13 @@ const TOURNAMENT_PLAYERS = {
   groups_knockout: [6, 32],
 };
 export const tournamentPlayers = (format) => TOURNAMENT_PLAYERS[format];
+// How a player who comes late joins a tournament of every format.
+export const LATE_HINTS = {
+  round_robin: "tournament_join_hint",
+  knockout: "tournament_join_bracket",
+  double_knockout: "tournament_join_bracket",
+  groups_knockout: "tournament_join_groups",
+};
 // Two to eight groups of three to eight players, of which one to four go on into
 // the knockout; without a number, groups of about four players and two go on.
 export const GROUP_LIMITS = { groups: [2, 8], size: [3, 8], advance: 4, about: 4, through: 2 };

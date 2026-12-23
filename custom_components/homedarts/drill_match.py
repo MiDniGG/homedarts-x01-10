@@ -19,12 +19,13 @@ from .drills import (
     CHECKOUT_SCORES,
     JDC_STEPS,
     TARGETS,
+    TREBLE_VISITS,
     CheckoutDrill,
     Drill,
     make_drill,
 )
-from .party import MISSES, PartyGame, Visit
-from .scoring import BULL
+from .party import MISSES, PartyGame, Visit, bed
+from .scoring import BULL, SCORE_BEDS, is_double, score
 
 # The checkout training and the 121 ladder never end by themselves: in a match,
 # everybody plays this many targets.
@@ -41,6 +42,7 @@ MATCH_TARGETS = {
     "catch_40": len(CATCH_TARGETS),
     "jdc_challenge": len(JDC_STEPS),
     "singles": len(TARGETS),
+    "treble_20": TREBLE_VISITS,
 }
 # A result of a drill keeps when it ended, which nobody reads in a match.
 UNDATED = datetime(1970, 1, 1, tzinfo=UTC)
@@ -64,6 +66,8 @@ class DrillMatch(PartyGame):
         self.kind = kind
         self.race = kind in RACES
         self.targets = MATCH_TARGETS[kind]
+        # The targets done, the finishes and the step of the ladder are no points.
+        self.counts_points = not self.race and kind not in ATTEMPT_DRILLS
         self.rng = random.Random()
         super().__init__(players)
 
@@ -145,6 +149,10 @@ class DrillMatch(PartyGame):
         won = player if shown["progress"] == self.targets else None
         return Visit(points, won, darts=thrown, progress=progress, drill=shown)
 
+    def booked(self, player: int, darts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """A player who passes without a dart plays three misses."""
+        return darts or MISSES
+
     def book(self, player: int, darts: list[dict[str, Any]]) -> Visit:
         result = self.visit(player, darts)
         self.turns += 1
@@ -153,8 +161,7 @@ class DrillMatch(PartyGame):
             result.won = self._shoot(darts)
             return result
         drill = self.drills[player]
-        # A player who passes without a dart plays three misses.
-        drill.track(darts or MISSES)
+        drill.track(self.booked(player, darts))
         booked = drill.finish_visit(UNDATED)
         self._count()
         result.points = list(self.points)
@@ -215,6 +222,42 @@ class DrillMatch(PartyGame):
         ]
         best = max(self._rank(player) for player in order)
         return [player for player in order if self._rank(player) == best]
+
+    # -- what the next dart can decide -------------------------------------------
+
+    def deciding(
+        self, player: int, darts: list[dict[str, Any]]
+    ) -> list[dict[str, int]]:
+        """The last target of a race is the bull; the other games end with a visit,
+        see closing."""
+        return [bed(BULL, ring) for ring in (1, 2)] if self.race else []
+
+    def best(self) -> dict[str, int]:
+        """The bed that brings the most in a tie, which is thrown at the bull."""
+        return bed(BULL, 2)
+
+    def closing(self, player: int, darts: list[dict[str, Any]]) -> list[dict[str, int]]:
+        """The beds worth a look for the last dart of a game that is no race: only
+        once the others are done, the finishes of what is left, the best beds of the
+        last targets, and a miss, after which a lead can be enough."""
+        if not all(self.done(seat) for seat in range(self.players) if seat != player):
+            return []
+        shown = self.live(player, darts).snapshot()
+        left, target = shown.get("remaining"), shown["target"]
+        return [
+            *(dart for dart in SCORE_BEDS if is_double(dart) and score(dart) == left),
+            *(dart for dart in SCORE_BEDS if target == f"D{dart['number']}"),
+            *(bed(20, ring) for ring in (1, 2, 3)),
+            bed(BULL, 2),
+            bed(0, 0),
+        ]
+
+    def closes(self, player: int, darts: list[dict[str, Any]]) -> bool:
+        """Whether the last of these darts ends the visit, and the leg with it for
+        the player."""
+        before = self.live(player, darts[:-1]).count(ended=False)
+        after = self.live(player, darts).count(ended=False)
+        return before.done is None and bool(after.done) and self.leads(player, darts)
 
     # -- turns -------------------------------------------------------------------
 

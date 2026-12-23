@@ -28,6 +28,7 @@ const RECORD_ORDER = [
   ["catch_40", "drill_catch_40", "points"],
   ["jdc_challenge", "drill_jdc_challenge", "points"],
   ["singles", "drill_singles", "points"],
+  ["treble_20", "drill_treble_20", "points"],
 ];
 
 // Every personal best that has a value, and the longest training streak.

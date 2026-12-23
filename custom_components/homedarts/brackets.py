@@ -10,7 +10,7 @@ playing; a match that neither player can reach is left out.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 # Knockout rounds counted back from the final; 32 players need five.
@@ -229,17 +229,17 @@ class _Plan:
             for slot in range(len(earlier) // 2)
         ]
 
-    def build(self, count: int) -> list[Match]:
-        """The matches for this many seeds, with where their players go on.
+    def build(self, seeds: Collection[int]) -> list[Match]:
+        """The matches for these seeds, with where their players go on.
 
-        A side whose source is a seed beyond the players, the loser of a bye or
+        A side whose source is a seed without a player, the loser of a bye or
         the winner of a match left out stays empty. A match with one empty side
         is a bye, its player on the first side; one with two is left out.
         """
         reach: list[tuple[bool, bool]] = []
         for one, two in self.sources:
             reach.append(
-                (self._reaches(one, count, reach), self._reaches(two, count, reach))
+                (self._reaches(one, seeds, reach), self._reaches(two, seeds, reach))
             )
         kept: dict[int, int] = {}
         matches: list[Match] = []
@@ -264,18 +264,19 @@ class _Plan:
         return matches
 
     @staticmethod
-    def _reaches(source: Source, count: int, reach: list[tuple[bool, bool]]) -> bool:
+    def _reaches(
+        source: Source, seeds: Collection[int], reach: list[tuple[bool, bool]]
+    ) -> bool:
         """Whether a player can ever come to a side from this source."""
         kind, value = source
         if kind == "seed":
-            return value < count
+            return value in seeds
         # A bye has a winner, but only a match played has a loser.
         return any(reach[value]) if kind == "winner" else all(reach[value])
 
 
-def enter(matches: list[Match], qualifiers: Iterable[int]) -> list[int]:
-    """The players of the seeds into the first round; the matches that got one."""
-    players = list(qualifiers)
+def enter(matches: list[Match], players: Mapping[int, int]) -> list[int]:
+    """The player of every seed into the first round; the matches that got one."""
     entered = []
     for index, match in enumerate(matches):
         if match.seeds != [None, None]:
@@ -286,11 +287,11 @@ def enter(matches: list[Match], qualifiers: Iterable[int]) -> list[int]:
     return entered
 
 
-def knockout_plan(count: int, third_place: bool) -> list[Match]:
+def knockout_plan(seeds: Collection[int], third_place: bool) -> list[Match]:
     """A bracket for the next power of two, with the seeds of its first round;
     the top seeds get the byes. With third place, the losers of the semi-finals
     play for it before the final."""
-    size = bracket_size(count)
+    size = bracket_size(max(seeds) + 1)
     rounds = size.bit_length() - 1
     plan = _Plan()
     earlier = plan.first_round(size, KNOCKOUT_STAGES[rounds - 1])
@@ -300,13 +301,18 @@ def knockout_plan(count: int, third_place: bool) -> list[Match]:
                 number, THIRD_PLACE, 1, ("loser", earlier[0]), ("loser", earlier[1])
             )
         earlier = plan.winners(number, KNOCKOUT_STAGES[rounds - number], earlier)
-    return plan.build(count)
+    return plan.build(seeds)
 
 
-def knockout(count: int, third_place: bool) -> list[Match]:
-    """A knockout bracket with the players in its first round."""
-    matches = knockout_plan(count, third_place)
-    enter(matches, range(count))
+def seated(seeds: Sequence[int]) -> dict[int, int]:
+    """The player of every seed, from the seeds in the order of the players."""
+    return {seed: player for player, seed in enumerate(seeds)}
+
+
+def knockout(seeds: Sequence[int], third_place: bool) -> list[Match]:
+    """A knockout bracket with the players of these seeds in its first round."""
+    matches = knockout_plan(seeds, third_place)
+    enter(matches, seated(seeds))
     return matches
 
 
@@ -318,7 +324,7 @@ def losers_stage(number: int, rounds: int) -> str:
     return LOSERS_FINAL if number == 2 * rounds - 2 else f"losers_round_{number}"
 
 
-def double_knockout(count: int) -> list[Match]:
+def double_knockout(seeds: Sequence[int]) -> list[Match]:
     """A double elimination: nobody is out before losing two matches.
 
     The winners' bracket is a knockout. Its losers drop into the losers'
@@ -329,7 +335,7 @@ def double_knockout(count: int) -> list[Match]:
     winner of the losers' bracket wins it, both have lost once, and a second
     grand final decides; it waits as a bye until then.
     """
-    size = bracket_size(count)
+    size = bracket_size(max(seeds) + 1)
     rounds = size.bit_length() - 1
     plan = _Plan()
     winners = plan.first_round(size, winners_stage(1, rounds))
@@ -364,9 +370,9 @@ def double_knockout(count: int) -> list[Match]:
         rounds + 1, GRAND_FINAL, 0, ("winner", winners[0]), ("winner", losers[0])
     )
     plan.add(rounds + 1, GRAND_FINAL_RESET, 0, ("winner", final), ("loser", final))
-    matches = plan.build(count)
+    matches = plan.build(seeds)
     matches[-1].bye = True
-    enter(matches, range(count))
+    enter(matches, seated(seeds))
     return matches
 
 

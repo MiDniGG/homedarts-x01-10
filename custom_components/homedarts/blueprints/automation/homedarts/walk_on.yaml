@@ -142,20 +142,27 @@ triggers:
         - game_ended
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # plays default.mp3, to try the speakers.
+  example:
+    attributes:
+      event_type: game_started
+      mode: x01
+      names: [""]
   song_pack: !input song_pack
   walk_on_seconds: !input walk_on_seconds
   winner_song: !input winner_song
   winner_seconds: !input winner_seconds
   modes: !input modes
   # Read from the triggering state: the next event may already have replaced it.
-  kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
-  reason: "{{ trigger.to_state.attributes.get('reason', '') }}"
+  kind: "{{ (trigger.to_state | default(example)).attributes.get('event_type', '') }}"
+  reason: "{{ (trigger.to_state | default(example)).attributes.get('reason', '') }}"
   # Whether walk-ons or the song of a winner play, which an end stops.
   playing: "{{ this is not none and this['attributes'].get('current', 0) | int(0) > 0 }}"
   # The songs to look for, seat by seat: the player's own, then the default.
   # The bot's song is bot.mp3.
   walk_ons: >-
-    {% set event = trigger.to_state.attributes %}
+    {% set event = (trigger.to_state | default(example)).attributes %}
     {%- set bot = event.get('bot_player') | int(0) %}
     {%- set ns = namespace(songs=[]) %}
     {%- for name in event.get('names') or [] %}
@@ -164,7 +171,7 @@ variables:
     {%- endfor %}
     {{ ns.songs }}
   winner: >-
-    {% set event = trigger.to_state.attributes %}
+    {% set event = (trigger.to_state | default(example)).attributes %}
     {%- set seat = event.get('player') | int(0) %}
     {%- set names = event.get('names') or [] %}
     {%- set own = 'bot' if seat > 0 and seat == event.get('bot_player') | int(0)
@@ -176,7 +183,7 @@ variables:
 conditions:
   - alias: A game with walk-on music
     condition: template
-    value_template: "{{ trigger.to_state.attributes.get('mode') in modes }}"
+    value_template: "{{ (trigger.to_state | default(example)).attributes.get('mode') in modes }}"
 
 actions:
   - choose:
@@ -185,8 +192,8 @@ actions:
           - condition: template
             value_template: >-
               {{ kind == 'game_started' and pack_valid
-                 and not trigger.to_state.attributes.get('resumed', false)
-                 and not trigger.to_state.attributes.get('underway', false) }}
+                 and not (trigger.to_state | default(example)).attributes.get('resumed', false)
+                 and not (trigger.to_state | default(example)).attributes.get('underway', false) }}
         sequence:
           - repeat:
               for_each: "{{ walk_ons }}"

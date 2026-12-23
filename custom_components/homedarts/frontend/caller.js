@@ -59,8 +59,83 @@ export function visitCount(view, keys, start) {
   return { kind: "score", score: points(keys.filter((key) => hitBeds(key).some((bed) => aim.has(bed)))) };
 }
 
+// What the integration tells of the games, in `moments` of the remaining-score sensor: every dart,
+// visit and leg as a fact with a number that grows, the visit at the board and the highest number
+// so far. Undefined in states without it, as those of the demo.
+function toldState(state, previous) {
+  const { moments, visit_id: visit } = state?.attributes ?? {};
+  if (!Array.isArray(moments)) return undefined;
+  const facts = moments.filter((fact) => Number.isInteger(fact?.id));
+  return { visit, facts, last: Math.max(previous?.told?.last ?? 0, ...facts.map((fact) => fact.id)) };
+}
+
+// What happened in the game since the state before, each fact once: also a visit that began and
+// ended in one step, as one entered as its score does, or darts that came with the takeout of
+// those before. What came back with an undo is no news. Null where the two states have to tell:
+// between games, and without the facts.
+function newsOf(previous, current) {
+  if (current.mode === "idle" || !current.told) return null;
+  const seen = previous.told?.last ?? current.told.last;
+  return current.told.facts.filter((fact) => fact.id > seen);
+}
+
+// The same for the show of the scoreboard, and between games, where nobody tells it, a visit
+// of three darts by its points.
+export function factsOf(previous, current) {
+  if (!previous) return [];
+  const news = newsOf(previous, current);
+  if (news || current.mode !== "idle") return news ?? [];
+  return newCounts(previous, current, null).map(({ score }) => ({
+    id: `between games ${current.booked}`,
+    type: "visit",
+    seat: null,
+    beds: current.visit.split(" "),
+    points: score,
+    scored: score,
+    bust: false,
+  }));
+}
+
+// Whether what still shows of an earlier moment is in the way, or no longer true: a dart
+// landed, one was corrected, or a visit was taken back. A visit entered as its score has no
+// darts of its own.
+export function clearsMoments(previous, current) {
+  if (!previous) return true;
+  const news = newsOf(previous, current);
+  if (!news) return current.visit !== previous.visit && current.darts > 0;
+  const thrown = (fact) => fact.corrected === true || fact.type === "dart" || (fact.type === "visit" && fact.beds.includes(null));
+  // The third dart of a visit that is taken back leaves the first two where they are.
+  const { visit, facts } = previous.told ?? { facts: [] };
+  const gone = facts.some((fact) => fact.visit === current.told.visit && !current.told.facts.some(({ id }) => id === fact.id));
+  return current.told.visit < visit || gone || news.some(thrown);
+}
+
+// What a visit counted that is not on the board any more: as visitCount, from its fact.
+function toldCount({ marks, scored }, { kind }) {
+  if (marks !== null) return { kind: "marks", marks };
+  if (scored === null || kind === "golf") return null;
+  if (kind === "baseball") return { kind: "runs", runs: scored };
+  // A visit that halves the score has scored nothing.
+  return { kind: "score", score: Math.max(0, scored) };
+}
+
+// What the visits counted that filled their three darts since the state before. A bust and a game
+// shot have calls of their own.
+function newCounts(previous, current, news) {
+  if (!news) {
+    const finished = current.darts === 3 && (previous.darts !== 3 || previous.visit !== current.visit);
+    return finished && current.count ? [current.count] : [];
+  }
+  const shots = news.filter((fact) => fact.type === "leg_won" && fact.how !== "rounds").map((fact) => fact.visit);
+  return news
+    .filter((fact) => fact.type === "visit" && fact.beds.length === 3 && !fact.bust && !shots.includes(fact.visit))
+    .map((fact) => (fact.visit === current.told.visit ? current.count : toldCount(fact, current)))
+    .filter(Boolean);
+}
+
 // What the caller listens to: the darts a game counted, or the visit on the board between games.
-export function callerState(visit, view, previous = null) {
+// `practice` is the state of the remaining-score sensor, for what the integration tells.
+export function callerState(visit, view, previous = null, practice = undefined) {
   const current = view ?? { mode: "idle" };
   const game = current.practice ?? current.cricket ?? current.party ?? null;
   const winner = game?.scores?.find((score) => score.player === game.winner);
@@ -121,6 +196,11 @@ export function callerState(visit, view, previous = null) {
     // The leg the round limit decided last, by when it ended, and its winner.
     limit: current.practice?.limit?.ended ?? null,
     limitName: current.practice?.limit?.name ?? null,
+    names: Object.fromEntries((game?.scores ?? []).map((score) => [score.player, score.name])),
+    // The number of the match, and what the next dart can win in it.
+    match: practice?.attributes?.match ?? null,
+    stakes: practice?.attributes?.stakes ?? null,
+    told: toldState(practice, previous),
   };
 }
 
@@ -144,6 +224,36 @@ function newDarts(previous, current) {
   return first < 0 ? [] : thrown.slice(first);
 }
 
+// The call of a leg that somebody won, or of the match with it, which says the leg as well.
+function legCall(leg, news, current) {
+  const same = (type) => news.find((fact) => fact.type === type && fact.visit === leg.visit);
+  if (same("match_drawn")) return { kind: "draw" };
+  const name = current.names[leg.seat];
+  const rounds = leg.how === "rounds";
+  const limit = rounds && current.mode === "x01";
+  if (same("match_won")) return { kind: limit ? "limit_match" : "match", name };
+  if (limit) return { kind: "limit_leg", name };
+  // Everybody saw who threw a game shot. A leg that goes to somebody else, or that its last round
+  // decides, needs the name.
+  return rounds || same("visit")?.seat !== leg.seat ? { kind: "leg", name } : { kind: "leg" };
+}
+
+// The calls of a leg, a match and a tie since the state before.
+function resultCalls(previous, current, news) {
+  if (news) {
+    return news
+      .filter((fact) => ["leg_won", "leg_tied"].includes(fact.type))
+      .map((fact) => (fact.type === "leg_tied" ? { kind: "tie" } : legCall(fact, news, current)));
+  }
+  if (current.winner !== null && previous.winner === null) {
+    return [{ kind: current.limit ? "limit_match" : "match", name: current.winnerName }];
+  }
+  if (current.draw && !previous.draw) return [{ kind: "draw" }];
+  if (current.won && !previous.won && current.winner === null) return [{ kind: "leg" }];
+  const limit = current.limit !== previous.limit && current.limit && current.winner === null;
+  return limit ? [{ kind: "limit_leg", name: current.limitName }] : [];
+}
+
 // The calls between two states: the darts, a visit, a requirement and its route, a bust,
 // a game shot or the next target.
 export function callerCalls(previous, current, options) {
@@ -152,21 +262,18 @@ export function callerCalls(previous, current, options) {
   const on = (key) => options[key] !== false;
   // Every dart as it lands, for players who cannot see the board, before what it decided.
   const by = dartCalls(options);
-  if (by) calls.push(...newDarts(previous, current).map((key) => ({ kind: "dart", key, by })));
-  const finished = current.darts === 3 && (previous.darts !== 3 || previous.visit !== current.visit);
-  if (on("call_scores") && finished && current.count) {
-    calls.push({ ...current.count });
-    if (current.count.score === 180 && on("call_sounds")) calls.push({ kind: "fanfare" });
+  const news = newsOf(previous, current);
+  const darts = by && news ? news.filter((fact) => fact.type === "dart").map((fact) => fact.bed) : null;
+  if (by) calls.push(...(darts ?? newDarts(previous, current)).map((key) => ({ kind: "dart", key, by })));
+  for (const count of on("call_scores") ? newCounts(previous, current, news) : []) {
+    calls.push({ ...count });
+    if (count.score === 180 && on("call_sounds")) calls.push({ kind: "fanfare" });
   }
-  if (on("call_results") && current.bust && !previous.bust) calls.push({ kind: "bust" });
-  if (on("call_results") && current.winner !== null && previous.winner === null) {
-    calls.push({ kind: current.limit ? "limit_match" : "match", name: current.winnerName });
-  } else if (on("call_results") && current.draw && !previous.draw) {
-    calls.push({ kind: "draw" });
-  } else if (on("call_results") && current.won && !previous.won && current.winner === null) {
-    calls.push({ kind: "leg" });
-  } else if (on("call_results") && current.limit !== previous.limit && current.limit && current.winner === null) {
-    calls.push({ kind: "limit_leg", name: current.limitName });
+  if (on("call_results")) {
+    // A training game calls no bust.
+    const told = current.mode !== "drill" && news?.some((fact) => fact.type === "bust");
+    if (news ? told : current.bust && !previous.bust) calls.push({ kind: "bust" });
+    calls.push(...resultCalls(previous, current, news));
   }
   // The numbers a leg drew follow the game shot of the leg before.
   if (on("call_scores")) calls.push(...drawnCalls(previous, current));
@@ -266,8 +373,9 @@ export function callerText(call, t) {
     return call.runs === 1 ? t("say_run") : fill(t("say_runs"), { runs: call.runs });
   }
   if (call.kind === "bust") return t("say_bust");
-  if (call.kind === "leg") return t("say_leg");
+  if (call.kind === "leg") return call.name ? fill(t("say_leg_name"), { name: call.name }) : t("say_leg");
   if (call.kind === "draw") return t("say_draw");
+  if (call.kind === "tie") return t("leg_tied");
   if (["match", "limit_match", "limit_leg"].includes(call.kind)) {
     // Without a name the call ends with the match or the leg, before the punctuation of
     // the language.
@@ -291,6 +399,32 @@ export function callerText(call, t) {
 
 // One audio context for every card; browsers allow sound only after a tap.
 export const callerAudio = { unlocked: false, context: null };
+
+// Browsers start and resume sound only after a tap; one that still refuses says so in vain,
+// as the next tap asks again.
+export const resumeCaller = () => callerAudio.context?.resume?.()?.catch?.(() => {});
+
+// Turns the sound of the page on or off, with the tap that browsers want for it.
+export function switchSound(on) {
+  callerAudio.unlocked = on;
+  if (!on) {
+    silenceCaller();
+    return;
+  }
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!callerAudio.context && Context) callerAudio.context = new Context();
+  resumeCaller();
+}
+
+// A tablet that slept, or a phone call in between, can leave the audio context suspended:
+// the recorded calls and the fanfare then stay silent. It goes on as the page shows again,
+// or at the latest with the next tap, where the browser wants one.
+export function wakeCaller() {
+  const { unlocked, context } = callerAudio;
+  // iOS calls it interrupted.
+  if (!unlocked || !["suspended", "interrupted"].includes(context?.state) || document.visibilityState === "hidden") return;
+  resumeCaller();
+}
 
 // What the caller of each board said last, by its device: the states of Home Assistant it
 // called and the calls. Every card of a view gets the same states, so two scoreboards of one
@@ -385,9 +519,8 @@ export function callerSounds(call, has, t) {
   if (call.kind === "target") return parts([["bs_target_is"], targetSounds(call.target)]);
   if (call.kind === "score") return one(String(call.score));
   if (call.kind === "bust") return one("busted");
-  if (call.kind === "leg") return one("gameshot");
-  if (call.kind === "match") {
-    const shot = one("matchshot");
+  if (call.kind === "leg" || call.kind === "match") {
+    const shot = one(call.kind === "leg" ? "gameshot" : "matchshot");
     return shot && call.name ? [...shot, name(call.name)] : shot;
   }
   if (call.kind !== "require") return null;
@@ -533,15 +666,23 @@ const CONFETTI = { max: 36, match: 48, leg: 28 };
 const CONFETTI_COLORS = [GOLD, VISIT_COLORS.high, VISIT_COLORS.ton, "var(--ad-accent)", "#e5484d"];
 
 // What the change from one caller state to the next celebrates, if anything: the match, a
-// leg, or a finished visit of a 180, 140 or more, 100 or more, or nine marks in Cricket.
+// leg, or a finished visit of a 180, 140 or more, 100 or more, or nine marks in Cricket. The
+// match comes with the dart that decides it, where the integration tells it.
 export function celebrationOf(previous, current) {
   if (!previous) return null;
-  if (current.winner !== null && previous.winner === null) return "match";
-  if (current.won && !previous.won) return "leg";
-  const finished = current.darts === 3 && (previous.darts !== 3 || previous.visit !== current.visit);
-  const count = finished ? current.count : null;
-  if (count?.kind === "marks") return count.marks >= 9 ? "nine" : null;
-  if (count?.kind !== "score" || count.score < 100) return null;
+  const news = newsOf(previous, current);
+  const happened = (type) => news.some((fact) => fact.type === type);
+  if (news ? happened("match_won") : current.winner !== null && previous.winner === null) return "match";
+  if (news ? happened("leg_won") : current.won && !previous.won) return "leg";
+  const moments = newCounts(previous, current, news).map(momentOf);
+  return MOMENTS.find((moment) => moments.includes(moment)) ?? null;
+}
+
+// The moments of a visit, the greatest first.
+const MOMENTS = ["max", "ton40", "ton", "nine"];
+function momentOf(count) {
+  if (count.kind === "marks") return count.marks >= 9 ? "nine" : null;
+  if (count.kind !== "score" || count.score < 100) return null;
   return count.score === 180 ? "max" : count.score >= 140 ? "ton40" : "ton";
 }
 

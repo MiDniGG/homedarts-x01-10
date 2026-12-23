@@ -1,12 +1,16 @@
 blueprint:
   name: "HomeDarts: light show"
   description: >-
-    Plays your light effects at the big moments of the game: the start of a
-    game, a 180, a high finish, a bust, a won leg or match, a personal best,
-    the daily goal, a won bull-off, an achievement and the winner of a
-    tournament, and optionally while you pull the darts. Every moment has
-    its own actions, for example a WLED preset or a flash of your room
-    lights; a moment without actions stays dark.
+    Your lights flash at the big moments of the game, such as a 180, a high
+    finish and a won match. Choose the board and the lights, save, and that is
+    all. To see it, choose "Run actions" in the menu of the automation: it
+    plays a 180.
+
+
+    For effects of your own, every moment has actions, for example a WLED
+    preset: the start of a game, a 180, a high finish, a bust, a won leg or
+    match, a personal best, the daily goal, a won bull-off, an achievement and
+    the winner of a tournament, and optionally while you pull the darts.
 
 
     The darts of the practice game's bot are not in the board, so its moments
@@ -51,6 +55,59 @@ blueprint:
               filter:
                 - integration: homedarts
                   domain: event
+    flash:
+      name: Flash your lights
+      icon: mdi:lightbulb-on-outline
+      input:
+        flash_lights:
+          name: Lights
+          description: >-
+            These lights flash three times in the color of the moment and
+            return to how they were; lights without colors flash in their own.
+            Leave it empty for effects of your own alone.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+        flash_moments:
+          name: Flash at
+          description: >-
+            The moments at which the lights flash. Leave out a moment that has
+            actions of your own for the same lights.
+          default:
+            - maximum
+            - high_finish
+            - leg
+            - match
+            - tournament
+          selector:
+            select:
+              multiple: true
+              options:
+                - label: Game starts
+                  value: game_start
+                - label: "180"
+                  value: maximum
+                - label: High finish
+                  value: high_finish
+                - label: Bust
+                  value: bust
+                - label: Leg won
+                  value: leg
+                - label: Match won
+                  value: match
+                - label: Personal best
+                  value: personal_best
+                - label: Daily goal
+                  value: daily_goal
+                - label: Bull-off won
+                  value: bull_off
+                - label: Achievement
+                  value: achievement
+                - label: Tournament won
+                  value: tournament
     game_start:
       name: Game starts
       icon: mdi:flag-variant
@@ -330,8 +387,8 @@ blueprint:
         pause_detection:
           name: Pause the detection during effects
           description: >-
-            Turns the detection off while an effect plays and on again after
-            it, if it was on. Use it when the effect disturbs the cameras; the
+            Turns the detection off while an effect plays or the lights flash,
+            and on again after it, if it was on. Use it when the effect disturbs the cameras; the
             visit on the board counts as finished when the detection stops.
             The daily goal, which is reached in the middle of a visit, never
             pauses the detection, and neither does a new best session average,
@@ -390,29 +447,38 @@ triggers:
         - takeout_finished
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # plays a 180, to try it out.
+  example:
+    attributes:
+      event_type: visit_thrown
+      score: 180
+      darts: 3
   high_finish_minimum: !input high_finish_minimum
   online_matches: !input online_matches
   include_bot: !input include_bot
   bot_label: !input bot_label
   player_label: !input player_label
   # Read from the triggering state: the next event may already have replaced it.
-  kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
+  kind: "{{ (trigger.to_state | default(example)).attributes.get('event_type', '') }}"
   # In an X01 game, what comes off the score: a bust scores nothing.
-  score: "{{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0) }}"
-  checkout: "{{ trigger.to_state.attributes.get('checkout') | int(0) }}"
-  player: "{{ trigger.to_state.attributes.get('player') | int(0) }}"
-  bot: "{{ trigger.to_state.attributes.get('bot', false) }}"
+  score: >-
+    {% set event = (trigger.to_state | default(example)).attributes %}
+    {{- event.get('scored', event.get('score')) | int(0) }}
+  checkout: "{{ (trigger.to_state | default(example)).attributes.get('checkout') | int(0) }}"
+  player: "{{ (trigger.to_state | default(example)).attributes.get('player') | int(0) }}"
+  bot: "{{ (trigger.to_state | default(example)).attributes.get('bot', false) }}"
   # Template characters leave a name: some fields, such as the message of a
   # notification, are rendered once more.
   who: >-
-    {% set event = trigger.to_state.attributes %}
+    {% set event = (trigger.to_state | default(example)).attributes %}
     {%- set name = event.get('name') or event.get('winner') or '' %}
     {%- if bot %}{{ bot_label }}
     {%- elif name %}{{ name | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
     {%- elif event.get('players', 1) > 1 and player > 0 %}{{ player_label ~ ' ' ~ player }}
     {%- endif %}
   moment: >-
-    {% set event = trigger.to_state.attributes %}
+    {% set event = (trigger.to_state | default(example)).attributes %}
     {%- if kind == 'visit_thrown'
        or kind == 'visit_completed' and not event.get('thrown', false) %}
     {{- 'maximum' if score == 180 and event.get('darts') == 3 else '' }}
@@ -437,6 +503,16 @@ variables:
   detection: !input detection
   # Effects are undone; takeout and board clear set a look of their own.
   effect: "{{ moment in effect_moments }}"
+  flash_lights: !input flash_lights
+  flash_moments: !input flash_moments
+  flashing: "{{ flash_lights | length > 0 and moment in flash_moments }}"
+  # The color of a moment: gold for a 180 and the winners, green for a finish, red
+  # for a bust, violet for a best of your own and blue for a start.
+  flash_color: >-
+    {{ {'maximum': [255, 170, 0], 'match': [255, 170, 0], 'tournament': [255, 170, 0],
+        'high_finish': [0, 220, 60], 'leg': [0, 220, 60], 'daily_goal': [0, 220, 60],
+        'bust': [255, 0, 0], 'personal_best': [170, 0, 255],
+        'achievement': [170, 0, 255]}.get(moment, [0, 110, 255]) }}
   snapshot: "scene.homedarts_light_show_{{ this.entity_id.split('.')[1] }}"
 
 conditions:
@@ -449,7 +525,7 @@ conditions:
     condition: template
     value_template: >-
       {{ include_bot or not bot
-         or trigger.to_state.attributes.get('team') is not none
+         or (trigger.to_state | default(example)).attributes.get('team') is not none
             and moment in ['high_finish', 'leg', 'match'] }}
 
 actions:
@@ -462,9 +538,9 @@ actions:
       # session, while the switch may still show the detection running that
       # the training session routine is stopping: a pause would start it again.
       pausing: >-
-        {{ effect and moment != 'daily_goal' and pause_detection
+        {{ (effect or flashing) and moment != 'daily_goal' and pause_detection
            and detection | length > 0 and is_state(detection, 'on')
-           and trigger.to_state.attributes.get('record') != 'best_session_average' }}
+           and (trigger.to_state | default(example)).attributes.get('record') != 'best_session_average' }}
   - if:
       - condition: template
         value_template: "{{ restoring }}"
@@ -481,6 +557,38 @@ actions:
         continue_on_error: true
         target:
           entity_id: "{{ detection }}"
+  # Three flashes in three seconds, slow enough for every lamp and every eye.
+  - if:
+      - condition: template
+        value_template: "{{ flashing }}"
+    then:
+      - action: scene.create
+        continue_on_error: true
+        data:
+          scene_id: "{{ snapshot.split('.')[1] }}_flash"
+          snapshot_entities: "{{ flash_lights }}"
+      - repeat:
+          count: 3
+          sequence:
+            - action: light.turn_on
+              continue_on_error: true
+              target:
+                entity_id: "{{ flash_lights }}"
+              data:
+                brightness_pct: 100
+                rgb_color: "{{ flash_color }}"
+            - delay:
+                milliseconds: 600
+            - action: light.turn_off
+              continue_on_error: true
+              target:
+                entity_id: "{{ flash_lights }}"
+            - delay:
+                milliseconds: 400
+      - action: scene.turn_on
+        continue_on_error: true
+        target:
+          entity_id: "{{ snapshot }}_flash"
   # A failing light never keeps the lights from being restored.
   - continue_on_error: true
     choose:
@@ -512,7 +620,7 @@ actions:
         sequence: !input board_clear_actions
   - if:
       - condition: template
-        value_template: "{{ restoring or pausing }}"
+        value_template: "{{ effect and (restoring or pausing) }}"
     then:
       # A training session that ends while the effect plays ends the effect,
       # too: the lights come back at once, before the actions of the training

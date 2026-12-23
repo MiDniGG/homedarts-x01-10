@@ -19,8 +19,34 @@ function teamsView(teams) {
 
 const teamOf = (score) => (Number.isInteger(score.team) ? score.team : null);
 
-// The bot's seat among the scores: marked, the others as they were.
-export const botOf = (score) => (score.bot === true ? { bot: true } : {});
+// Whether a seat among the scores is the bot's.
+export const botOf = (score) => ({ bot: score.bot === true });
+
+// Who wins the leg with the darts on the board, and what the leg decides: not always the player
+// at the board, as in Killer and in Cut-Throat a dart can make somebody else win. Null while the
+// leg goes on.
+function resultView(result) {
+  if (!Array.isArray(result?.winners)) return null;
+  return {
+    decides: named(result.decides),
+    winners: result.winners.filter(Number.isInteger),
+    draw: result.draw === true,
+    final: result.final === true,
+  };
+}
+
+// The seats that the darts on the board made win the leg, until they are pulled. An integration
+// that doesn't say who only knows that the player at the board has won.
+export const legWinners = (game) => {
+  if (over(game)) return [];
+  return game.result?.winners ?? (game.won ? [game.player] : []);
+};
+
+// Whether the leg before ended in a tie and nothing has happened since: it is played again.
+function tiedView(moments) {
+  const last = Array.isArray(moments) ? moments[moments.length - 1] : null;
+  return Boolean(last) && moments.some((fact) => fact.type === "leg_tied" && fact.visit === last.visit);
+}
 
 // Where to aim when no checkout exists: the setup darts and the score they leave.
 export function setupView(setup) {
@@ -63,6 +89,7 @@ export function practiceView(state) {
       name: named(score.name),
       remaining: score.remaining,
       start: finite(score.start),
+      opened: score.opened !== false,
       team: teamOf(score),
       ...botOf(score),
       legs: finite(score.legs) ?? 0,
@@ -81,8 +108,8 @@ export function practiceView(state) {
     visitFrom: finite(attributes.visit_from),
     teams: teamsView(attributes.teams),
     route: route.filter((bed) => hitBeds(bed).length),
-    ...(setupView(attributes.setup) ? { setup: setupView(attributes.setup) } : {}),
-    ...(finite(attributes.bot?.level) ? { botLevel: attributes.bot.level } : {}),
+    setup: setupView(attributes.setup),
+    botLevel: finite(attributes.bot?.level),
     bust: attributes.bust === true,
     won: attributes.won === true,
     darts: finite(attributes.darts) ?? 0,
@@ -135,24 +162,35 @@ export const DRILLS = [
   "catch_40",
   "jdc_challenge",
   "singles",
+  "treble_20",
 ];
+// The skills that the coach of the integration looks at, in the order of its card.
+export const SKILLS = ["scoring", "numbers", "doubles", "checkouts"];
 // Training games that check out a score, with a route to show.
 export const CHECKOUT_DRILLS = ["checkout", "checkout_121", "catch_40"];
+// Those of them that never end.
+export const ENDLESS_DRILLS = ["checkout", "checkout_121"];
 
 // The training game of the target sensor; a finished game has no target.
 export function drillView(state) {
   const attributes = state?.attributes || {};
   if (!state || state.state === "unavailable" || !DRILLS.includes(attributes.drill)) return null;
   const route = typeof attributes.checkout === "string" ? attributes.checkout.split(/\s+/) : [];
+  // Two of the checkout trainings never end, so they count no targets and no darts.
+  const count = (value, known) => finite(value) ?? (ENDLESS_DRILLS.includes(attributes.drill) ? null : known);
   return {
     kind: attributes.drill,
+    // Whoever trains: always player 1.
+    name: named(attributes.name),
     target: usable(state) ? String(state.state) : null,
     finished: attributes.finished === true,
-    progress: finite(attributes.progress) ?? 0,
-    targets: finite(attributes.targets) ?? 21,
-    darts: finite(attributes.darts) ?? 0,
+    progress: count(attributes.progress, 0),
+    targets: count(attributes.targets, 21),
+    darts: count(attributes.darts, 0),
+    hits: finite(attributes.hits),
     hitRate: finite(attributes.hit_rate),
     score: finite(attributes.score),
+    average: finite(attributes.average),
     remaining: finite(attributes.remaining),
     route: route.filter((bed) => hitBeds(bed).length),
     bust: attributes.bust === true,
@@ -163,8 +201,11 @@ export function drillView(state) {
     visits: finite(attributes.attempt_visits),
     attempts: finite(attributes.attempts) ?? 0,
     successes: finite(attributes.successes) ?? 0,
+    checkouts: finite(attributes.checkouts),
     rate: finite(attributes.rate),
+    // The JDC Challenge: the part being played, and the points of its three parts.
     part: finite(attributes.part),
+    parts: Array.isArray(attributes.parts) ? attributes.parts.filter(Number.isInteger) : [],
     best: finite(attributes.best),
     thrown: gameVisit(attributes),
     completed: Array.isArray(attributes.results) ? attributes.results[0]?.completed === true : false,
@@ -233,6 +274,7 @@ export function cricketView(state) {
     teams: teamsView(attributes.teams),
     target: typeof attributes.target === "string" && aim(attributes.target) ? attributes.target : null,
     won: attributes.won === true,
+    result: resultView(attributes.result),
     darts: finite(attributes.darts) ?? 0,
     points: finite(attributes.points) ?? 0,
     mpr: finite(attributes.mpr),
@@ -313,6 +355,10 @@ export function partyView(state) {
     }));
   return {
     kind: attributes.game,
+    // How Gotcha has to be finished, and whether a visit without a hit halves the points, as
+    // in Halve-It always and in Bermuda unless it is played without.
+    outMode: attributes.game === "gotcha" ? outModeOf(attributes) : null,
+    halves: attributes.halve_on_miss === true,
     round: finite(attributes.round),
     rounds: finite(attributes.rounds),
     // The players of extra rounds after a tie.
@@ -325,6 +371,9 @@ export function partyView(state) {
     scored: finite(attributes.scored),
     bust: attributes.bust === true,
     won: attributes.won === true,
+    result: resultView(attributes.result),
+    // The leg before ended in a tie.
+    tied: tiedView(attributes.moments),
     darts: finite(attributes.darts) ?? 0,
     player: finite(attributes.player) ?? 1,
     name: named(attributes.name),
@@ -336,9 +385,10 @@ export function partyView(state) {
     // While Killer's numbers are chosen: the number of the dart on the board, when somebody
     // else has it and it picks nothing.
     taken: takenNumber(attributes, scores),
-    // How many targets everybody has, and what is left of a finish in the checkout games.
+    // How many targets everybody has, and what is left of a finish in the checkout games,
+    // which is the state of the sensor.
     targets: finite(attributes.targets) ?? WORLD_TARGETS,
-    remaining: finite(attributes.remaining),
+    remaining: finite(Number.parseInt(state.state, 10)),
     route: route.filter((bed) => hitBeds(bed).length),
     setup: setupView(attributes.setup),
     checkedOut: attributes.checked_out === true,
@@ -451,22 +501,46 @@ export function planView(state) {
   };
 }
 
-// The plan of the day the idle screen offers.
-export function planOffer(state) {
-  const offer = state?.attributes?.plan_of_the_day;
-  if (!offer || !named(offer.plan)) return null;
-  return {
-    key: offer.plan,
-    name: String(offer.name),
-    drills: (Array.isArray(offer.drills) ? offer.drills : []).filter((drill) => DRILLS.includes(drill)),
-    done: offer.done === true,
-  };
+// The plans that the idle screen can offer, the first choice first: the training for the
+// weakest skill of whoever practised alone last, where one is behind the others, and the
+// plan of the day.
+export function planOffers(state) {
+  const { weak_spot: weak, plan_of_the_day: day } = state?.attributes ?? {};
+  const offer = ({ plan, name, drills, done }) => ({
+    key: plan,
+    name: String(name),
+    drills: (Array.isArray(drills) ? drills : []).filter((drill) => DRILLS.includes(drill)),
+    done: done === true,
+  });
+  return [
+    ...(named(weak?.plan) && SKILLS.includes(weak.skill)
+      ? [
+          {
+            ...offer(weak),
+            player: named(weak.player) ? weak.player : "",
+            skill: weak.skill,
+            level: finite(weak.level),
+            best: finite(weak.best),
+          },
+        ]
+      : []),
+    ...(named(day?.plan) ? [offer(day)] : []),
+  ];
 }
 
 // The game being played -------------------------------------------------------
 
-// What the board shows: a training game, a bull-off, Cricket, a party game, X01, or none.
+// What the board shows: a training game, a bull-off, Cricket, a party game, X01, or none. With a
+// game, also the number of its match, which tells one from the next, and whether no dart of it
+// has been thrown yet. Every field, with what it means, is in tests/frontend/game-view.mjs.
 export function gameView(stateOf) {
+  const view = gameOnBoard(stateOf);
+  if (view.mode === "idle") return view;
+  const { match, fresh } = stateOf("practice")?.attributes ?? {};
+  return { ...view, match: finite(match), fresh: fresh === true };
+}
+
+function gameOnBoard(stateOf) {
   const drill = drillView(stateOf("drill"));
   if (drill) {
     const plan = planView(stateOf("practice"));

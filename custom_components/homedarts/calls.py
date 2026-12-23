@@ -22,11 +22,19 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.translation import async_get_translations
 
+from .coach import Form
 from .const import DOMAIN, LANGUAGES
 
 # How a language writes the decimals of an average or a rate: 54.2 or 54,2.
 DECIMAL_MARKS = {"en": ".", "de": ",", "es": ",", "fr": ",", "nl": ","}
 MAXIMUM = 180
+# The skills of the coach as a sentence names them.
+SKILL_WORDS = {
+    "scoring": "skill_scoring",
+    "numbers": "skill_numbers",
+    "doubles": "skill_doubles",
+    "checkouts": "skill_checkouts",
+}
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -80,16 +88,22 @@ class Caller:
         self.language = language
         self._failed = False
 
-    def words(self, kind: str, attributes: Mapping[str, Any]) -> dict[str, str]:
+    def words(
+        self,
+        kind: str,
+        attributes: Mapping[str, Any],
+        form: tuple[str, Form] | None = None,
+    ) -> dict[str, str]:
         """The words a board event brings for the blueprints: its `call`, or
-        the `title` and `summary` of the weekly report; none for the others."""
+        the `title` and `summary` of the weekly report, which ends with the form of
+        whoever practised alone in the week; none for the others."""
         if not self.say:
             return {}
         try:
             if kind == "weekly_report":
                 return {
                     "title": self.say["report_title"],
-                    "summary": self.summary(attributes),
+                    "summary": self._with_form(self.summary(attributes), form),
                 }
             call = self.call(kind, attributes)
         except (KeyError, IndexError, ValueError) as error:
@@ -144,8 +158,12 @@ class Caller:
         if kind == "match_drawn":
             # Two players draw: the one who won the last leg has a name or a seat.
             return self.say["voice_match_drawn"].format(name=self._who(attributes))
+        if kind == "leg_tied":
+            return self.say["caller_leg_tied"]
         if kind == "bull_off_won":
             return self.say["caller_bull_off"].format(name=self._who(attributes))
+        if kind == "form_improved":
+            return self._better(attributes.get("name"), attributes["skills"])
         return None
 
     def _who(self, attributes: Mapping[str, Any]) -> str:
@@ -270,12 +288,36 @@ class Caller:
             parts.append(self._counted("report_plan", "report_plans", plans))
         return " ".join(parts)
 
+    # -- the form of a player ----------------------------------------------------
+
+    def _better(self, name: str | None, skills: list[str]) -> str:
+        """Who got better at what: "Alex gets better: doubles, checkouts."."""
+        words = ", ".join(self.say[SKILL_WORDS[skill]] for skill in skills)
+        key = "form_better" if name else "form_better_alone"
+        return self.say[key].format(name=name, skills=words)
+
+    def _with_form(self, summary: str, form: tuple[str, Form] | None) -> str:
+        """A report with what got better and what to practise next, where that is
+        known, such as "Alex gets better: doubles. Practise next: checkouts."."""
+        if form is None:
+            return summary
+        name, known = form
+        parts = [summary]
+        if known.better:
+            parts.append(self._better(name, known.better))
+        if known.focus:
+            skill = self.say[SKILL_WORDS[known.focus]]
+            parts.append(self.say["form_next"].format(skill=skill))
+        return " ".join(parts)
+
     # -- the training report -----------------------------------------------------
 
-    def training(self, session: Mapping[str, Any]) -> str | None:
+    def training(
+        self, session: Mapping[str, Any], form: tuple[str, Form] | None = None
+    ) -> str | None:
         """The session as the training report says it: its darts, its 3-dart
         average, its highest visit and its 180s, as the blueprint says them in
-        English. None before the words are loaded, or where a message of the
+        English, and then the form of whoever practised alone in it. None before the words are loaded, or where a message of the
         language fails to format: the blueprint then says its own."""
         if not self.say:
             return None
@@ -287,12 +329,13 @@ class Caller:
         maximums = _number(session.get("scores_180"))
         key = "training_summary_180" if maximums else "training_summary"
         try:
-            return self.say[key].format(
+            summary = self.say[key].format(
                 darts=darts,
                 average=self._shown(average),
                 highest=_number(session.get("highest_visit")),
                 count=maximums,
             )
+            return self._with_form(summary, form)
         except (KeyError, IndexError, ValueError) as error:
             self._broken("the summary of the training report", error)
             return None

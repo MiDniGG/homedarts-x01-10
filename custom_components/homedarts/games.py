@@ -14,11 +14,13 @@ in Home Assistant, with the timers, the store and the events of a board.
 from __future__ import annotations
 
 import random
+from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from .bot import BOT_DARTS, Bot, aim_dart
+from .coach import WEAK_SPOT, WEAKEST
 from .errors import ActionRefused
 from .lifecycle import GameLifecycle
 from .local_api import number
@@ -31,7 +33,7 @@ from .profiles import clean_name, valid_name
 from .progress import Progress
 from .quality import DetectionQuality
 from .rating import fair_starts, team_averages
-from .records import PersonalRecords
+from .records import LEG_RECORDS, PersonalRecords
 from .scoring import BULL_25_50, points
 from .tournament import (
     FINISHED,
@@ -127,6 +129,9 @@ class Checkpoint:
     reports: dict[str, Any]
     records: dict[str, Any]
     plan: dict[str, int]
+    # Whether the darts count for no visit of a game, such as those thrown while a
+    # tournament waits for its next match: an undo takes the visit before them back.
+    aside: bool = False
     tournament: TournamentCheckpoint | None = None
     standing: dict[str, Any] | None = None
 
@@ -173,9 +178,9 @@ class BoardGames:
         self.fixtures = 0
         # Board positions of the darts in the last state the training took.
         self._positions: list[tuple[float, float] | None] = []
-        # The game and the statistics before each of the last visits of the
-        # players was booked, newest last, to undo them one after the other.
-        self._undo: list[Checkpoint] = []
+        # The game and the statistics before each of the last visits of the players
+        # was booked, the newest last, to undo them one after the other.
+        self._undo: deque[Checkpoint] = deque(maxlen=UNDO_VISITS)
         # The events of the step being taken, in order; a step returns them,
         # and they stay here for drain should the step fail halfway.
         self._announced: list[Announcement] = []
@@ -372,6 +377,9 @@ class BoardGames:
                 attributes.update(self.practice.visit_result())
             elif kind == "visit_thrown":
                 thrown = attributes
+            elif kind == "personal_best":
+                # The visit was booked just before, so its best belongs to it.
+                self.practice.facts.best(attributes, False, now)
             announced.append((kind, attributes, source))
             if kind == "visit_completed":
                 self._checkpoint(attributes, reports, records)
@@ -421,9 +429,13 @@ class BoardGames:
             ]
         else:
             events += fixture
+        recorded = self._recorded(events, now, booked)
+        for kind, details in recorded:
+            if kind == "personal_best":
+                leg = details["record"] in LEG_RECORDS
+                self.practice.facts.best(details, leg, now)
         self._announced += [
-            (kind, details, source)
-            for kind, details in [*self._recorded(events, now, booked), *ended]
+            (kind, details, source) for kind, details in [*recorded, *ended]
         ]
 
     def _recorded(
@@ -441,6 +453,10 @@ class BoardGames:
                 # The positions of a session start over with it, like its hits.
                 self.progress.session_started()
             result.append((kind, attributes))
+            if kind == "session_ended":
+                started = datetime.fromisoformat(attributes["started"])
+                since = started.astimezone(now.tzinfo).date()
+                result.extend(self.progress.improved(since, now.date()))
             # The bot sets no personal bests and throws no darts of the day.
             if not attributes.get("bot") and kind not in RESULT_EVENTS:
                 result.extend(self.records.observe(kind, attributes, now))
@@ -466,20 +482,21 @@ class BoardGames:
     ) -> None:
         """The game before a player's visit is booked, to undo the visit; the
         bot's visits are undone together with the visit before them."""
-        if visit.get("bot"):
+        aside = self.practice.set_aside
+        if visit.get("bot") or (aside and not self._undo):
+            # Darts from before the game are no visit of it to take back.
             return
-        self._undo.append(
-            Checkpoint(
-                practice=self.practice.checkpoint(),
-                positions=_aligned(self._positions, visit["darts"]),
-                # The visit, a leg it ends and training games book for these players.
-                progress=self.progress.checkpoint(self.practice.names),
-                reports=reports,
-                records=records,
-                plan=self.plans.checkpoint(),
-            )
+        checkpoint = Checkpoint(
+            practice=self.practice.checkpoint(),
+            positions=_aligned(self._positions, visit["darts"]),
+            # The visit, a leg it ends and training games book for these players.
+            progress=self.progress.checkpoint(self.practice.names),
+            reports=reports,
+            records=records,
+            plan=self.plans.checkpoint(),
+            aside=aside,
         )
-        del self._undo[:-UNDO_VISITS]
+        self._undo.append(checkpoint)
 
     def _publish(self, data: dict[str, Any], announced: bool) -> None:
         """Snapshots for the entities; a change raises the revision."""
@@ -523,15 +540,48 @@ class BoardGames:
             "undo": undo,
             "plan": self.plans.snapshot(),
             "plan_of_the_day": self.plans.offer(),
+            "weak_spot": self._weak_spot(),
         }
+
+    def _weak_spot(self) -> dict[str, Any] | None:
+        """The training for the weakest skill of whoever practised alone last, which
+        the idle screen offers in place of the plan of the day; None while a game is on
+        the board, while no skill is behind the others, once it was done today, and on
+        the weekday of an own plan."""
+        practice, plans = self.practice, self.plans
+        if practice.kind is not None or practice.drill or plans.own_day():
+            return None
+        name, form = self.progress.form()
+        if form.reason != WEAKEST or plans.own(WEAK_SPOT) or plans.is_done(WEAK_SPOT):
+            return None
+        if not name and practice.names[0]:
+            # The training is for player 1, who is somebody else.
+            return None
+        shown = form.snapshot()
+        levels = {skill["skill"]: skill["level"] for skill in shown["skills"]}
+        return {
+            "plan": WEAK_SPOT,
+            "player": name or None,
+            "skill": form.focus,
+            "level": levels[form.focus],
+            "best": max(level for level in levels.values() if level is not None),
+            "drills": list(dict.fromkeys(step["drill"] for step in shown["plan"])),
+        }
+
+    @property
+    def _aside(self) -> int:
+        """How many of the last visits counted for no game, see Checkpoint.aside."""
+        visits = enumerate(reversed(self._undo))
+        return next((n for n, visit in visits if not visit.aside), len(self._undo))
 
     def _undoable(self) -> Checkpoint | None:
         """The visit that undo_visit can take back now. The visit that decided a
         match of a tournament can go until the first dart of the next match at the
         board, while no other board and no player who left changed the tournament."""
-        if not self._undo or not self.training.can_undo():
+        aside = self._aside
+        if aside == len(self._undo) or not self.training.can_undo(aside):
             return None
-        undo = self._undo[-1]
+        undo = self._undo[-1 - aside]
         if undo.tournament is not None:
             director, _ = self._seat()
             if director.standing() != undo.standing or not (
@@ -563,7 +613,7 @@ class BoardGames:
         )
         self.plans.day = now.date()
         if not next_match:
-            self._undo = []
+            self._undo.clear()
         self.revision += 1
         return recorded + self._game_events(now, idle=idle)
 
@@ -576,7 +626,7 @@ class BoardGames:
         director, board = self._seat()
         replaced = self.plans.follow(self.practice, now)
         if replaced:
-            self._undo = []
+            self._undo.clear()
         return [
             *(self._recorded(replaced, now) if replaced else []),
             *self.life.follow(
@@ -607,11 +657,21 @@ class BoardGames:
         player: str | None = None,
     ) -> list[Event]:
         """Start a training plan: given by its steps, by its key or name, or
-        else the plan of the day. It takes the place of the game on the board,
-        but no match of a tournament gives way to it."""
+        else the plan of the day. weak_spot is the plan for what the player should
+        practise next, unless an own plan has that name. It takes the place of the
+        game on the board, but no match of a tournament gives way to it."""
         if self.host is not None or self.tournament.running:
             raise ActionRefused("plan_in_tournament")
-        chosen = self.plans.choose(plan, name, steps)
+        if (
+            steps is None
+            and (plan or name) == WEAK_SPOT
+            and not self.plans.own(WEAK_SPOT)
+        ):
+            # Training games are for player 1, unless a player is named.
+            who = self.practice.names[0] if player is None else player
+            chosen = self.progress.form(who or None)[1].plan()
+        else:
+            chosen = self.plans.choose(plan, name, steps)
         if player is not None and not valid_name(player):
             raise ActionRefused("invalid_player_name")
         events = self.plans.start(chosen, self.practice, now)
@@ -636,7 +696,7 @@ class BoardGames:
         plan that this finished. The game of the next step is on the board, so
         the last visit cannot be undone."""
         if events:
-            self._undo = []
+            self._undo.clear()
         moved = list(events)
         for kind, attributes in events:
             if kind == "plan_finished" and attributes["completed"]:
@@ -686,14 +746,12 @@ class BoardGames:
         events = director.booked(self.practice, utc, board)
         if events:
             # A player's visit decided the match, never the bot's or a pass.
-            assert self._undo
             self._undo[-1].tournament = before
             self._undo[-1].standing = director.standing()
             self.fixtures += 1
         elif director.due(utc, board) and self.board_free():
             # The last visit was thrown in the pause and belongs to no match.
-            self._undo = []
-            director.next_match(self.practice, utc, board)
+            self._next_match(utc, board)
             self.fixtures += 1
         return events
 
@@ -706,7 +764,7 @@ class BoardGames:
         if undo is not None and undo.tournament is not None:
             undo.standing = director.standing()
         else:
-            self._undo = []
+            self._undo.clear()
 
     # -- tournaments on several boards -------------------------------------------
 
@@ -770,7 +828,7 @@ class BoardGames:
     def moved(self) -> None:
         """A change of the games made on another board of a tournament on several
         boards, which cannot be undone visit by visit."""
-        self._undo = []
+        self._undo.clear()
         self.revision += 1
 
     def stop_tournament(self) -> list[BoardGames]:
@@ -1090,7 +1148,7 @@ class BoardGames:
         if not practice.leaves_enough(seat):
             raise ActionRefused("last_two_players", name=name.strip())
         events = practice.leave(seat)
-        self._undo = []
+        self._undo.clear()
         self.revision += 1
         self.life.lineup_changed(practice)
         self._announced += [
@@ -1228,16 +1286,15 @@ class BoardGames:
 
     def undo_visit(self, now: datetime) -> list[Announcement]:
         """Take the last visit of a player back as the current visit, with the
-        game as it was before; the bot's visits after it are undone, too.
-
-        Again and again, while the current visit holds only the darts of the
-        visit taken back last: the visits go back one after the other, over the
-        players and the rounds, as far as the checkpoints reach."""
-        checkpoint = self._undoable()
-        darts = self.training.undo_visit() if checkpoint else None
+        game as it was before; the bot's visits after it are undone, too, and so are
+        darts thrown since that count for no game. While that visit is on the board,
+        the next undo takes the one before it back instead."""
+        checkpoint, aside = self._undoable(), self._aside
+        darts = self.training.undo_visit(aside) if checkpoint else None
         if checkpoint is None or darts is None:
             raise ActionRefused("undo_unavailable")
-        self._undo.pop()
+        for _ in range(aside + 1):
+            self._undo.pop()
         if checkpoint.tournament is not None:
             # The match is played on, and its result leaves the table or the bracket.
             director, _ = self._seat()

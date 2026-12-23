@@ -70,26 +70,34 @@ triggers:
         - visit_completed
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # celebrates a 180, to try it out.
+  example:
+    attributes:
+      event_type: visit_thrown
+      score: 180
+      darts: 3
+      segments: [T20, T20, T20]
   minimum_score: !input minimum_score
   include_bot: !input include_bot
   # Read from the triggering state: the next event may already have replaced it.
-  kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
+  kind: "{{ (trigger.to_state | default(example)).attributes.get('event_type', '') }}"
   # In an X01 game, what comes off the score: a bust scores nothing.
-  score: "{{ trigger.to_state.attributes.get('scored', trigger.to_state.attributes.get('score')) | int(0) }}"
-  darts: "{{ trigger.to_state.attributes.get('darts') | int(0) }}"
-  segments: "{{ trigger.to_state.attributes.get('segments') | default([], true) }}"
-  game: "{{ trigger.to_state.attributes.get('game') }}"
+  score: "{{ (trigger.to_state | default(example)).attributes.get('scored', (trigger.to_state | default(example)).attributes.get('score')) | int(0) }}"
+  darts: "{{ (trigger.to_state | default(example)).attributes.get('darts') | int(0) }}"
+  segments: "{{ (trigger.to_state | default(example)).attributes.get('segments') | default([], true) }}"
+  game: "{{ (trigger.to_state | default(example)).attributes.get('game') }}"
 
 conditions:
   - alias: A visit celebrated with its third dart is not celebrated again
     condition: template
     value_template: >-
-      {{ kind == 'visit_thrown' or not trigger.to_state.attributes.get('thrown', false) }}
+      {{ kind == 'visit_thrown' or not (trigger.to_state | default(example)).attributes.get('thrown', false) }}
   - alias: The visit reaches the minimum score
     condition: template
     value_template: "{{ score >= minimum_score }}"
   - alias: Not a visit of the bot, unless asked
     condition: template
-    value_template: "{{ include_bot or not trigger.to_state.attributes.get('bot', false) }}"
+    value_template: "{{ include_bot or not (trigger.to_state | default(example)).attributes.get('bot', false) }}"
 
 actions: !input celebration

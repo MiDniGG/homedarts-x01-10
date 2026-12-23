@@ -115,7 +115,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "La diana está configurada. Para un panel listo con el marcador, el entrenamiento y las estadísticas, abre **Configuración → Paneles de control → Añadir panel de control** y elige **HomeDarts**."
+      "default": "La diana está configurada. Para un panel listo con el marcador, el entrenamiento y las estadísticas, abre [Configuración → Paneles de control](/config/lovelace/dashboards), selecciona **Añadir panel de control** y elige **HomeDarts**."
     }
   },
   "options": {
@@ -303,6 +303,15 @@
       "favourite_double": {
         "name": "Doble favorito"
       },
+      "practise_next": {
+        "name": "Practicar ahora",
+        "state": {
+          "scoring": "Puntuar",
+          "numbers": "Números",
+          "doubles": "Dobles",
+          "checkouts": "Checkouts"
+        }
+      },
       "online_bridge_last_event": {
         "name": "Último evento del puente en línea"
       },
@@ -376,6 +385,9 @@
       },
       "reset": {
         "name": "Restablecer detección"
+      },
+      "restart_detection": {
+        "name": "Reiniciar detección"
       },
       "restart": {
         "name": "Reiniciar Board Manager"
@@ -522,7 +534,8 @@
           "checkout_121": "121 checkout",
           "catch_40": "Catch 40",
           "jdc_challenge": "JDC Challenge",
-          "singles": "Entrenamiento de simples"
+          "singles": "Entrenamiento de simples",
+          "treble_20": "99 al triple 20"
         }
       },
       "practice_in_mode": {
@@ -748,6 +761,7 @@
               "leg_won": "Leg ganado",
               "match_won": "Partido ganado",
               "match_drawn": "Partido empatado",
+              "leg_tied": "Leg empatado",
               "turn_changed": "Cambio de turno",
               "game_started": "Partida iniciada",
               "game_ended": "Partida terminada",
@@ -774,6 +788,7 @@
               "online_match_left": "En línea: partido abandonado",
               "weekly_report": "Informe semanal",
               "achievement_unlocked": "Logro desbloqueado",
+              "form_improved": "Ha mejorado",
               "visit_undone": "Tirada deshecha",
               "player_left": "Un jugador ha dejado el partido",
               "player_renamed": "Jugador renombrado"
@@ -1036,11 +1051,11 @@
     "tournament_went_on": {
       "message": "{name} no puede volver: el torneo ha seguido con sus rivales."
     },
-    "late_round_robin": {
-      "message": "{name} no está en este torneo. Solo un torneo de todos contra todos admite jugadores que llegan tarde."
+    "too_late_for_tournament": {
+      "message": "{name} llega demasiado tarde: en el cuadro ya no queda ningún sitio libre."
     },
     "tournament_full": {
-      "message": "Un torneo de todos contra todos admite hasta {max} jugadores."
+      "message": "Este torneo admite hasta {max} jugadores."
     },
     "no_rematch": {
       "message": "No hay ningún partido terminado que repetir."
@@ -1070,7 +1085,7 @@
       "message": "No hay ningún plan de entrenamiento en curso en esta diana."
     },
     "unknown_plan": {
-      "message": "No existe ningún plan de entrenamiento llamado {plan}. Usa warm_up, doubles_day, checkout_day, jdc_week o el nombre de un plan propio."
+      "message": "No existe ningún plan de entrenamiento llamado {plan}. Usa warm_up, doubles_day, checkout_day, jdc_week, weak_spot o el nombre de un plan propio."
     },
     "invalid_plan": {
       "message": "Estos pasos no forman un plan de entrenamiento. Un plan tiene de uno a doce pasos. Cada paso nombra un juego de entrenamiento como drill y como máximo uno de darts, rounds y until. El entrenamiento de checkout y la escalera 121 necesitan darts o rounds."
@@ -1164,6 +1179,9 @@
     },
     "backup_merged_board": {
       "message": "La copia de seguridad {file} contiene dardos que esta diana ya tiene: es una copia de esta diana, una segunda copia de una diana ya combinada o una que trae una diana o una copia ya combinada en esta. Al combinarla contarían dos veces. Combina cada otra diana una sola vez, o restaura con reemplazar."
+    },
+    "restore_unload": {
+      "message": "No se pudo restaurar la copia de seguridad porque la diana no se descargó. Reinicia Home Assistant y vuelve a restaurar la copia."
     },
     "restore_failed": {
       "message": "No se ha podido restaurar la copia de seguridad: {error}"
@@ -1279,6 +1297,9 @@
     "caller_bull_off_turn": {
       "message": "{name}, lanza al bull"
     },
+    "caller_leg_tied": {
+      "message": "El leg termina en empate. Se juega otra vez."
+    },
     "caller_bull_off": {
       "message": "Empieza {name}. ¡Game on!"
     },
@@ -1350,6 +1371,27 @@
     },
     "report_plans": {
       "message": "{count} planes de entrenamiento terminados."
+    },
+    "form_better": {
+      "message": "{name} mejora: {skills}."
+    },
+    "form_better_alone": {
+      "message": "Mejora: {skills}."
+    },
+    "form_next": {
+      "message": "Practica ahora: {skill}."
+    },
+    "skill_scoring": {
+      "message": "puntuar"
+    },
+    "skill_numbers": {
+      "message": "acertar un número"
+    },
+    "skill_doubles": {
+      "message": "dobles"
+    },
+    "skill_checkouts": {
+      "message": "checkouts"
     },
     "training_summary": {
       "message": "{darts} dardos, media de 3 dardos {average}, tirada más alta {highest}."
@@ -2036,7 +2078,7 @@
     },
     "join_tournament": {
       "name": "Unirse al torneo",
-      "description": "Mete a un jugador en el torneo en curso: quien lo había dejado vuelve, con los partidos que se habían dado a los rivales, siempre que ninguno de esos resultados haya llevado a un partido ya empezado; cualquier otro se une tarde a un torneo de todos contra todos y juega contra todos.",
+      "description": "Mete a un jugador en el torneo en curso: quien lo había dejado vuelve, con los partidos que se habían dado a los rivales, siempre que ninguno de esos resultados haya llevado a un partido ya empezado; cualquier otro se une tarde y juega contra todos, o contra los de su grupo; en un cuadro ocupa el hueco de un exento o se enfrenta a alguien que aún no ha empezado.",
       "fields": {
         "config_entry_id": {
           "name": "Diana",
@@ -2210,7 +2252,8 @@
         "checkout_121": "121 checkout",
         "catch_40": "Catch 40",
         "jdc_challenge": "JDC Challenge",
-        "singles": "Entrenamiento de simples"
+        "singles": "Entrenamiento de simples",
+        "treble_20": "99 al triple 20"
       }
     },
     "world_order": {
@@ -2267,7 +2310,8 @@
         "warm_up": "Calentamiento 15 minutos",
         "doubles_day": "Día de dobles",
         "checkout_day": "Día de checkouts",
-        "jdc_week": "Semana JDC"
+        "jdc_week": "Semana JDC",
+        "weak_spot": "Punto débil"
       }
     }
   }

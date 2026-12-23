@@ -7,17 +7,19 @@ blueprint:
     Woche?", "¿Cuál es mi media de hoy?", "Quelle est ma moyenne cette
     semaine ?" or "Wat is mijn gemiddelde vandaag?", the 180s of the week, the
     darts of the day towards the daily goal, your best checkout, the training
-    streak, who leads the leaderboard and where a player should aim, such as
-    "Where should Alex aim?". Assist answers in the language you asked in.
+    streak, who leads the leaderboard, where a player should aim, such as
+    "Where should Alex aim?", whether you are getting better, and what you
+    should practise next. Assist answers in the language you asked in.
 
 
     The answers come from the statistics of the board: today counts every
     training session of the day, the week is the week of the weekly report,
     the best checkout is the personal best of the board, and the leaderboard
     ranks the players by their 3-dart average, as the scoreboard does. The best
-    aim follows the spread of a player's darts that the board detected; "I",
-    "ich", "yo", "je" or "ik" is the player linked to the person you are signed
-    in as, or else the player who played last.
+    aim follows the spread of a player's darts that the board detected, and
+    whether somebody gets better follows from the last weeks of practice, as on
+    the training card; "I", "ich", "yo", "je" or "ik" is the player linked to
+    the person you are signed in as, or else the player who played last.
 
 
     Assist hears these sentences before its own commands, so each has a word of
@@ -166,6 +168,43 @@ blueprint:
       selector:
         text:
           multiple: true
+    practise_sentences:
+      name: What to practise
+      description: >-
+        Questions for the skill that a player should practise next, `{player}`:
+        "I", "ich", "yo", "je" or "ik" is you, as are sentences without a player.
+      default:
+        - "what (should|do|does|must) {player} [need to] (practise|practice|train) [next]"
+        - "was (soll|sollte|muss) {player} (üben|trainieren)"
+        - "(qué|que) (debo|debería|tengo que) (practicar|entrenar) [ahora]"
+        - "(qué|que) (debe|tiene que) (practicar|entrenar) {player}"
+        - "que (dois-je|devrais-je) (travailler|pratiquer) [maintenant]"
+        - "qu'est-ce que je dois (travailler|pratiquer) [maintenant]"
+        - "que (doit|devrait) (travailler|pratiquer) {player}"
+        - "wat (moet|kan) {player} (oefenen|trainen)"
+      selector:
+        text:
+          multiple: true
+    better_sentences:
+      name: Getting better
+      description: >-
+        Questions whether a player, `{player}`, gets better: sentences without a
+        player are for you.
+      default:
+        - "am I getting [any] better [at darts]"
+        - "is {player} getting better at darts"
+        - "werde ich besser [(beim|im) (Darten|Dart)]"
+        - "bin ich besser geworden [(beim|im) (Darten|Dart)]"
+        - "wird {player} besser (beim|im) (Darten|Dart)"
+        - "(estoy|voy) mejorando [(a|con) los dardos]"
+        - "está mejorando {player} (a|con) los dardos"
+        - "est-ce que je progresse [aux fléchettes]"
+        - "est-ce que {player} progresse aux fléchettes"
+        - "word ik beter [(in|met) darten]"
+        - "wordt {player} beter (in|met) darten"
+      selector:
+        text:
+          multiple: true
     board:
       name: Board
       description: The Autodarts board whose statistics answer. Without one, the board with the most darts this week answers.
@@ -201,6 +240,12 @@ triggers:
   - trigger: conversation
     id: aim
     command: !input aim_sentences
+  - trigger: conversation
+    id: practise
+    command: !input practise_sentences
+  - trigger: conversation
+    id: better
+    command: !input better_sentences
 
 variables:
   board: !input board
@@ -235,7 +280,14 @@ variables:
       no_aim: "{name} has no best aim yet: it takes darts that the board detected."
       unknown_player: "I don't know a player called {name}."
       no_players: "No player has thrown yet."
+      practise: "Practise next: {skill}."
+      no_practise: "Play any training game, and I can tell you."
+      better: "Getting better: {skills}."
+      worse: "Worse than before: {skills}."
+      same: "About the same as before."
+      early: "Practise on a few more evenings, and I can tell you."
       beds: {"single": "Single {number}", "double": "Double {number}", "triple": "Triple {number}", "bull": "Bull"}
+      skills: {"scoring": "scoring", "numbers": "hitting a number", "doubles": "doubles", "checkouts": "checkouts"}
     de:
       decimal: ","
       average_today: "Heute: 3-Dart-Average {average} aus {darts} Darts."
@@ -264,7 +316,14 @@ variables:
       no_aim: "{name} hat noch keinen besten Zielpunkt: dafür braucht es Darts, die das Board erkannt hat."
       unknown_player: "Ich kenne keinen Spieler namens {name}."
       no_players: "Noch hat kein Spieler geworfen."
+      practise: "Als Nächstes üben: {skill}."
+      no_practise: "Spiel ein beliebiges Trainingsspiel, dann kann ich es dir sagen."
+      better: "Besser geworden: {skills}."
+      worse: "Schlechter als vorher: {skills}."
+      same: "Etwa gleich wie vorher."
+      early: "Übe noch ein paar Abende, dann kann ich es dir sagen."
       beds: {"single": "Single {number}", "double": "Doppel {number}", "triple": "Triple {number}", "bull": "Bull"}
+      skills: {"scoring": "Punkten", "numbers": "Zahlen treffen", "doubles": "Doubles", "checkouts": "Checkouts"}
     es:
       decimal: ","
       average_today: "Hoy: media de 3 dardos de {average} en {darts} dardos."
@@ -293,7 +352,14 @@ variables:
       no_aim: "{name} todavía no tiene un mejor punto de mira: hacen falta dardos que haya detectado la diana."
       unknown_player: "No conozco a ningún jugador llamado {name}."
       no_players: "Todavía no ha lanzado ningún jugador."
+      practise: "Practica ahora: {skill}."
+      no_practise: "Juega cualquier juego de entrenamiento y te lo digo."
+      better: "Mejora: {skills}."
+      worse: "Peor que antes: {skills}."
+      same: "Más o menos igual que antes."
+      early: "Entrena unas tardes más y te lo digo."
       beds: {"single": "Simple {number}", "double": "Doble {number}", "triple": "Triple {number}", "bull": "Bull"}
+      skills: {"scoring": "puntuar", "numbers": "acertar un número", "doubles": "dobles", "checkouts": "checkouts"}
     fr:
       decimal: ","
       average_today: "Aujourd'hui, une moyenne 3 fléchettes de {average} sur {darts} fléchettes."
@@ -322,7 +388,14 @@ variables:
       no_aim: "{name} n'a pas encore de meilleure visée\u00a0: il faut des fléchettes détectées par la cible."
       unknown_player: "Je ne connais aucun joueur nommé {name}."
       no_players: "Aucun joueur n'a encore lancé."
+      practise: "À travailler\u00a0: {skill}."
+      no_practise: "Jouez à n'importe quel jeu d'entraînement et je vous le dirai."
+      better: "En progrès\u00a0: {skills}."
+      worse: "Moins bien qu'avant\u00a0: {skills}."
+      same: "À peu près pareil qu'avant."
+      early: "Entraînez-vous encore quelques soirs et je vous le dirai."
       beds: {"single": "Simple {number}", "double": "Double {number}", "triple": "Triple {number}", "bull": "Bull"}
+      skills: {"scoring": "marquer", "numbers": "toucher un numéro", "doubles": "doubles", "checkouts": "checkouts"}
     nl:
       decimal: ","
       average_today: "Vandaag: 3-dart-gemiddelde van {average} over {darts} darts."
@@ -351,7 +424,14 @@ variables:
       no_aim: "{name} heeft nog geen beste mikpunt: daarvoor zijn darts nodig die het bord heeft herkend."
       unknown_player: "Ik ken geen speler die {name} heet."
       no_players: "Er heeft nog geen speler gegooid."
+      practise: "Nu oefenen: {skill}."
+      no_practise: "Speel een willekeurig trainingsspel, dan kan ik het zeggen."
+      better: "Beter geworden: {skills}."
+      worse: "Slechter dan eerst: {skills}."
+      same: "Ongeveer gelijk aan eerst."
+      early: "Oefen nog een paar avonden, dan kan ik het zeggen."
       beds: {"single": "Enkel {number}", "double": "Dubbel {number}", "triple": "Triple {number}", "bull": "Bull"}
+      skills: {"scoring": "scoren", "numbers": "een nummer raken", "doubles": "dubbels", "checkouts": "checkouts"}
   # The language of the question, such as de for de-CH; English for any other.
   language: >-
     {% set spoken = (trigger.user_input.language if trigger.user_input is defined else '')
@@ -370,6 +450,7 @@ variables:
         else 'profiles' if a.unit_of_measurement == 'players' and 'players' in a
         else 'records' if 'record' in a and 'previous' in a
         else 'streak' if 'best_streak' in a and 'trained_today' in a
+        else 'form' if 'level_before' in a and 'reason' in a
         else 'today' if 'goal_reached' in a
         else 'sessions' if a.sessions is list
         else 'darts' if 'hits' in a and 'last_reset' in a
@@ -390,8 +471,11 @@ variables:
     {%- endif %}
     {%- endfor %}
     {{ pick.found }}
-  # The player a question about the best aim is for: one named, or you.
-  asked: "{{ trigger.slots.player | default('', true) | trim }}"
+  # The player a question is for: one named, or you. In German and Dutch, "next"
+  # stands before the verb: "Was soll ich als Nächstes üben?".
+  asked: >-
+    {{ (trigger.slots | default({})).player | default('', true) | trim
+       | regex_replace('(?i)\s+(als nächstes|jetzt|nu|hierna)$', '') }}
   person: >-
     {% set user = trigger.user_input.context.user_id
        if trigger.user_input is defined else none %}
@@ -399,6 +483,15 @@ variables:
         | map(attribute='entity_id') | first | default('')) if user else '' }}
 
 actions:
+  - alias: Assist starts this automation, "Run actions" of Home Assistant only says how
+    if: "{{ trigger.sentence is not defined }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: "🎯 HomeDarts: ask Assist about your darts"
+          message: 'Say it to Assist, or type it there, for example: "What is my average today?".'
+          notification_id: homedarts_ask_about_darts
+      - stop: No sentence of Assist
   - variables:
       reply: >-
         {% set say = answers[language] %}
@@ -519,7 +612,34 @@ actions:
               {% endif %}
             {% endfor %}
             {% set profile = ns.profile or (players | first if me else none) %}
-            {% if not profile %}
+            {% if id in ['practise', 'better'] and (profile or me) %}
+              {# Whoever plays without a name has the form of the sensor "Practise next". #}
+              {% set form = sensors.form if sensors.form is defined else none %}
+              {% set next = profile.practise_next | default(none) if profile
+                 else states(form) if form and states(form) in say.skills else none %}
+              {% set ns = namespace(up=[], down=[], known=false) %}
+              {% for skill in say.skills %}
+                {% set trend = (profile.skills | default({})).get(skill) if profile
+                   else (state_attr(form, 'skills') or []) | selectattr('skill', 'eq', skill)
+                        | map(attribute='trend') | first | default(none) if form else none %}
+                {% set ns.known = ns.known or trend is not none %}
+                {% if trend == 'up' %}{% set ns.up = ns.up + [say.skills[skill]] %}{% endif %}
+                {% if trend == 'down' %}{% set ns.down = ns.down + [say.skills[skill]] %}{% endif %}
+              {% endfor %}
+              {% if id == 'practise' %}
+                {% set told = say.practise | replace('{skill}', say.skills[next]) if next
+                   else say.no_practise %}
+              {% elif not ns.known %}
+                {% set told = say.early %}
+              {% elif not ns.up and not ns.down %}
+                {% set told = say.same %}
+              {% else %}
+                {% set told = ((say.better | replace('{skills}', ns.up | join(', ')) if ns.up else '')
+                   ~ ' ' ~ (say.worse | replace('{skills}', ns.down | join(', ')) if ns.down else ''))
+                   | trim %}
+              {% endif %}
+              {{ profile.name ~ ', ' ~ told[0] | lower ~ told[1:] if profile else told }}
+            {% elif not profile %}
               {{ say.no_players if me else say.unknown_player | replace('{name}', name) }}
             {% elif profile.best_aim %}
               {% set bed = profile.best_aim | string %}

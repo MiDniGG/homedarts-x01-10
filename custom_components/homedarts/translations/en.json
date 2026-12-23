@@ -115,7 +115,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "The board is set up. For a ready-made dashboard with the scoreboard, training and statistics, go to **Settings → Dashboards → Add dashboard** and choose **HomeDarts**."
+      "default": "The board is set up. For a ready-made dashboard with the scoreboard, training and statistics, open [Settings → Dashboards](/config/lovelace/dashboards), select **Add dashboard** and choose **HomeDarts**."
     }
   },
   "options": {
@@ -303,6 +303,15 @@
       "favourite_double": {
         "name": "Favorite double"
       },
+      "practise_next": {
+        "name": "Practise next",
+        "state": {
+          "scoring": "Scoring",
+          "numbers": "Numbers",
+          "doubles": "Doubles",
+          "checkouts": "Checkouts"
+        }
+      },
       "online_bridge_last_event": {
         "name": "Online bridge last event"
       },
@@ -376,6 +385,9 @@
       },
       "reset": {
         "name": "Reset detection"
+      },
+      "restart_detection": {
+        "name": "Restart detection"
       },
       "restart": {
         "name": "Restart Board Manager"
@@ -522,7 +534,8 @@
           "checkout_121": "121 checkout",
           "catch_40": "Catch 40",
           "jdc_challenge": "JDC Challenge",
-          "singles": "Singles training"
+          "singles": "Singles training",
+          "treble_20": "99 at treble 20"
         }
       },
       "practice_in_mode": {
@@ -748,6 +761,7 @@
               "leg_won": "Leg won",
               "match_won": "Match won",
               "match_drawn": "Match drawn",
+              "leg_tied": "Leg tied",
               "turn_changed": "Turn changed",
               "game_started": "Game started",
               "game_ended": "Game ended",
@@ -774,6 +788,7 @@
               "online_match_left": "Online: match left",
               "weekly_report": "Weekly report",
               "achievement_unlocked": "Achievement unlocked",
+              "form_improved": "Form improved",
               "visit_undone": "Visit undone",
               "player_left": "Player left the match",
               "player_renamed": "Player renamed"
@@ -1036,11 +1051,11 @@
     "tournament_went_on": {
       "message": "{name} cannot come back: the tournament has gone on with the opponents."
     },
-    "late_round_robin": {
-      "message": "{name} is not in this tournament. Only a round robin takes players who come late."
+    "too_late_for_tournament": {
+      "message": "{name} comes too late: no place in the bracket is free any more."
     },
     "tournament_full": {
-      "message": "A round robin takes up to {max} players."
+      "message": "This tournament takes up to {max} players."
     },
     "no_rematch": {
       "message": "There is no finished match to play again."
@@ -1070,7 +1085,7 @@
       "message": "No training plan is being played on this board."
     },
     "unknown_plan": {
-      "message": "There is no training plan called {plan}. Use warm_up, doubles_day, checkout_day, jdc_week or the name of a plan of your own."
+      "message": "There is no training plan called {plan}. Use warm_up, doubles_day, checkout_day, jdc_week, weak_spot or the name of a plan of your own."
     },
     "invalid_plan": {
       "message": "These steps make no training plan. A plan has one to twelve steps. Every step names a training game as drill and at most one of darts, rounds and until. The checkout training and the 121 ladder need darts or rounds."
@@ -1164,6 +1179,9 @@
     },
     "backup_merged_board": {
       "message": "The backup {file} holds darts this board has already: it is a backup of this board, a second backup of a board merged into it before, or one that brings along a board or a backup merged into it. Merging it would count them twice. Merge each other board once, or restore with replace."
+    },
+    "restore_unload": {
+      "message": "The backup could not be restored, as the board did not unload. Restart Home Assistant, then restore the backup again."
     },
     "restore_failed": {
       "message": "The backup could not be restored: {error}"
@@ -1279,6 +1297,9 @@
     "caller_bull_off_turn": {
       "message": "{name}, throw for the bull"
     },
+    "caller_leg_tied": {
+      "message": "The leg is a tie. It is played again."
+    },
     "caller_bull_off": {
       "message": "{name} to throw first. Game on!"
     },
@@ -1350,6 +1371,27 @@
     },
     "report_plans": {
       "message": "{count} training plans finished."
+    },
+    "form_better": {
+      "message": "{name} gets better: {skills}."
+    },
+    "form_better_alone": {
+      "message": "Getting better: {skills}."
+    },
+    "form_next": {
+      "message": "Practise next: {skill}."
+    },
+    "skill_scoring": {
+      "message": "scoring"
+    },
+    "skill_numbers": {
+      "message": "hitting a number"
+    },
+    "skill_doubles": {
+      "message": "doubles"
+    },
+    "skill_checkouts": {
+      "message": "checkouts"
     },
     "training_summary": {
       "message": "{darts} darts, 3-dart average {average}, highest visit {highest}."
@@ -2036,7 +2078,7 @@
     },
     "join_tournament": {
       "name": "Join tournament",
-      "description": "Brings a player into the tournament being played: one who left it comes back, with the matches that had gone to the opponents, as long as none of those results led to a match that has begun; anybody else joins a round robin late and meets every player.",
+      "description": "Brings a player into the tournament being played: one who left it comes back, with the matches that had gone to the opponents, as long as none of those results led to a match that has begun; anybody else joins late and meets everybody, or everybody in a group; in a bracket, the newcomer takes a bye or meets somebody who has not begun to play.",
       "fields": {
         "config_entry_id": {
           "name": "Board",
@@ -2210,7 +2252,8 @@
         "checkout_121": "121 checkout",
         "catch_40": "Catch 40",
         "jdc_challenge": "JDC Challenge",
-        "singles": "Singles training"
+        "singles": "Singles training",
+        "treble_20": "99 at treble 20"
       }
     },
     "world_order": {
@@ -2267,7 +2310,8 @@
         "warm_up": "Warm-up 15 minutes",
         "doubles_day": "Doubles day",
         "checkout_day": "Checkout day",
-        "jdc_week": "JDC week"
+        "jdc_week": "JDC week",
+        "weak_spot": "Weak spot"
       }
     }
   }

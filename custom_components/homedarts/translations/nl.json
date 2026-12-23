@@ -115,7 +115,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "Het bord is ingesteld. Voor een kant-en-klaar dashboard met scorebord, training en statistieken open je **Instellingen → Dashboards → Voeg dashboard toe** en kies je **HomeDarts**."
+      "default": "Het bord is ingesteld. Voor een kant-en-klaar dashboard met scorebord, training en statistieken open je [Instellingen → Dashboards](/config/lovelace/dashboards), selecteer je **Voeg dashboard toe** en kies je **HomeDarts**."
     }
   },
   "options": {
@@ -303,6 +303,15 @@
       "favourite_double": {
         "name": "Favoriete dubbel"
       },
+      "practise_next": {
+        "name": "Nu oefenen",
+        "state": {
+          "scoring": "Scoren",
+          "numbers": "Nummers",
+          "doubles": "Dubbels",
+          "checkouts": "Checkouts"
+        }
+      },
       "online_bridge_last_event": {
         "name": "Laatste gebeurtenis onlinebrug"
       },
@@ -376,6 +385,9 @@
       },
       "reset": {
         "name": "Detectie resetten"
+      },
+      "restart_detection": {
+        "name": "Detectie herstarten"
       },
       "restart": {
         "name": "Board Manager herstarten"
@@ -522,7 +534,8 @@
           "checkout_121": "121 checkout",
           "catch_40": "Catch 40",
           "jdc_challenge": "JDC Challenge",
-          "singles": "Singletraining"
+          "singles": "Singletraining",
+          "treble_20": "99 op triple 20"
         }
       },
       "practice_in_mode": {
@@ -748,6 +761,7 @@
               "leg_won": "Leg gewonnen",
               "match_won": "Wedstrijd gewonnen",
               "match_drawn": "Wedstrijd gelijkgespeeld",
+              "leg_tied": "Leg gelijkgespeeld",
               "turn_changed": "Spelerswissel",
               "game_started": "Spel gestart",
               "game_ended": "Spel beëindigd",
@@ -774,6 +788,7 @@
               "online_match_left": "Online: wedstrijd verlaten",
               "weekly_report": "Weekrapport",
               "achievement_unlocked": "Prestatie ontgrendeld",
+              "form_improved": "Beter geworden",
               "visit_undone": "Beurt ongedaan gemaakt",
               "player_left": "Speler heeft de wedstrijd verlaten",
               "player_renamed": "Speler hernoemd"
@@ -1036,11 +1051,11 @@
     "tournament_went_on": {
       "message": "{name} kan niet terugkomen: het toernooi is met de tegenstanders verdergegaan."
     },
-    "late_round_robin": {
-      "message": "{name} doet niet mee aan dit toernooi. Alleen in een toernooi ieder tegen ieder kunnen spelers later instappen."
+    "too_late_for_tournament": {
+      "message": "{name} komt te laat: in het schema is geen plaats meer vrij."
     },
     "tournament_full": {
-      "message": "Een toernooi ieder tegen ieder heeft hoogstens {max} spelers."
+      "message": "Dit toernooi heeft hoogstens {max} spelers."
     },
     "no_rematch": {
       "message": "Er is geen afgelopen wedstrijd om opnieuw te spelen."
@@ -1070,7 +1085,7 @@
       "message": "Op dit bord loopt geen trainingsplan."
     },
     "unknown_plan": {
-      "message": "Er is geen trainingsplan met de naam {plan}. Gebruik warm_up, doubles_day, checkout_day, jdc_week of de naam van een eigen plan."
+      "message": "Er is geen trainingsplan met de naam {plan}. Gebruik warm_up, doubles_day, checkout_day, jdc_week, weak_spot of de naam van een eigen plan."
     },
     "invalid_plan": {
       "message": "Deze stappen vormen geen trainingsplan. Een plan heeft één tot twaalf stappen. Elke stap noemt een trainingsspel als drill en hoogstens één van darts, rounds en until. De checkouttraining en de 121-ladder hebben darts of rounds nodig."
@@ -1164,6 +1179,9 @@
     },
     "backup_merged_board": {
       "message": "De back-up {file} bevat darts die dit bord al heeft: het is een back-up van dit bord, een tweede back-up van een al samengevoegd bord, of een back-up die een hier samengevoegd bord of een hier samengevoegde back-up meebrengt. Samengevoegd zouden ze dubbel tellen. Voeg elk ander bord één keer samen, of zet terug met vervangen."
+    },
+    "restore_unload": {
+      "message": "De back-up kon niet worden teruggezet, omdat het bord niet werd ontladen. Start Home Assistant opnieuw en zet de back-up daarna nog eens terug."
     },
     "restore_failed": {
       "message": "De back-up kon niet worden teruggezet: {error}"
@@ -1279,6 +1297,9 @@
     "caller_bull_off_turn": {
       "message": "{name}, gooi op de bull"
     },
+    "caller_leg_tied": {
+      "message": "De leg eindigt gelijk. Hij wordt opnieuw gespeeld."
+    },
     "caller_bull_off": {
       "message": "{name} begint. Game on!"
     },
@@ -1350,6 +1371,27 @@
     },
     "report_plans": {
       "message": "{count} trainingsplannen afgerond."
+    },
+    "form_better": {
+      "message": "{name} wordt beter: {skills}."
+    },
+    "form_better_alone": {
+      "message": "Beter geworden: {skills}."
+    },
+    "form_next": {
+      "message": "Nu oefenen: {skill}."
+    },
+    "skill_scoring": {
+      "message": "scoren"
+    },
+    "skill_numbers": {
+      "message": "een nummer raken"
+    },
+    "skill_doubles": {
+      "message": "dubbels"
+    },
+    "skill_checkouts": {
+      "message": "checkouts"
     },
     "training_summary": {
       "message": "{darts} darts, 3-dart-gemiddelde {average}, hoogste beurt {highest}."
@@ -2036,7 +2078,7 @@
     },
     "join_tournament": {
       "name": "Aan toernooi meedoen",
-      "description": "Haalt een speler in het lopende toernooi: wie het had verlaten, komt terug met de wedstrijden die naar de tegenstanders waren gegaan, zolang geen van die uitslagen tot een begonnen wedstrijd heeft geleid; ieder ander stapt later in een toernooi ieder tegen ieder in en speelt tegen alle spelers.",
+      "description": "Haalt een speler in het lopende toernooi: wie het had verlaten, komt terug met de wedstrijden die naar de tegenstanders waren gegaan, zolang geen van die uitslagen tot een begonnen wedstrijd heeft geleid; ieder ander stapt later in en speelt tegen iedereen, of tegen iedereen in zijn groep; in een schema neemt hij een vrijloting over of treft hij iemand die nog niet is begonnen.",
       "fields": {
         "config_entry_id": {
           "name": "Bord",
@@ -2210,7 +2252,8 @@
         "checkout_121": "121 checkout",
         "catch_40": "Catch 40",
         "jdc_challenge": "JDC Challenge",
-        "singles": "Singletraining"
+        "singles": "Singletraining",
+        "treble_20": "99 op triple 20"
       }
     },
     "world_order": {
@@ -2267,7 +2310,8 @@
         "warm_up": "Opwarmen 15 minuten",
         "doubles_day": "Dubbelsdag",
         "checkout_day": "Checkoutdag",
-        "jdc_week": "JDC-week"
+        "jdc_week": "JDC-week",
+        "weak_spot": "Zwakke plek"
       }
     }
   }

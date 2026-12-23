@@ -31,7 +31,7 @@ export const UNDO_ICON = `<span class="undo-icon" aria-hidden="true">↶</span>`
 const SEGMENTED_CSS = `
   .segmented {
     display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 999px;
-    background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+    background: color-mix(in srgb, var(--ad-text) 6%, var(--ad-own-tile, transparent));
   }
   .segmented button {
     font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border: 0; border-radius: 999px;
@@ -42,45 +42,62 @@ const SEGMENTED_CSS = `
   @media (any-pointer: coarse) { .segmented button { min-height: 40px; } }
 `;
 
-// Coloured text is mixed with the theme's text colour: darker on light themes,
-// lighter on dark ones, so it stays readable on both.
-export const BASE_CSS = `
-  :host {
-    display: block;
-    --ad-ok-text: color-mix(in srgb, ${STATUS_COLORS.ready} 65%, var(--primary-text-color, #212121));
-    --ad-error-text: color-mix(in srgb, ${STATUS_COLORS.problem} 75%, var(--primary-text-color, #212121));
-    --ad-warn-text: color-mix(in srgb, ${STATUS_COLORS.takeout} 45%, var(--primary-text-color, #212121));
-    --ad-gold-text: color-mix(in srgb, ${GOLD} 45%, var(--primary-text-color, #212121));
+// The colours that a part makes of its text colour, its secondary text and its accent.
+// Coloured text is mixed with the text colour: darker on light themes, lighter on dark ones,
+// so it stays readable on both. A part can have colours of its own (OWN_COLOURS_CSS): where
+// the property `own` has one for its text, all of its text takes that, as no mix with it is
+// known to be readable on what lies below.
+const mixedColours = (own = "") => {
+  const words = (mix) => (own ? `var(${own}, ${mix})` : mix);
+  const mixed = (colour, share) => words(`color-mix(in srgb, ${colour} ${share}%, var(--ad-text, #212121))`);
+  return `
+    --ad-ok-text: ${mixed(STATUS_COLORS.ready, 65)};
+    --ad-error-text: ${mixed(STATUS_COLORS.problem, 75)};
+    --ad-warn-text: ${mixed(STATUS_COLORS.takeout, 45)};
+    --ad-gold-text: ${mixed(GOLD, 45)};
     /* The accent as text on the card, and as a fill under white text: the theme's
        primary colour alone is too light for both on a light card. */
-    --ad-accent-text: color-mix(in srgb, var(--ad-accent) 60%, var(--primary-text-color, #212121));
-    --ad-accent-fill: color-mix(in srgb, var(--ad-accent) 70%, #000);
+    --ad-accent-text: ${mixed("var(--ad-accent)", 60)};
+    --ad-accent-fill: ${own ? "var(--ad-own-fill, " : ""}color-mix(in srgb, var(--ad-accent) 70%, #000)${own ? ")" : ""};
     /* Secondary text that stays readable on tinted tiles. */
-    --ad-muted-text: color-mix(in srgb, var(--secondary-text-color) 80%, var(--primary-text-color, #212121));
+    --ad-muted-text: color-mix(in srgb, var(--ad-secondary) 80%, var(--ad-text, #212121));
     /* The tint a control takes under a pointer, and when it is pressed. */
-    --ad-hover: color-mix(in srgb, var(--primary-text-color, #212121) 7%, transparent);
-    --ad-press: color-mix(in srgb, var(--primary-text-color, #212121) 14%, transparent);
+    --ad-hover: color-mix(in srgb, var(--ad-text, #212121) 7%, transparent);
+    --ad-press: color-mix(in srgb, var(--ad-text, #212121) 14%, transparent);`;
+};
+// The same in a browser older than the floor of the cards (docs/scoreboard.md#browsers), which
+// knows no color-mix(): a property made of one is void there, and its text loses its colour.
+// Plain colours keep it readable, without the fine tints.
+const plainOf = (selector, own = "") => {
+  const words = (colour) => (own ? `var(${own}, ${colour})` : colour);
+  return `@supports not (color: color-mix(in srgb, red, blue)) {
+    ${selector} {
+      --ad-ok-text: ${words(STATUS_COLORS.ready)};
+      --ad-error-text: ${words(STATUS_COLORS.problem)};
+      --ad-warn-text: var(--ad-text, #212121);
+      --ad-gold-text: var(--ad-text, #212121);
+      --ad-accent-text: ${words("var(--ad-accent)")};
+      ${own ? "--ad-own-fill: var(--ad-own-accent); --ad-accent-fill: var(--ad-own-fill, var(--ad-accent));" : "--ad-accent-fill: var(--ad-accent);"}
+      --ad-muted-text: var(--ad-secondary);
+      --ad-hover: rgba(127, 127, 127, .12);
+      --ad-press: rgba(127, 127, 127, .24);
+    }
+  }`;
+};
+
+export const BASE_CSS = `
+  /* The colours of the text and the lines, by which every rule names them. */
+  :host, ha-card {
+    --ad-text: var(--primary-text-color); --ad-secondary: var(--secondary-text-color); --ad-line: var(--divider-color);
+  }
+  :host {
+    display: block;${mixedColours()}
     /* How long a change of state takes, and how it moves: quick, and calm at its end. */
     --ad-fast: 150ms;
     --ad-slow: 240ms;
     --ad-ease: cubic-bezier(.2, .7, .2, 1);
   }
-  /* A browser older than the floor of the cards (docs/scoreboard.md#browsers) knows no
-     color-mix(): a property made of one is void there, and its text loses its colour.
-     Plain colours of the theme keep it readable, without the fine tints. */
-  @supports not (color: color-mix(in srgb, red, blue)) {
-    :host {
-      --ad-ok-text: ${STATUS_COLORS.ready};
-      --ad-error-text: ${STATUS_COLORS.problem};
-      --ad-warn-text: var(--primary-text-color, #212121);
-      --ad-gold-text: var(--primary-text-color, #212121);
-      --ad-accent-text: var(--ad-accent);
-      --ad-accent-fill: var(--ad-accent);
-      --ad-muted-text: var(--secondary-text-color);
-      --ad-hover: rgba(127, 127, 127, .12);
-      --ad-press: rgba(127, 127, 127, .24);
-    }
-  }
+  ${plainOf(":host")}
   [hidden] { display: none !important; }
   /* Read by assistive technology, not shown. */
   .visually-hidden {
@@ -93,7 +110,7 @@ export const BASE_CSS = `
   }
   /* A setup: its darts, then the score they leave. */
   .setup { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  .setup .leave { font-weight: 700; color: var(--secondary-text-color); white-space: nowrap; }
+  .setup .leave { font-weight: 700; color: var(--ad-secondary); white-space: nowrap; }
   /* Clipped corners without a scroll container of its own, so sticky parts stick to the page. */
   ha-card { overflow: hidden; overflow: clip; height: 100%; }
   .root { container-type: inline-size; height: 100%; }
@@ -103,7 +120,7 @@ export const BASE_CSS = `
   .caller-toggle, .keypad-toggle {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
     font: inherit; font-size: clamp(12px, 1.5cqi, 18px); font-weight: 600; color: var(--ad-muted-text);
-    border: 1px solid var(--divider-color, rgba(127,127,127,.4)); background: none;
+    border: 1px solid var(--ad-line, rgba(127,127,127,.4)); background: var(--ad-own-tile, none);
   }
   :is(.caller-toggle, .keypad-toggle)[aria-pressed="true"] {
     color: #fff; background: var(--ad-accent-fill); border: 1px solid var(--ad-accent-fill);
@@ -111,7 +128,7 @@ export const BASE_CSS = `
   .keypad-toggle { flex: 0 0 auto; touch-action: manipulation; --mdc-icon-size: 1.3em; }
   @media (any-pointer: coarse) { .keypad-toggle { min-height: 40px; } }
   .title {
-    font-size: 16px; font-weight: 600; color: var(--primary-text-color);
+    font-size: 16px; font-weight: 600; color: var(--ad-text);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   /* Building block, status: a glowing dot and its words, never the shape of a button. It
@@ -121,7 +138,7 @@ export const BASE_CSS = `
   .pill {
     display: inline-grid; justify-items: end; align-items: center; flex-shrink: 0; max-width: 100%; min-height: 28px;
     font-size: 12px; font-weight: 600;
-    color: color-mix(in srgb, var(--ad-status) 45%, var(--primary-text-color, #212121));
+    color: color-mix(in srgb, var(--ad-status) 45%, var(--ad-text, #212121));
     transition: color .4s;
   }
   .pill > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; }
@@ -134,7 +151,7 @@ export const BASE_CSS = `
   .hint-bubble {
     position: absolute; z-index: 5; max-width: min(260px, calc(100% - 16px)); padding: 6px 10px; border-radius: 8px;
     font-size: 12px; font-weight: 600; line-height: 1.35; text-align: center; pointer-events: none;
-    color: var(--card-background-color, #fff); background: color-mix(in srgb, var(--primary-text-color, #212121) 90%, transparent);
+    color: var(--card-background-color, #fff); background: color-mix(in srgb, var(--ad-text, #212121) 90%, transparent);
     box-shadow: 0 4px 14px rgba(0, 0, 0, .3); transition: opacity var(--ad-fast) var(--ad-ease);
   }
   @starting-style { .hint-bubble { opacity: 0; } }
@@ -161,7 +178,7 @@ export const BASE_CSS = `
   [aria-expanded="true"] > .cue.expand { transform: rotate(180deg); }
   /* Building block, tile: a static one is a tinted area without a frame; one a tap edits
      or opens has a frame, which the pointer lights up, and a cue. */
-  .tappable { position: relative; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+  .tappable { position: relative; border: 1px solid var(--ad-line, rgba(127,127,127,.3)); }
   @media (hover: hover) { .tappable:not(:disabled):hover { border-color: var(--ad-accent); } }
   /* Building block, tag: a label such as a bed of a route, framed but never filled like a
      button; the one that comes next is tinted and bold. */
@@ -170,8 +187,8 @@ export const BASE_CSS = `
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
-    font: inherit; font-size: 12px; color: var(--secondary-text-color); cursor: pointer;
-    border: 1px solid var(--divider-color, rgba(127,127,127,.25)); background: none;
+    font: inherit; font-size: 12px; color: var(--ad-secondary); cursor: pointer;
+    border: 1px solid var(--ad-line, rgba(127,127,127,.25)); background: none;
   }
   .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--chip, #9e9e9e); }
   .chip.on { --chip: ${STATUS_COLORS.ready}; }
@@ -179,7 +196,7 @@ export const BASE_CSS = `
      filled dot while a link is up, a ring while it is down, a dash while it is unavailable
      or unknown. Ring and dash are borders, which High Contrast keeps; it gets the dot too. */
   .chip.off::before {
-    box-sizing: border-box; background: none; border: 1.5px solid var(--secondary-text-color);
+    box-sizing: border-box; background: none; border: 1.5px solid var(--ad-secondary);
   }
   .chip.off.unavailable::before { height: 0; border-width: 2px 0 0; border-radius: 1px; }
   @media (forced-colors: active) { .chip.on::before { forced-color-adjust: none; background: CanvasText; } }
@@ -189,8 +206,8 @@ export const BASE_CSS = `
   .controls { display: flex; flex-wrap: wrap; gap: 8px; }
   .controls button, button.action {
     flex: 1 1 auto; min-height: 40px; padding: 0 14px; border-radius: 12px; cursor: pointer;
-    font: inherit; font-size: 13px; font-weight: 600; color: var(--primary-text-color);
-    border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: none;
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--ad-text);
+    border: 1px solid var(--ad-line, rgba(127,127,127,.3)); background: none;
     transition: background .2s, border-color .2s, color .2s;
   }
   :is(.controls button, button.action).primary {
@@ -231,16 +248,16 @@ export const BASE_CSS = `
     font-size: 22px; font-weight: 700; line-height: 1; text-anchor: middle; dominant-baseline: central;
     pointer-events: none;
   }
-  .note { font-weight: 800; color: var(--secondary-text-color); }
+  .note { font-weight: 800; color: var(--ad-secondary); }
   .note.won { color: var(--ad-ok-text); }
   .note.bust { color: var(--ad-error-text); }
   .note.rethrow { color: var(--ad-warn-text); }
-  .message { padding: 18px; color: var(--secondary-text-color); }
+  .message { padding: 18px; color: var(--ad-secondary); }
   /* The picture of the person a player is linked to. */
   .avatar {
     display: inline-block; flex-shrink: 0; width: 1.25em; height: 1.25em; margin-right: .35em;
     border-radius: 50%; object-fit: cover; vertical-align: -.2em;
-    background: color-mix(in srgb, var(--primary-text-color) 10%, transparent);
+    background: color-mix(in srgb, var(--ad-text) 10%, transparent);
   }
   ${SEGMENTED_CSS}
   /* Building block, link: a control that looks like text, with an arrow after it, which
@@ -254,6 +271,49 @@ export const BASE_CSS = `
   @media (any-pointer: coarse) { .link { min-height: 40px; } }
   /* What opens its details with a tap underlines its words under a mouse. */
   @media (hover: hover) { :is(.metric, .system-info, .camera-name):hover .opens { text-decoration: underline; } }
+`;
+
+// Building block, own colours: seven colours that the scoreboard can be given in place of
+// those of the theme, on its element or above it: --ad-own-background, --ad-own-text,
+// --ad-own-secondary and --ad-own-line, the --ad-own-accent, and the --ad-own-tile with the
+// --ad-own-tile-text that lies on it. Everything of the scoreboard follows: its header, the
+// darts, the keypad and the notices, each a tile where one is given, so that they stay
+// readable whatever the background is. The colours of the status stay. Without them, every
+// one of these rules has the value that the theme gives it. The --ad-card-accent is the
+// accent of the card's settings.
+const OWN_SECONDARY = "var(--ad-own-secondary, var(--ad-own-text, var(--secondary-text-color)))";
+const OWN_TILES =
+  ":is(.pill, .caller-toggle, .keypad-toggle, .lobby-toggle, .fullscreen-toggle, .awake-hint, .banner, .waits, .dart, .sum, .pad button, .pad .segmented)";
+// The colours of the text on a part that is such a tile.
+export const tileWords = (selector) => `
+  ${selector} {
+    --ad-own-words: var(--ad-own-tile-text, var(--ad-own-text));
+    --ad-text: var(--ad-own-words, var(--primary-text-color));
+    --ad-secondary: var(--ad-own-tile-text, ${OWN_SECONDARY});${mixedColours("--ad-own-words")}
+  }
+  ${plainOf(selector, "--ad-own-words")}`;
+export const OWN_COLOURS_CSS = `
+  :host { --ad-accent: var(--ad-card-accent); }
+  /* The overlay of a stream has colours of its own already, on its stage. */
+  .scoreboard:not(.overlay) {
+    --ad-text: var(--ad-own-text, var(--primary-text-color));
+    --ad-secondary: ${OWN_SECONDARY};
+    --ad-line: var(--ad-own-line, var(--divider-color));
+    --ad-accent: var(--ad-own-accent, var(--ad-card-accent));
+    /* White text lies on it, whatever accent is given. */
+    --ad-own-fill: color-mix(in srgb, var(--ad-own-accent) 50%, #000);${mixedColours("--ad-own-text")}
+    color: var(--ad-own-text, inherit); background: var(--ad-own-background, none);
+  }
+  ${plainOf(".scoreboard:not(.overlay)", "--ad-own-text")}
+  ${tileWords(`.scoreboard:not(.overlay) ${OWN_TILES}`)}
+  /* The words of the status and of a notice lie on a tile a little larger than they are, so
+     that nothing moves with it; the dot keeps the colour of the status. */
+  .scoreboard :is(.pill > span, .waits) {
+    border-radius: 6px; background: var(--ad-own-tile, none); box-shadow: 0 0 0 5px var(--ad-own-tile, transparent);
+  }
+  .scoreboard:not(.overlay) .pill {
+    color: var(--ad-own-words, color-mix(in srgb, var(--ad-status) 45%, var(--ad-text, #212121)));
+  }
 `;
 
 // Building block, balanced grid: tiles in as many columns as fit, in rows as even as they
@@ -291,9 +351,9 @@ export const PAD_CSS = `
   .pad-head .section-label { flex: 1; min-width: 8em; }
   .pad button {
     min-height: 48px; padding: 0 10px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer;
-    touch-action: manipulation; color: var(--primary-text-color);
-    border: 2px solid var(--divider-color, rgba(127,127,127,.3));
-    background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+    touch-action: manipulation; color: var(--ad-text);
+    border: 2px solid var(--ad-line, rgba(127,127,127,.3));
+    background: color-mix(in srgb, var(--ad-text) 5%, var(--ad-own-tile, transparent));
   }
   .pad button:disabled { opacity: .4; cursor: default; }
   .pad button[aria-pressed="true"] {
@@ -302,10 +362,11 @@ export const PAD_CSS = `
   .pad .multiplier { min-width: 56px; }
   .pad .zoom {
     display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%;
-    background: var(--ha-card-background, var(--card-background-color, #fff));
+    background: var(--ad-own-tile, var(--ha-card-background, var(--card-background-color, #fff)));
   }
   .pad .zoom[aria-pressed="true"] {
-    color: var(--ad-accent-text); border-color: var(--ad-accent); background: var(--ha-card-background, var(--card-background-color, #fff));
+    color: var(--ad-accent-text); border-color: var(--ad-accent);
+    background: var(--ad-own-tile, var(--ha-card-background, var(--card-background-color, #fff)));
   }
   .pad .zoom svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
   .pad-numbers { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
@@ -332,7 +393,7 @@ export const PAD_CSS = `
   .score-line.ask { align-items: center; font-weight: 700; }
   .pad-extra { display: flex; flex-wrap: wrap; gap: 6px; }
   .pad-extra button { flex: 1 1 5.5em; }
-  .pad .secondary { color: var(--ad-accent-text); border-color: var(--ad-accent); background: none; }
+  .pad .secondary { color: var(--ad-accent-text); border-color: var(--ad-accent); background: var(--ad-own-tile, none); }
   /* The board instead of the keys: a tap says where the dart is. Zoomed in, it draws
      only within its own box, never over the keys and the edge of the card. */
   .pad .view { margin-left: auto; }

@@ -115,7 +115,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "Das Board ist eingerichtet. Für ein fertiges Dashboard mit Anzeigetafel, Training und Statistik öffne **Einstellungen → Dashboards → Dashboard hinzufügen** und wähle **HomeDarts**."
+      "default": "Das Board ist eingerichtet. Für ein fertiges Dashboard mit Anzeigetafel, Training und Statistik öffne [Einstellungen → Dashboards](/config/lovelace/dashboards), wähle **Dashboard hinzufügen** und dann **HomeDarts**."
     }
   },
   "options": {
@@ -303,6 +303,15 @@
       "favourite_double": {
         "name": "Lieblingsdouble"
       },
+      "practise_next": {
+        "name": "Als Nächstes üben",
+        "state": {
+          "scoring": "Punkten",
+          "numbers": "Zahlen treffen",
+          "doubles": "Doubles",
+          "checkouts": "Checkouts"
+        }
+      },
       "online_bridge_last_event": {
         "name": "Letztes Ereignis der Online-Brücke"
       },
@@ -376,6 +385,9 @@
       },
       "reset": {
         "name": "Erkennung zurücksetzen"
+      },
+      "restart_detection": {
+        "name": "Erkennung neu starten"
       },
       "restart": {
         "name": "Board Manager neu starten"
@@ -522,7 +534,8 @@
           "checkout_121": "121-Checkout",
           "catch_40": "Catch 40",
           "jdc_challenge": "JDC Challenge",
-          "singles": "Singles-Training"
+          "singles": "Singles-Training",
+          "treble_20": "99 auf Triple 20"
         }
       },
       "practice_in_mode": {
@@ -748,6 +761,7 @@
               "leg_won": "Leg gewonnen",
               "match_won": "Match gewonnen",
               "match_drawn": "Match unentschieden",
+              "leg_tied": "Leg unentschieden",
               "turn_changed": "Spielerwechsel",
               "game_started": "Spiel gestartet",
               "game_ended": "Spiel beendet",
@@ -774,6 +788,7 @@
               "online_match_left": "Online: Match verlassen",
               "weekly_report": "Wochenbericht",
               "achievement_unlocked": "Erfolg freigeschaltet",
+              "form_improved": "Besser geworden",
               "visit_undone": "Aufnahme zurückgenommen",
               "player_left": "Spieler hat das Match verlassen",
               "player_renamed": "Spieler umbenannt"
@@ -1036,11 +1051,11 @@
     "tournament_went_on": {
       "message": "{name} kann nicht zurückkommen: Das Turnier ist mit den Gegnern weitergegangen."
     },
-    "late_round_robin": {
-      "message": "{name} ist nicht in diesem Turnier. Nur ein Turnier jeder gegen jeden nimmt Spieler auf, die später kommen."
+    "too_late_for_tournament": {
+      "message": "{name} kommt zu spät: Im Turnierbaum ist kein Platz mehr frei."
     },
     "tournament_full": {
-      "message": "Ein Turnier jeder gegen jeden hat höchstens {max} Spieler."
+      "message": "Dieses Turnier hat höchstens {max} Spieler."
     },
     "no_rematch": {
       "message": "Es gibt kein beendetes Match für eine Revanche."
@@ -1070,7 +1085,7 @@
       "message": "Auf diesem Board läuft kein Trainingsplan."
     },
     "unknown_plan": {
-      "message": "Es gibt keinen Trainingsplan namens {plan}. Nutze warm_up, doubles_day, checkout_day, jdc_week oder den Namen eines eigenen Plans."
+      "message": "Es gibt keinen Trainingsplan namens {plan}. Nutze warm_up, doubles_day, checkout_day, jdc_week, weak_spot oder den Namen eines eigenen Plans."
     },
     "invalid_plan": {
       "message": "Aus diesen Schritten wird kein Trainingsplan. Ein Plan hat ein bis zwölf Schritte. Jeder Schritt nennt ein Trainingsspiel als drill und höchstens eines von darts, rounds und until. Das Checkout-Training und die 121-Leiter brauchen darts oder rounds."
@@ -1164,6 +1179,9 @@
     },
     "backup_merged_board": {
       "message": "Das Backup {file} enthält Darts, die dieses Board schon hat: Es ist ein Backup dieses Boards, ein zweites Backup eines schon zusammengeführten Boards oder eines, das ein hier zusammengeführtes Board oder Backup mitbringt. Zusammengeführt würden sie doppelt zählen. Führe jedes andere Board einmal zusammen, oder stelle mit Ersetzen wieder her."
+    },
+    "restore_unload": {
+      "message": "Das Backup konnte nicht wiederhergestellt werden, weil sich das Board nicht entladen ließ. Starte Home Assistant neu und stelle das Backup dann noch einmal wieder her."
     },
     "restore_failed": {
       "message": "Das Backup konnte nicht wiederhergestellt werden: {error}"
@@ -1279,6 +1297,9 @@
     "caller_bull_off_turn": {
       "message": "{name}, dein Wurf aufs Bull"
     },
+    "caller_leg_tied": {
+      "message": "Das Leg endet unentschieden. Es wird noch einmal gespielt."
+    },
     "caller_bull_off": {
       "message": "{name} beginnt. Game on!"
     },
@@ -1350,6 +1371,27 @@
     },
     "report_plans": {
       "message": "{count} Trainingspläne beendet."
+    },
+    "form_better": {
+      "message": "{name} wird besser: {skills}."
+    },
+    "form_better_alone": {
+      "message": "Besser geworden: {skills}."
+    },
+    "form_next": {
+      "message": "Als Nächstes üben: {skill}."
+    },
+    "skill_scoring": {
+      "message": "Punkten"
+    },
+    "skill_numbers": {
+      "message": "Zahlen treffen"
+    },
+    "skill_doubles": {
+      "message": "Doubles"
+    },
+    "skill_checkouts": {
+      "message": "Checkouts"
     },
     "training_summary": {
       "message": "{darts} Darts, 3-Dart-Average {average}, höchste Aufnahme {highest}."
@@ -2036,7 +2078,7 @@
     },
     "join_tournament": {
       "name": "Turnier beitreten",
-      "description": "Holt einen Spieler in das laufende Turnier: Wer es verlassen hat, kommt mit den Matches zurück, die an die Gegner gegangen waren, solange keines dieser Ergebnisse zu einem Match geführt hat, das schon begonnen hat; jeder andere steigt später in ein Turnier jeder gegen jeden ein und trifft auf alle Spieler.",
+      "description": "Holt einen Spieler in das laufende Turnier: Wer es verlassen hat, kommt mit den Matches zurück, die an die Gegner gegangen waren, solange keines dieser Ergebnisse zu einem Match geführt hat, das schon begonnen hat; jeder andere steigt später ein und trifft auf alle oder auf alle seiner Gruppe; in einem Turnierbaum übernimmt er ein Freilos oder trifft auf jemanden, der noch nicht angefangen hat.",
       "fields": {
         "config_entry_id": {
           "name": "Board",
@@ -2210,7 +2252,8 @@
         "checkout_121": "121-Checkout",
         "catch_40": "Catch 40",
         "jdc_challenge": "JDC Challenge",
-        "singles": "Singles-Training"
+        "singles": "Singles-Training",
+        "treble_20": "99 auf Triple 20"
       }
     },
     "world_order": {
@@ -2267,7 +2310,8 @@
         "warm_up": "Aufwärmen 15 Minuten",
         "doubles_day": "Doppel-Tag",
         "checkout_day": "Checkout-Tag",
-        "jdc_week": "JDC-Woche"
+        "jdc_week": "JDC-Woche",
+        "weak_spot": "Schwachstelle"
       }
     }
   }

@@ -105,17 +105,23 @@ def _sentence(text: str) -> str:
 @dataclass(frozen=True)
 class Turn:
     """The player at the board before an action: their seat and what they had left
-    in X01, and the legs every player had won in the match."""
+    in X01, the legs every player had won in the match, and the leg being played."""
 
     seat: int
     left: int | None
     legs: tuple[int, ...]
+    leg: int = 1
 
     @classmethod
     def of(cls, practice: PracticeGame) -> Turn:
         seat = practice.current
         legs = tuple(player.match_legs for player in practice.players)
-        return cls(seat, left(practice, seat), legs)
+        return cls(seat, left(practice, seat), legs, practice.leg_number)
+
+    def tied(self, practice: PracticeGame) -> bool:
+        """Whether the action ended the leg in a tie, so that it is played again."""
+        last = practice.last_leg
+        return practice.leg_number > self.leg and last is not None and last["tied"]
 
     def winner(self, practice: PracticeGame) -> int | None:
         """The seat that the action won a leg or the match for, if it did: the
@@ -160,7 +166,9 @@ async def bed(hass: HomeAssistant, key: str) -> str:
 
 
 async def _ended(hass: HomeAssistant, practice: PracticeGame, turn: Turn) -> str | None:
-    """The leg or the match the action won, and for whom, if it did."""
+    """The leg or the match the action won, and for whom, if it did, or the tie."""
+    if turn.tied(practice):
+        return await spoken(hass, "caller_leg_tied")
     winner = turn.winner(practice)
     if winner is None:
         return None

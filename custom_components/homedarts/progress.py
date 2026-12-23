@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from .achievements import ACHIEVEMENTS, CATALOGUE
+from .coach import SCORING_ABOVE, Form, PracticeDays, band_fields, form
 from .doubles import DOUBLES
 from .drill_match import DrillMatch
 from .positions import DartLog
@@ -131,6 +132,8 @@ class PlayerProgress:
     name: str
     hits: Counter[str] = field(default_factory=Counter)
     log: DartLog = field(default_factory=lambda: DartLog(PLAYER_DARTS))
+    # What the player tried and hit on each day with practice, for the form.
+    practised: PracticeDays = field(default_factory=PracticeDays)
     # Monday of a week -> the sums of WEEK_FIELDS.
     weeks: dict[str, list[int]] = field(default_factory=dict)
     counters: dict[str, int] = field(default_factory=lambda: dict.fromkeys(COUNTERS, 0))
@@ -203,6 +206,7 @@ class PlayerProgress:
         training days make one streak where they meet, and each tier of a badge
         keeps the date it was first unlocked."""
         self.hits.update(other.hits)
+        self.practised.join(other.practised)
         for week, sums in other.weeks.items():
             kept = self.weeks.setdefault(week, [0] * len(WEEK_FIELDS))
             for name, index in WEEK.items():
@@ -248,6 +252,7 @@ class PlayerProgress:
             "name": self.name,
             "hits": dict(self.hits),
             "log": self.log.stored(),
+            "practised": self.practised.stored(),
             "weeks": {key: list(sums) for key, sums in self.weeks.items()},
             "counters": dict(self.counters),
             "streak": self.streak,
@@ -284,6 +289,11 @@ class PlayerProgress:
             key: [*sums, *[0] * len(WEEK_FIELDS)][: len(WEEK_FIELDS)]
             for key, sums in sorted(valid.items())[-TREND_WEEKS:]
         }
+        player.practised = (
+            PracticeDays.restored(saved["practised"])
+            if "practised" in saved
+            else _earlier(player.weeks)
+        )
         counters = saved.get("counters")
         counters = counters if isinstance(counters, dict) else {}
         player.counters = {key: _count(counters.get(key)) for key in COUNTERS}
@@ -301,6 +311,31 @@ class PlayerProgress:
         return player
 
 
+def _shown_form(known: Form) -> dict[str, Any]:
+    """The form in the profile list, for Assist: what to practise next, and the
+    skills that are better, worse or about the same."""
+    trends = {name: skill.trend for name, skill in known.skills.items() if skill.trend}
+    return {"practise_next": known.focus, "skills": trends}
+
+
+def _earlier(weeks: dict[str, list[int]]) -> PracticeDays:
+    """The practice from before version 2.12, which kept only weeks: each counts like
+    a day, with its first nine darts of a leg for the scoring and its darts at a
+    double."""
+    practised = PracticeDays()
+    for week, sums in weeks.items():
+        practised.add(
+            date.fromisoformat(week),
+            {
+                "scoring_darts": sums[WEEK["first9_darts"]],
+                "scoring_points": sums[WEEK["first9_points"]],
+                "double_darts": sums[WEEK["double_attempts"]],
+                "double_hits": sums[WEEK["double_hits"]],
+            },
+        )
+    return practised
+
+
 @dataclass
 class Pending:
     """The moment before the practice game books a visit."""
@@ -310,6 +345,24 @@ class Pending:
     legs_total: int
     drill: str | None
     result: dict[str, Any] | None
+    # The darts at a double and their hits so far, those of the visit at a number,
+    # and the darts of a training game for points with what they scored.
+    doubles: tuple[int, int]
+    numbers: tuple[int, int]
+    scoring: tuple[int, int]
+
+
+def _at_doubles(practice: PracticeGame) -> tuple[int, int]:
+    """Every dart thrown at a double on the board, and those that hit it."""
+    counts = practice.doubles.counts.values()
+    return sum(count[0] for count in counts), sum(count[1] for count in counts)
+
+
+def _alone(practice: PracticeGame) -> bool:
+    """Whether one player plays, against the bot at most."""
+    return practice.drill is not None or (
+        len(practice.players) - (practice.bot_seat is not None) == 1
+    )
 
 
 class Progress:
@@ -322,6 +375,10 @@ class Progress:
         # Positions of the darts of the training session.
         self.session = DartLog(SESSION_DARTS)
         self.latest: dict[str, Any] | None = None
+        # The practice of whoever plays alone without a name, and the name of who
+        # practised alone last: empty without one, None before the first time.
+        self.unnamed = PracticeDays()
+        self.alone: str | None = None
 
     def _player(self, name: object) -> PlayerProgress | None:
         if not isinstance(name, str) or not name.strip():
@@ -333,13 +390,18 @@ class Progress:
     def before(self, practice: PracticeGame) -> Pending:
         """What a visit changes shows against this moment, see after."""
         drill = practice.drill
-        results = practice.drills[drill].results if drill else []
+        training = practice.drills[drill] if drill else None
+        # In a match, the game of the player at the board.
+        playing = training or practice.playing_drill()
         return Pending(
             booking=practice.booking(),
             counts=_profile_counts(practice.profiles),
             legs_total=practice.legs_total,
             drill=drill,
-            result=results[0] if results else None,
+            result=training.results[0] if training and training.results else None,
+            doubles=_at_doubles(practice),
+            numbers=playing.number_attempts() if playing else (0, 0),
+            scoring=playing.scoring_attempts() if playing else (0, 0),
         )
 
     def session_visit(self, booking: Booking) -> None:
@@ -378,19 +440,95 @@ class Progress:
                     week[WEEK[field_]] += value
         if practice.legs_total > pending.legs_total and practice.legs:
             self._leg(practice.legs[0], today)
+        result: dict[str, Any] = {}
         if pending.drill:
             results = practice.drills[pending.drill].results
             if results and results[0] is not pending.result:
-                self._result(results[0], practice.names[0])
+                result = results[0]
+                self._result(result, practice.names[0])
         elif (
             isinstance(match := practice.party, DrillMatch)
             and booking.game == match.kind
-            and match.result
-            and booking.name
         ):
-            # In a match, the game of the player whose visit it was.
-            self._result(match.result, booking.name)
+            # In a match, the game of the player whose visit it was, and the finish
+            # that they tried.
+            if match.result and booking.name:
+                self._result(match.result, booking.name)
+            result = next(
+                (told for kind, told in match.events if kind == "checkout_attempt"), {}
+            )
+        self._practised(pending, practice, result, today)
         return self._announced_unlocks(practice, now)
+
+    def _practised(
+        self,
+        pending: Pending,
+        practice: PracticeGame,
+        result: dict[str, Any],
+        today: date,
+    ) -> None:
+        """Count the visit for the form of its player: of somebody without a name
+        only who plays alone, as nobody else can be meant."""
+        booking = pending.booking
+        tried, hit = _at_doubles(practice)
+        tries = {
+            "double_darts": tried - pending.doubles[0],
+            "double_hits": hit - pending.doubles[1],
+            "number_darts": pending.numbers[0],
+            "number_hits": pending.numbers[1],
+            "scoring_darts": pending.scoring[0],
+            "scoring_points": pending.scoring[1],
+        }
+        if booking.scored is not None and (booking.remaining or 0) > SCORING_ABOVE:
+            tries["scoring_darts"] = len(booking.darts)
+            tries["scoring_points"] = booking.scored
+        if result.get("drill") in ("checkout", "checkout_121"):
+            tries |= band_fields(result["target"], result["success"])
+        if booking.player is None or not any(tries.values()):
+            return
+        alone = pending.drill is not None or _alone(practice)
+        if player := self._player(booking.name):
+            player.practised.add(today, tries)
+        elif alone:
+            self.unnamed.add(today, tries)
+        if alone:
+            self.alone = player.name if player else ""
+
+    def _days(self, name: str | None) -> tuple[str, PracticeDays]:
+        """The practice of a player, or of whoever practised alone last, with the
+        name: empty for whoever plays without one."""
+        name = (self.alone or "") if name is None else name.strip()
+        player = self.players.get(_key(name)) if name else None
+        if player is not None:
+            return player.name, player.practised
+        return name, PracticeDays() if name else self.unnamed
+
+    def form(self, name: str | None = None) -> tuple[str, Form]:
+        """The form of a player, or of whoever practised alone last, with the name."""
+        name, days = self._days(name)
+        return name, form(days)
+
+    def form_since(self, day: date) -> tuple[str, Form] | None:
+        """The form of whoever practised alone last, for a report on the time from a
+        day on; None where that was before it."""
+        name, days = self._days(None)
+        return (name, form(days)) if days.last >= day.isoformat() else None
+
+    def improved(self, since: date, today: date) -> list[tuple[str, dict[str, Any]]]:
+        """Who got better at what with the practice since a day, once for each skill
+        in a while, see PracticeDays.news."""
+        events = []
+        for name, days in [
+            *((player.name, player.practised) for player in self.players.values()),
+            (None, self.unnamed),
+        ]:
+            if days.last < since.isoformat() or not (skills := days.news(today)):
+                continue
+            known = form(days).snapshot()
+            shown = {"skills": skills, "practise_next": known["focus"]}
+            told = {key: known[key] for key in ("level", "level_before", "level_now")}
+            events.append(("form_improved", {"name": name, **shown, **told}))
+        return events
 
     def plan_finished(
         self, name: str | None, practice: PracticeGame, now: datetime
@@ -563,6 +701,8 @@ class Progress:
 
     def forget(self, name: str) -> None:
         self.players.pop(_key(name), None)
+        if self.alone is not None and _key(self.alone) == _key(name):
+            self.alone = None
         if self.latest and _key(self.latest["name"]) == _key(name):
             self.latest = None
 
@@ -577,6 +717,8 @@ class Progress:
         keys = (old, new)
         if self.latest and _key(self.latest["name"]) in keys:
             self.latest = {**self.latest, "name": new_name}
+        if self.alone and _key(self.alone) in keys:
+            self.alone = new_name
         player = self.players.pop(old, None)
         target = self.players.get(new)
         if target is None:
@@ -599,6 +741,8 @@ class Progress:
             "players": {key: copy.deepcopy(self.players.get(key)) for key in keys},
             "session": copy.deepcopy(self.session),
             "latest": copy.deepcopy(self.latest),
+            "unnamed": copy.deepcopy(self.unnamed),
+            "alone": self.alone,
         }
 
     def rewind(self, checkpoint: dict[str, Any]) -> None:
@@ -610,6 +754,7 @@ class Progress:
                 self.players[key] = player
         self.session = checkpoint["session"]
         self.latest = checkpoint["latest"]
+        self.unnamed, self.alone = checkpoint["unnamed"], checkpoint["alone"]
 
     # -- storage ---------------------------------------------------------------
 
@@ -622,6 +767,7 @@ class Progress:
                 self.players[key].merge(theirs)
             else:
                 self.players[key] = theirs
+        self.unnamed.join(other.unnamed)
         if self.enabled:
             self._unlock(profiles, now)
 
@@ -631,6 +777,8 @@ class Progress:
             "players": [player.stored() for player in self.players.values()],
             "session": self.session.stored(),
             "latest": dict(self.latest) if self.latest else None,
+            "unnamed": self.unnamed.stored(),
+            "alone": self.alone,
         }
 
     def restore(self, saved: object, profiles: Profiles, now: datetime) -> None:
@@ -651,6 +799,9 @@ class Progress:
             if isinstance(entry, dict) and (restored := PlayerProgress.restored(entry)):
                 self.players[_key(restored.name)] = restored
         self.session.restore(saved.get("session"))
+        self.unnamed = PracticeDays.restored(saved.get("unnamed"))
+        alone = saved.get("alone")
+        self.alone = alone if isinstance(alone, str) else None
         latest = saved.get("latest")
         if (
             isinstance(latest, dict)
@@ -684,6 +835,7 @@ class Progress:
             "best_aim": best["bed"] if best else None,
             "expected_ppd": round(best["expected"], 1) if best else None,
             "trend": player.trend(today),
+            **_shown_form(form(player.practised)),
         }
 
     def achievements(self, profiles: Profiles) -> dict[str, Any]:

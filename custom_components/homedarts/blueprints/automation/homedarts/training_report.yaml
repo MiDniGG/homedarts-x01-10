@@ -50,16 +50,26 @@ blueprint:
       input:
         darts_sensor:
           name: Training darts
-          description: The "Training darts" sensor of your board.
+          description: >-
+            The "Training darts" sensor of your board. The report takes the
+            rest from it.
           selector:
             entity:
               filter:
                 - integration: homedarts
                   domain: sensor
                   unit_of_measurement: darts
+    other_sensors:
+      name: Other sensors
+      icon: mdi:chart-box-multiple-outline
+      collapsed: true
+      input:
         average_sensor:
           name: Training 3-dart average
-          description: The "Training 3-dart average" sensor of your board.
+          description: >-
+            Optional, for the numbers of another sensor than those of the
+            session of "Training darts".
+          default: []
           selector:
             entity:
               filter:
@@ -68,7 +78,8 @@ blueprint:
                   unit_of_measurement: points
         highest_sensor:
           name: Training highest visit
-          description: The "Training highest visit" sensor of your board.
+          description: Optional, like the average.
+          default: []
           selector:
             entity:
               filter:
@@ -77,7 +88,8 @@ blueprint:
                   unit_of_measurement: points
         maximum_sensor:
           name: Training 180s
-          description: The "Training 180s" sensor of your board.
+          description: Optional, like the average.
+          default: []
           selector:
             entity:
               filter:
@@ -90,7 +102,16 @@ blueprint:
       input:
         report_actions:
           name: Actions
-          description: For example a notification with the `summary`.
+          description: >-
+            How the report is sent, for example the action
+            `notify.mobile_app_your_phone` with the message `{{ summary }}`. By
+            default, a notification in Home Assistant.
+          default:
+            - action: persistent_notification.create
+              data:
+                title: "🎯 {{ device_attr(darts_sensor, 'name_by_user') or device_attr(darts_sensor, 'name') }}"
+                message: "{{ summary }}"
+                notification_id: homedarts_training_report
           selector:
             action: {}
 
@@ -108,9 +129,17 @@ variables:
   maximum_sensor: !input maximum_sensor
   minimum_darts: !input minimum_darts
   darts: "{{ states(darts_sensor) | int(0) }}"
-  average: "{{ states(average_sensor) | float(0) | round(1) }}"
-  highest: "{{ states(highest_sensor) | int(0) }}"
-  scores_180: "{{ states(maximum_sensor) | int(0) }}"
+  # "Training darts" knows the rest of its session; a sensor chosen on its own counts
+  # instead, as it had to be before version 2.12.
+  average: >-
+    {{ (states(average_sensor) if average_sensor else state_attr(darts_sensor, 'average'))
+       | float(0) | round(1) }}
+  highest: >-
+    {{ (states(highest_sensor) if highest_sensor else state_attr(darts_sensor, 'highest_visit'))
+       | int(0) }}
+  scores_180: >-
+    {{ (states(maximum_sensor) if maximum_sensor else state_attr(darts_sensor, 'scores_180'))
+       | int(0) }}
   # The "Darts today" sensor of the same board: the one with a daily goal.
   darts_today: >-
     {% set ns = namespace(darts=none) %}

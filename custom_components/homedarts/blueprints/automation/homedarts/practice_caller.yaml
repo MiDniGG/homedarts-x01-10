@@ -4,7 +4,8 @@ blueprint:
     Calls the practice game on your speakers like a caller on stage: what a
     player requires when a checkout is possible, "No score" after a bust, the
     game shot of a leg or the match, a tournament match that ends in a draw,
-    the winner when the round limit of X01 decides them, and optionally the
+    a leg of Shanghai, Halve-It or Bermuda that ends in a tie, the winner when
+    the round limit of X01 decides them, and optionally the
     score of every visit of X01, the score to leave when no checkout is
     possible and the bull-off.
 
@@ -190,6 +191,16 @@ blueprint:
           default: "{{ call }}"
           selector:
             text: {}
+        tie_message:
+          name: Leg tied
+          description: >-
+            Said when a leg of Shanghai, Halve-It or Bermuda ends with several
+            players level at the top, so that it is played again. `{{ call }}`
+            says "The leg is a tie. It is played again." in the language of
+            Home Assistant. Needs version 2.12.0 or later of the integration.
+          default: "{{ call }}"
+          selector:
+            text: {}
         round_limit_leg_message:
           name: Leg won on the round limit
           description: >-
@@ -266,21 +277,30 @@ triggers:
         - leg_won
         - match_won
         - match_drawn
+        - leg_tied
         - bull_off_won
 
 variables:
+  # "Run actions" of Home Assistant brings no event of the board: then the automation
+  # calls a finish of 40, to try the speakers. A number is a word in every language.
+  example:
+    attributes:
+      event_type: turn_changed
+      remaining: 40
+      checkout: D20
+      call: "40"
   # Read from the triggering state: the next event may already have replaced it.
-  kind: "{{ trigger.to_state.attributes.get('event_type', '') }}"
+  kind: "{{ (trigger.to_state | default(example)).attributes.get('event_type', '') }}"
   # The event before; a won bull-off is called together with the first turn, and
   # a short visit together with the next one.
-  previous: "{{ trigger.from_state.attributes.get('event_type', '') }}"
-  player: "{{ trigger.to_state.attributes.get('player') | int(1) }}"
-  players: "{{ trigger.to_state.attributes.get('players') | int(1) }}"
-  bot: "{{ trigger.to_state.attributes.get('bot', false) }}"
+  previous: "{{ (trigger.from_state | default(example)).attributes.get('event_type', '') }}"
+  player: "{{ (trigger.to_state | default(example)).attributes.get('player') | int(1) }}"
+  players: "{{ (trigger.to_state | default(example)).attributes.get('players') | int(1) }}"
+  bot: "{{ (trigger.to_state | default(example)).attributes.get('bot', false) }}"
   # Template characters leave the names: some fields, such as the message of a
   # notification, are rendered once more.
   name: >-
-    {{ (trigger.to_state.attributes.get('name') or '')
+    {{ ((trigger.to_state | default(example)).attributes.get('name') or '')
        | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
   label: !input player_label
   bot_label: !input bot_label
@@ -288,36 +308,36 @@ variables:
     {{ bot_label if bot else name if name else (label ~ ' ' ~ player if players > 1 else '') }}
   # The team of the player in a team match, when both partners have a name.
   team: >-
-    {{ (trigger.to_state.attributes.get('team_name') or '')
+    {{ ((trigger.to_state | default(example)).attributes.get('team_name') or '')
        | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
-  remaining: "{{ trigger.to_state.attributes.get('remaining') | int(0) }}"
-  checkout: "{{ trigger.to_state.attributes.get('checkout') or '' }}"
+  remaining: "{{ (trigger.to_state | default(example)).attributes.get('remaining') | int(0) }}"
+  checkout: "{{ (trigger.to_state | default(example)).attributes.get('checkout') or '' }}"
   # Where to aim without a checkout: the darts and the score they leave.
-  plan: "{{ trigger.to_state.attributes.get('setup') or {} }}"
+  plan: "{{ (trigger.to_state | default(example)).attributes.get('setup') or {} }}"
   leave: "{{ plan.leave if plan else '' }}"
   setup: "{{ plan.route if plan else '' }}"
-  darts: "{{ trigger.to_state.attributes.get('darts') | int(0) }}"
-  average: "{{ trigger.to_state.attributes.get('average') }}"
-  points: "{{ trigger.to_state.attributes.get('points') | int(0) }}"
-  target: "{{ trigger.to_state.attributes.get('target') or '' }}"
-  bull_off: "{{ trigger.to_state.attributes.get('bull_off', false) }}"
+  darts: "{{ (trigger.to_state | default(example)).attributes.get('darts') | int(0) }}"
+  average: "{{ (trigger.to_state | default(example)).attributes.get('average') }}"
+  points: "{{ (trigger.to_state | default(example)).attributes.get('points') | int(0) }}"
+  target: "{{ (trigger.to_state | default(example)).attributes.get('target') or '' }}"
+  bull_off: "{{ (trigger.to_state | default(example)).attributes.get('bull_off', false) }}"
   # A won bull-off is called with the next turn, so its dart is the event before.
   hit: >-
-    {{ (trigger.from_state.attributes.get('hit') if previous == 'bull_off_won'
-        else trigger.to_state.attributes.get('hit')) or '' }}
+    {{ ((trigger.from_state | default(example)).attributes.get('hit') if previous == 'bull_off_won'
+        else (trigger.to_state | default(example)).attributes.get('hit')) or '' }}
   # A dart without a position has no distance: empty, never "None".
   distance: >-
-    {% set measured = trigger.from_state.attributes.get('distance')
-       if previous == 'bull_off_won' else trigger.to_state.attributes.get('distance') %}
+    {% set measured = (trigger.from_state | default(example)).attributes.get('distance')
+       if previous == 'bull_off_won' else (trigger.to_state | default(example)).attributes.get('distance') %}
     {{- '' if measured is none else measured }}
-  deciding: "{{ trigger.to_state.attributes.get('match', false) }}"
+  deciding: "{{ (trigger.to_state | default(example)).attributes.get('match', false) }}"
   # A leg the round limit decided, after this many rounds; 0 for a checkout.
-  rounds: "{{ trigger.to_state.attributes.get('rounds') | int(0) }}"
+  rounds: "{{ (trigger.to_state | default(example)).attributes.get('rounds') | int(0) }}"
   # What the caller says, in the language of Home Assistant: the words the
   # integration gives the event, without template characters, as the names.
   # An older version of the integration gives none; then it is English.
   call: >-
-    {% set said = trigger.to_state.attributes.get('call') %}
+    {% set said = (trigger.to_state | default(example)).attributes.get('call') %}
     {%- if said is string %}{{ said | regex_replace('[{}%#\x00-\x1f]+', '') }}
     {%- elif kind == 'turn_changed' and checkout %}{{ who ~ ', you' if who else 'You' }} require {{ remaining }}
     {%- elif kind == 'bust' %}No score
@@ -326,14 +346,14 @@ variables:
     {%- endif %}
   # A won bull-off is called with the next turn, so its words are the event before.
   bull_off_call: >-
-    {{ (trigger.from_state.attributes.get('call') or '')
+    {{ ((trigger.from_state | default(example)).attributes.get('call') or '')
        | regex_replace('[{}%#\x00-\x1f]+', '') if previous == 'bull_off_won' else '' }}
   # The visit of X01 that this event calls, if any: one of three darts as the
   # third lands. A shorter visit, and one entered as its score, ends with the turn
   # of the next player, so one call says both: the second would cut off the first.
   # A bust and a game shot are events of their own.
   visit: >-
-    {% set event = (trigger.to_state if kind == 'visit_thrown' else trigger.from_state).attributes %}
+    {% set event = ((trigger.to_state if kind == 'visit_thrown' else trigger.from_state) | default(example)).attributes %}
     {%- set total = event.get('total', false) %}
     {%- set now = not total if kind == 'visit_thrown'
         else kind == 'turn_changed' and previous == 'visit_completed'
@@ -356,6 +376,7 @@ variables:
   leg_text: !input leg_message
   match_text: !input match_message
   draw_text: !input draw_message
+  tie_text: !input tie_message
   limit_leg_text: !input round_limit_leg_message
   limit_match_text: !input round_limit_match_message
   bull_off_turn_text: !input bull_off_turn_message
@@ -377,6 +398,7 @@ variables:
     {%- elif kind == 'leg_won' %}{{ '' if deciding else (limit_leg_text if rounds else leg_text) }}
     {%- elif kind == 'match_won' %}{{ limit_match_text if rounds else match_text }}
     {%- elif kind == 'match_drawn' %}{{ draw_text }}
+    {%- elif kind == 'leg_tied' %}{{ tie_text }}
     {%- endif %}
   speakers: !input speakers
   language: !input language

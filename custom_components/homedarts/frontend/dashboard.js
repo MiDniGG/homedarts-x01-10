@@ -4,7 +4,7 @@
  * strategy, so it brings its own editor element.
  */
 
-import { translate } from "./texts.js";
+import { language, translate } from "./texts.js";
 import {
   bySeat,
   cameraEntities,
@@ -23,6 +23,7 @@ import {
 } from "./entities.js";
 import { loadForm } from "./page.js";
 import { STRATEGY_HELPERS, STRATEGY_LABELS, strategyForm } from "./editors.js";
+import { looksSoon } from "./looks.js";
 
 const SETTING_KEYS = [
   "switch.auto_calibrate_on_start",
@@ -258,6 +259,12 @@ const STRATEGY_SCOREBOARD = [
   "call_darts",
   "call_route",
   "call_target",
+  "moments",
+  "moment_rules",
+  "moments_screen",
+  "moments_sound",
+  "tension",
+  "replay",
   "keypad",
   "corrections",
   "idle",
@@ -271,11 +278,15 @@ const STRATEGY_SCOREBOARD = [
   "takeout_button",
 ];
 
+// The look of the scoreboard, and the settings that each look has under a key of its own.
+const LOOK_OPTION = /^skin(?:_[a-z][a-z0-9-]*)?$/;
+
 // The options set in the dashboard's settings, without the empty ones.
 function scoreboardOptions(config) {
   const chosen = config?.scoreboard && typeof config.scoreboard === "object" ? config.scoreboard : {};
   const set = (value) => value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
-  return Object.fromEntries(STRATEGY_SCOREBOARD.filter((key) => set(chosen[key])).map((key) => [key, chosen[key]]));
+  const known = [...STRATEGY_SCOREBOARD, ...Object.keys(chosen).filter((key) => LOOK_OPTION.test(key))];
+  return Object.fromEntries(known.filter((key) => set(chosen[key])).map((key) => [key, chosen[key]]));
 }
 
 // The scoreboard fills the screen of a tablet or TV at the board, with the options of
@@ -312,6 +323,22 @@ function overlayDashboardView(board, options = {}) {
     subview: true,
     panel: true,
     cards: [board.card(SCOREBOARD_TYPE, { overlay: "transparent", ...options })],
+  };
+}
+
+// The second screen: nothing but the big moments, for a TV beside the tablet at the board. A
+// view that the tabs leave out as well, at the address of the dashboard with /show at its end.
+// Whoever keeps the tablet calm wants them there, so of its settings only these count.
+function showDashboardView(board, { moment_rules: rules, moments_sound: sound, tension, replay } = {}) {
+  const wanted = { moment_rules: rules, moments_sound: sound, tension, replay };
+  const own = Object.fromEntries(Object.entries(wanted).filter(([, value]) => value !== undefined));
+  return {
+    title: `${board.t("view_show")}${board.suffix}`,
+    path: `show${board.slug}`,
+    icon: "mdi:party-popper",
+    subview: true,
+    panel: true,
+    cards: [board.card(SCOREBOARD_TYPE, { full_height: true, show_only: true, ...own })],
   };
 }
 
@@ -354,7 +381,7 @@ function trainingDashboardView(board) {
     type: "sections",
     max_columns: 2,
     sections: [
-      { type: "grid", column_span: 2, cards: [board.card(TRAINING_TYPE, FULL)] },
+      { type: "grid", column_span: 2, cards: [board.card(TRAINING_TYPE, { ...FULL, scoreboard_path: scoreboardPath(board) })] },
       ...(board.id("sensor.favourite_double")
         ? [{ type: "grid", column_span: 2, cards: [board.card(DOUBLES_TYPE, FULL)] }]
         : []),
@@ -520,6 +547,7 @@ export function dashboardStrategy(hass, config = {}, controls = {}) {
       boardDashboardView(board),
       camerasDashboardView(board),
       overlayDashboardView(board, overlay),
+      showDashboardView(board, options),
     ].filter(Boolean);
   });
   return { title, views };
@@ -550,10 +578,19 @@ export function strategyElements(Base) {
       if (!this._hass || !this._config || !customElements.get("ha-form")) return;
       if (!this._form) {
         const form = document.createElement("ha-form");
-        form.schema = strategyForm(this._hass);
+        const schema = strategyForm(this._hass);
+        form.schema = schema;
         form.computeLabel = (field) => (field.name ? translate(this._hass, STRATEGY_LABELS[field.name] ?? field.name) : undefined);
         form.computeHelper = (field) =>
           STRATEGY_HELPERS[field.name] ? translate(this._hass, STRATEGY_HELPERS[field.name]) : undefined;
+        this.looks?.addFields({
+          form,
+          schema: schema.find((field) => field.name === "scoreboard").schema,
+          at: 0,
+          t: (key) => translate(this._hass, key),
+          lang: language(this._hass),
+          config: this._config.scoreboard,
+        });
         form.addEventListener("value-changed", (event) => {
           event.stopPropagation();
           const config = { ...event.detail.value };
@@ -582,8 +619,8 @@ export function strategyElements(Base) {
     }
 
     static async getConfigElement() {
-      await loadForm();
-      return document.createElement(STRATEGY_EDITOR_TYPE);
+      const [looks] = await Promise.all([looksSoon(), loadForm()]);
+      return Object.assign(document.createElement(STRATEGY_EDITOR_TYPE), { looks });
     }
   }
 

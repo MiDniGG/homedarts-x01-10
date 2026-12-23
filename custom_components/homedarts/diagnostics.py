@@ -36,6 +36,8 @@ TO_REDACT = {
     "bluetooth_address",
     # Says nothing of the board, and changes with the day.
     "plan_of_the_day",
+    # The name of a player and how well they play.
+    "weak_spot",
 }
 
 

@@ -559,6 +559,19 @@ class BoardReports:
         streak: int = records.snapshot(dt_util.now().date())["streak"]
         return {**self.report.snapshot(streak), "last_week": self.report.last}
 
+    def words(self, report: dict[str, Any]) -> dict[str, str]:
+        """The title and the summary of a week in the language of Home Assistant,
+        with the form of whoever practised alone last in it."""
+        started = _moment(report["week_start"])
+        form = (
+            self._coordinator.games.progress.form_since(
+                dt_util.as_local(started).date()
+            )
+            if started
+            else None
+        )
+        return self._coordinator.caller.words("weekly_report", report, form)
+
     # -- schedule --------------------------------------------------------------
 
     async def async_set_schedule(self, weekday: int, at: time) -> None:
@@ -603,7 +616,7 @@ class BoardReports:
         details = {
             **report,
             # The title and the summary in the language of Home Assistant.
-            **coordinator.caller.words("weekly_report", report),
+            **self.words(report),
             "source": "schedule",
         }
 

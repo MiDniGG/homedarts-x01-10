@@ -23,7 +23,9 @@ the pause after their last match too, wherever they played it. The tournament
 forecasts its end from the players' averages and the pace of its matches.
 
 A player who has to go home leaves the tournament: the matches still to come are
-walkovers for the opponents, which no statistic counts.
+walkovers for the opponents, which no statistic counts. One who comes late joins
+it: everybody plays the newcomer in a round robin or in a group, and in a bracket
+the newcomer takes a bye, or meets somebody who has not begun to play.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .brackets import (
+    BRACKET_PLACES,
     GRAND_FINAL,
     GRAND_FINAL_RESET,
     GROUP_NAMES,
@@ -47,6 +50,7 @@ from .brackets import (
     WINNERS_FINAL,
     WINNERS_ROUNDS,
     Match,
+    bracket_size,
     double_knockout,
     enter,
     group_seeds,
@@ -330,7 +334,14 @@ class TournamentSetup:
             pause=bounded_count(data.get("pause"), 0, MAX_PAUSE, DEFAULT_PAUSE),
             summary=bounded_count(data.get("summary"), 0, MAX_SUMMARY, DEFAULT_SUMMARY),
             best_of=bounded_count(data.get("best_of"), MIN_BEST_OF, MAX_BEST_OF, 0),
-            **dict(zip(POINTS, restored_points(data), strict=True)),
+            # As they were set, one after the other: a start with points that make no
+            # sense together says so, and none of them is lost until then.
+            **{
+                key: bounded_count(data.get(key), 0, MAX_POINTS, default)
+                for key, default in zip(
+                    POINTS, (WIN_POINTS, DRAW_POINTS, LOSS_POINTS), strict=True
+                )
+            },
         )
 
 
@@ -385,6 +396,7 @@ class Tournament:
         rates: list[float | None] | None = None,
         best_of: int = 0,
         points: tuple[int, int, int] = (WIN_POINTS, DRAW_POINTS, LOSS_POINTS),
+        seeds: list[int] | None = None,
     ) -> None:
         self.format = format
         self.game = game
@@ -392,6 +404,9 @@ class Tournament:
         # player: 0 for the game's, another one for a handicap.
         self.players = list(players)
         count = len(players)
+        # The seed of every player in the bracket of a knockout or of a double
+        # elimination: the place in the draw, but for one who came late.
+        self.seeds = seeds or list(range(count))
         self.starts = [
             start if valid_start(start) and game.isdigit() else 0
             for start in [*(starts or []), *[0] * count][:count]
@@ -430,12 +445,12 @@ class Tournament:
         if format == ROUND_ROBIN:
             self.matches = round_robin(count)
         elif format == KNOCKOUT:
-            self.matches = knockout(count, self.third_place)
+            self.matches = knockout(self.seeds, self.third_place)
         elif format == DOUBLE_KNOCKOUT:
-            self.matches = double_knockout(count)
+            self.matches = double_knockout(self.seeds)
         else:
             stage = group_stage(self.groups)
-            later = knockout_plan(knockout_players, self.third_place)
+            later = knockout_plan(range(knockout_players), self.third_place)
             self.matches = [*stage, *shifted(later, len(stage))]
         for index in range(len(self.matches)):
             self._settle(index)
@@ -601,7 +616,7 @@ class Tournament:
         ):
             tables = [self._ranked(group) for group in range(len(self.groups))]
             qualifiers = [tables[group][place] for group, place in self.seeding]
-            for entered in enter(self.matches, qualifiers):
+            for entered in enter(self.matches, dict(enumerate(qualifiers))):
                 self._settle(entered, at)
 
     @staticmethod
@@ -712,27 +727,75 @@ class Tournament:
         )
         return back if kept and self._plays_on(back) else None
 
-    def joined(self, name: str, rate: float | None, at: str) -> Tournament:
-        """The round robin with one more player, who came late: drawn anew for all
-        of them, with every match as it was. The newcomer meets everybody, also
-        those who have left, and starts from the start score of the game."""
-        saved = self.stored()
-        for key, value in (("players", name), ("starts", 0), ("rates", rate)):
-            saved[key].append(value)
-        places = {
-            frozenset(match.players): index for index, match in enumerate(self.matches)
-        }
-        drawn = round_robin(len(saved["players"]))
-        moved = {
-            places[pair]: index
-            for index, match in enumerate(drawn)
-            if (pair := frozenset(match.players)) in places
-        }
-        stored: list[dict[str, Any]] = [{} for _ in drawn]
-        for old, new in moved.items():
-            stored[new] = saved["matches"][old]
-        saved["matches"] = stored
-        return self._again(saved, at, moved)
+    @property
+    def most(self) -> int:
+        """The most players that the format takes, in this number of groups."""
+        most = ENTRANTS[self.format][1]
+        return min(most, len(self.groups) * MAX_ROUND_ROBIN) if self.groups else most
+
+    def joined(self, name: str, rate: float | None, at: str) -> Tournament | None:
+        """The tournament with one more player, who came late: drawn anew with the
+        newcomer, who starts from the start score of the game, and with every match
+        as it was. In a round robin the newcomer meets everybody, also those who
+        have left, and in the groups everybody of the next group in the order of the
+        draw. In a bracket the newcomer takes the first seed that changes no match
+        that has begun. None where there is none: everybody has begun to play, or
+        the knockout after the groups."""
+        for seed in self._late_seeds():
+            saved = self.stored()
+            for key, value in (
+                ("players", name),
+                ("starts", 0),
+                ("rates", rate),
+                ("seeds", seed),
+            ):
+                saved[key].append(value)
+            if (again := self._drawn_anew(saved, at)) is not None:
+                return again
+        return None
+
+    def _late_seeds(self) -> list[int]:
+        """The seeds that a player who comes late can take: those of the byes, from
+        the opponent with the lowest seed on. A full bracket gets twice the places, in
+        which everybody has a bye but the opponent of the newcomer: the matches after
+        that round are those of the bracket before."""
+        count = len(self.players)
+        if self.format not in (KNOCKOUT, DOUBLE_KNOCKOUT):
+            return [count]
+        size = bracket_size(max(self.seeds) + 1)
+        if count == size:
+            size *= 2
+        return [seed for seed in range(size) if seed not in self.seeds]
+
+    def _drawn_anew(self, saved: dict[str, Any], at: str) -> Tournament | None:
+        """The tournament of a store with another draw, in which every match that has
+        begun has its place, by its players: nobody has two open matches with both
+        players known in a bracket, and a pair meets once in a group. None where one
+        of them has none."""
+        old, saved["matches"] = saved["matches"], []
+        draw = Tournament.restored(saved)
+        assert draw is not None
+        playing = {seat.match for seat in self.seats}
+        moved: dict[int, int] = {}
+        stored: list[dict[str, Any]] = [{} for _ in draw.matches]
+        for index, match in enumerate(self.matches):
+            if not match.played and index not in playing:
+                continue
+            pair = set(match.players)
+            place = next(
+                (
+                    place
+                    for place, other in enumerate(draw.matches)
+                    if other.ready and set(other.players) == pair
+                ),
+                None,
+            )
+            if place is not None:
+                moved[index], stored[place] = place, old[index]
+                draw._replay(place, old[index])
+            elif match.on_board or index in playing:
+                return None
+        return self._again({**saved, "matches": stored}, at, moved)
 
     def _again(
         self, saved: dict[str, Any], at: str, moved: dict[int, int]
@@ -1108,6 +1171,7 @@ class Tournament:
             "ended": self.ended,
             "status": self.status,
             "rates": list(self.rates),
+            "seeds": list(self.seeds),
             "withdrawals": [asdict(item) for item in self.withdrawals],
             "matches": [
                 {
@@ -1141,6 +1205,19 @@ class Tournament:
             return None
         return [(seat["key"], seat["name"]) for seat in saved]
 
+    @staticmethod
+    def _seeds(saved: object, count: int) -> list[int] | None:
+        """The stored seeds of this many players; None for those that make no sense,
+        and for a store from before version 2.12, which had none."""
+        if (
+            isinstance(saved, list)
+            and len(saved) == count
+            and all(type(seed) is int and 0 <= seed < BRACKET_PLACES for seed in saved)
+            and len(set(saved)) == count
+        ):
+            return list(saved)
+        return None
+
     @classmethod
     def restored(cls, saved: object) -> Tournament | None:
         """The stored tournament; the draw is made again and the stored results
@@ -1172,6 +1249,7 @@ class Tournament:
         starts = saved.get("starts")
         seed = saved.get("seed")
         rates = saved.get("rates")
+        seeds = cls._seeds(saved.get("seeds"), len(players))
         boards = cls._boards(saved.get("seats"))
         tournament = cls(
             format=saved["format"],
@@ -1192,6 +1270,7 @@ class Tournament:
             rates=rates if isinstance(rates, list) else None,
             best_of=bounded_count(saved.get("best_of"), MIN_BEST_OF, MAX_BEST_OF, 0),
             points=restored_points(saved),
+            seeds=seeds,
         )
         # Who left comes before the results: the last one of the groups draws the
         # knockout, in which a player who left before it takes no place.
@@ -1270,7 +1349,7 @@ class Tournament:
         match = self.matches[index]
         if match.bye:
             return True
-        if self.format == ROUND_ROBIN and saved.get("players") == match.players[::-1]:
+        if match.ready and saved.get("players") == match.players[::-1]:
             # Drawn before a player came late: who throws first stays.
             match.players.reverse()
         winner, ended = saved.get("winner"), saved.get("ended")
@@ -1299,6 +1378,9 @@ class Tournament:
         match.winner, match.draw, match.ended = winner, draw, ended
         # Up to version 2.9, every match was played.
         match.walkover = saved.get("walkover") is True and not draw
+        if match.walkover:
+            # A draw begins its first match: here nobody threw, unless the store says so.
+            match.started = None
         self._timed(match, saved)
         self._advance(index)
         return True
@@ -1913,8 +1995,8 @@ class TournamentDirector:
         self, name: str, now: datetime, practice: PracticeGame
     ) -> list[tuple[str, dict[str, Any]]]:
         """A player who left the tournament being played comes back, or one who came
-        late joins a round robin, see Tournament.returned and Tournament.joined:
-        the events it brings."""
+        late joins it, see Tournament.returned and Tournament.joined: the events it
+        brings."""
         tournament = self.tournament
         if tournament is None:
             raise ActionRefused("no_tournament")
@@ -1933,12 +2015,13 @@ class TournamentDirector:
         else:
             check_names([name])
             name = _name(name)
-            if tournament.format != ROUND_ROBIN:
-                raise ActionRefused("late_round_robin", name=name)
-            if len(tournament.players) >= MAX_ROUND_ROBIN:
-                raise ActionRefused("tournament_full", max=str(MAX_ROUND_ROBIN))
+            if len(tournament.players) >= tournament.most:
+                raise ActionRefused("tournament_full", max=str(tournament.most))
             rate = practice.profiles.rate(name, tournament.game in CRICKET_GAMES)
-            self.tournament = tournament.joined(name, rate, at)
+            late = tournament.joined(name, rate, at)
+            if late is None:
+                raise ActionRefused("too_late_for_tournament", name=name)
+            self.tournament = late
         return [
             (
                 "tournament_player_joined",

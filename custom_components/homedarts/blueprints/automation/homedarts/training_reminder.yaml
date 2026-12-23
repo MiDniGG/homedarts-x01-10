@@ -82,7 +82,16 @@ blueprint:
       input:
         reminder_actions:
           name: Actions
-          description: For example a notification with the `reminder`.
+          description: >-
+            How you are reminded, for example the action
+            `notify.mobile_app_your_phone` with the message `{{ reminder }}`. By
+            default, a notification in Home Assistant.
+          default:
+            - action: persistent_notification.create
+              data:
+                title: "🎯 {{ device_attr(board, 'name_by_user') or device_attr(board, 'name') }}"
+                message: "{{ reminder or 'Nothing to remind you of right now.' }}"
+                notification_id: homedarts_training_reminder
           selector:
             action: {}
 

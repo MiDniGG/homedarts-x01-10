@@ -256,8 +256,9 @@ export function cardBases(Base) {
       this._message = null;
       this._index = entityIndex(hass, deviceId);
       this._ids = resolveKeys(this._index, this.constructor.keys);
-      // The formats of the user profile change what the card shows as much as a state does.
-      const states = [hass.locale, ...this._watched().map((id) => (id ? this._relevant(id, hass.states[id]) : undefined))];
+      // The formats of the user profile change what the card shows as much as a state does, and
+      // light and dark what a look draws.
+      const states = [hass.locale, this._look && hass.themes, ...this._watched().map((id) => (id ? this._relevant(id, hass.states[id]) : undefined))];
       const lang = language(hass);
       const rebuild = !this._built || this._language !== lang || this._deviceId !== deviceId;
       if (
@@ -537,11 +538,14 @@ export function cardBases(Base) {
   // Correcting a dart of the visit, on the live card and the scoreboard: a tap on a
   // dart picks it, the pad puts it where it is with the keys or a spot on the board.
   class PadCard extends CardBase {
-    // A tap on the offer of the plan of the day, or on Skip or Stop of the plan being played.
-    _planAction(action, value) {
+    // A tap on the offer of a plan, for a player where it is theirs, or on Skip or Stop of
+    // the plan being played.
+    _planAction(action, value, player) {
       if (this.preview) return;
       const data = this._entryData();
-      if (action === "start") this._call("homedarts", "start_plan", { ...data, plan: value });
+      if (action === "start") {
+        this._call("homedarts", "start_plan", { ...data, plan: value, ...(player ? { player } : {}) });
+      }
       else if (this._confirmed(`plan_${action}`)) {
         this._call("homedarts", action === "skip" ? "next_plan_step" : "stop_plan", data);
       }

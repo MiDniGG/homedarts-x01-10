@@ -299,7 +299,7 @@ function padScoreLine(pad, ui) {
 
 // The pad of the scoreboard: single, double or treble, the numbers, the bulls
 // and a miss. It corrects a dart of the visit, or enters darts by hand with
-// the next player and, on the live card, the undo of the last visit, which need a
+// the next player and, on the live card, the undo of the last visits, which need a
 // second tap. The undo key keeps its place while there is nothing to undo.
 export function padHtml(pad, ui) {
   const { t } = ui;

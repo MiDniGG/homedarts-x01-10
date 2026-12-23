@@ -68,6 +68,7 @@ GAME_NAMES = {
     "catch_40": "Catch 40",
     "jdc_challenge": "JDC Challenge",
     "singles": "Singles training",
+    "treble_20": "99 at treble 20",
 }
 GAME_KINDS = frozenset((*CRICKET_GAMES, *PARTY_GAMES, *DRILLS))
 # The bot of a practice match has no name of its own.

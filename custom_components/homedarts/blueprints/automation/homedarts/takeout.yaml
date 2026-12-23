@@ -60,6 +60,14 @@ triggers:
 
 actions:
   - choose:
+      # "Run actions" of Home Assistant has no takeout: both run, one after the other,
+      # to try them out.
+      - conditions: "{{ trigger.id is not defined }}"
+        sequence:
+          - sequence: !input takeout_started
+          - delay:
+              seconds: 3
+          - sequence: !input takeout_finished
       - conditions:
           - condition: trigger
             id: started
