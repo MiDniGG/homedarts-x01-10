@@ -12,6 +12,7 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 |---|---|---|
 | Spieler in X01 und Cricket | 4 | einstellbar 4-12, Standard 4 (Entität „Übungsspiel maximale Spieler“) |
 | Spieler in Party-Spielen | 8 | wie die Einstellung, aber mindestens 8 |
+| Spieler in Trainingsspielen (Around the Clock, Bob's 27, ...) | 1 | wie Party-Spiele: alle reihum, eigener Stand je Spieler, Sieger; Gleichstand wird am Bull ausgeworfen |
 | Namensfelder „Übungsspiel Spieler N“ | 1-8 | 1-12 |
 | Scoreboard mit 9-12 Spielern | - | zwei Reihen, große Punkte |
 | Aufnahme über den Spielern | - | Schalter `visit_on_top` im Karten-Editor des Scoreboards und in den Einstellungen des HomeDarts-Dashboards |
@@ -31,7 +32,7 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Ansicht „Kameras“ | - | Live-Bild je Kamera, Kalibrierung und Erkennungs-Schalter im HomeDarts-Dashboard |
 | Statusanzeige | „Bereit - wirf!“ | „Bereit“ (alle Sprachen) |
 
-Unverändert: Trainingsspiele (eine Person spielt), Turniere, Teams nur 2 gegen 2.
+Unverändert: Trainingspläne (nur Spieler 1), Turniere, Teams nur 2 gegen 2.
 Eigene Startpunkte und der faire Start gelten nur für die Plätze 1-4; ab Platz 5
 spielt jeder vom Startwert des Spiels. Der Bot nimmt den letzten Platz.
 
@@ -54,7 +55,7 @@ Bedienung, Karten und alles Weitere: [Dokumentation des Originals](https://denni
 
 ## Versionen
 
-Version = Version des Originals + Revision der Patches, z. B. `2.11.0.1`.
+Version = Version des Originals + Revision der Patches, z. B. `2.11.0.2`.
 Der Workflow [`build.yml`](.github/workflows/build.yml) prüft täglich, ob es ein
 neues Release des Originals gibt, spielt die Patches ein, lässt alle Tests des
 Originals laufen und veröffentlicht ein Release mit `homedarts.zip`.

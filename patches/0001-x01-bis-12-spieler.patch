@@ -1,4 +1,4 @@
-From d7fc3729da17063885d12ecc1aa84061280e808a Mon Sep 17 00:00:00 2001
+From 74c58634389009f425772b5a0fa389c6b7cde702 Mon Sep 17 00:00:00 2001
 From: Andreas Pries <6615476+MiDniGG@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 10:39:03 +0100
 Subject: [PATCH] =?UTF-8?q?:sparkles:=20X01,=20Cricket=20und=20Party-Spiel?=
@@ -10,7 +10,7 @@ Content-Transfer-Encoding: 8bit
 
 - Neue Konfig-Entität „Übungsspiel maximale Spieler“ (4-12, Standard 4)
   für X01 und die Cricket-Spiele; Party-Spiele nehmen ebenso viele, aber
-  mindestens 8; Training 4 unverändert
+  mindestens 8
 - Namensfelder bis Spieler 12, Journal und Export bis 12 Spieler
 - Eigene Startpunkte und fairer Start nur für die Plätze 1-4
 - Scoreboard: 9-12 Spieler in zwei Reihen
@@ -21,36 +21,45 @@ Content-Transfer-Encoding: 8bit
   Herausziehen oder dem nächsten Dart; nie mehr als drei Darts
 - Hand am Board: Schatten kurz vor, während und nach der Hand zählen nicht
 - Scoreboard: Knopf „Nächster Spieler“, homedarts.next_player mit darts_out
+
+- Alle Trainingsspiele auch mit mehreren Spielern: reihum, eigener Stand je
+  Spieler, Sieger; Trainingspläne bleiben für Spieler 1
 ---
+ .github/labeler.yml                           |   1 +
  custom_components/homedarts/bot.py            |  13 +-
+ custom_components/homedarts/drill_match.py    | 340 +++++++++++++
+ custom_components/homedarts/drills.py         |   6 +-
  custom_components/homedarts/export.py         |  14 +-
- .../homedarts/frontend/caller.js              |  19 +-
+ .../homedarts/frontend/caller.js              |  36 +-
  .../homedarts/frontend/card-base.js           |  72 ++-
  .../homedarts/frontend/dashboard.js           |  84 ++-
  .../homedarts/frontend/editors.js             |  24 +-
  .../homedarts/frontend/entities.js            |  26 +
- .../homedarts/frontend/game-panels.js         |  20 +-
- custom_components/homedarts/frontend/games.js |  22 +-
+ .../homedarts/frontend/game-panels.js         |  44 +-
+ custom_components/homedarts/frontend/games.js |  44 +-
  .../homedarts/frontend/keypad.js              |  22 +-
  .../homedarts/frontend/live-card.js           |  29 +-
- custom_components/homedarts/frontend/lobby.js | 105 +++-
+ custom_components/homedarts/frontend/lobby.js | 119 ++++-
  .../homedarts/frontend/scoreboard-card.js     | 185 ++++++-
- .../homedarts/frontend/text/de.js             |  28 +-
- .../homedarts/frontend/text/en.js             |  28 +-
- .../homedarts/frontend/text/es.js             |  28 +-
- .../homedarts/frontend/text/fr.js             |  28 +-
- .../homedarts/frontend/text/nl.js             |  28 +-
+ .../homedarts/frontend/text/de.js             |  29 +-
+ .../homedarts/frontend/text/en.js             |  29 +-
+ .../homedarts/frontend/text/es.js             |  29 +-
+ .../homedarts/frontend/text/fr.js             |  29 +-
+ .../homedarts/frontend/text/nl.js             |  29 +-
  custom_components/homedarts/games.py          | 175 +++++--
  .../homedarts/games_coordinator.py            |  32 +-
  custom_components/homedarts/icons.json        |  12 +
- custom_components/homedarts/journal.py        |   6 +-
+ custom_components/homedarts/journal.py        |  18 +-
  .../homedarts/local_coordinator.py            | 147 +++++-
  custom_components/homedarts/manual.py         | 188 ++++++-
- custom_components/homedarts/modes.py          |  84 +--
+ custom_components/homedarts/modes.py          | 177 +++++--
  custom_components/homedarts/number.py         |  34 +-
- custom_components/homedarts/practice.py       | 234 ++++++++-
+ custom_components/homedarts/party.py          |   2 +
+ custom_components/homedarts/plans.py          |   2 +-
+ custom_components/homedarts/practice.py       | 280 ++++++++--
+ custom_components/homedarts/progress.py       |   9 +
  custom_components/homedarts/select.py         |  55 +-
- custom_components/homedarts/services.py       | 113 +++-
+ custom_components/homedarts/services.py       | 112 +++-
  custom_components/homedarts/services.yaml     |  33 ++
  custom_components/homedarts/strings.json      |  59 ++-
  custom_components/homedarts/text.py           |  10 +-
@@ -61,19 +70,25 @@ Content-Transfer-Encoding: 8bit
  .../homedarts/translations/es.json            |  59 ++-
  .../homedarts/translations/fr.json            |  59 ++-
  .../homedarts/translations/nl.json            |  59 ++-
+ docs/cards.de.md                              |   2 +-
+ docs/cards.md                                 |   2 +-
+ docs/entities.de.md                           |   6 +-
+ docs/entities.md                              |   6 +-
+ docs/games.de.md                              |   4 +-
+ docs/games.md                                 |   4 +-
  docs/security.de.md                           |   2 +-
  docs/security.md                              |   2 +-
  tests/__snapshots__/test_diagnostics.ambr     |   4 +
  tests/__snapshots__/test_local_setup.ambr     |  13 +
  tests/__snapshots__/test_manual_board.ambr    |  13 +
- tests/frontend/building-blocks.test.mjs       |   4 +-
+ tests/frontend/building-blocks.test.mjs       |   8 +-
  tests/frontend/caller-voice.test.mjs          |  96 ++++
  tests/frontend/come-and-go.test.mjs           |   2 +-
  tests/frontend/editors.test.mjs               |  49 +-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
  tests/frontend/live-correct.test.mjs          |  52 ++
- tests/frontend/lobby.test.mjs                 | 143 +++++-
+ tests/frontend/lobby.test.mjs                 | 166 +++++-
  tests/frontend/manual-board.test.mjs          |   5 +-
  tests/frontend/more-games-cards.test.mjs      |   2 +-
  tests/frontend/more-players.test.mjs          |  93 ++++
@@ -84,32 +99,55 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/status-card.test.mjs           |   6 +-
  tests/frontend/strategy.test.mjs              |  83 +++
  tests/frontend/takeout-button.test.mjs        | 162 ++++++
+ tests/frontend/training-match.test.mjs        |  80 +++
  tests/test_board_manager_2_1.py               |   7 +-
+ tests/test_drill_match.py                     | 308 +++++++++++
+ tests/test_events.py                          |   4 +-
  tests/test_games.py                           | 115 ++++-
- tests/test_journal.py                         |   4 +-
- tests/test_more_players.py                    | 238 +++++++++
- tests/test_party_players.py                   |   6 +-
+ tests/test_journal.py                         |   9 +-
+ tests/test_match_summary.py                   |   2 +-
+ tests/test_modes.py                           |  15 +-
+ tests/test_more_players.py                    | 236 +++++++++
+ tests/test_party_players.py                   |  12 +-
  tests/test_play_comfort.py                    |  39 +-
  tests/test_player_modes.py                    | 481 ++++++++++++++++++
- tests/test_practice.py                        |   2 +-
+ tests/test_practice.py                        |   4 +-
+ tests/test_practice_machine.py                |   6 +-
  tests/test_practice_rules.py                  |   9 +-
  tests/test_realtime.py                        |   5 +-
+ tests/test_restart_visit.py                   |   2 +-
  tests/test_second_socket.py                   |   8 +-
+ tests/test_start_game_and_quality.py          |   2 +-
  tests/test_takeout_miss.py                    | 194 +++++++
  tests/test_tournament.py                      |   2 +-
  tests/test_training_undo.py                   |  50 +-
  tests/test_visit_by_hand.py                   | 320 ++++++++++++
- 77 files changed, 4560 insertions(+), 318 deletions(-)
+ 97 files changed, 5530 insertions(+), 421 deletions(-)
+ create mode 100644 custom_components/homedarts/drill_match.py
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/frontend/player-modes.test.mjs
  create mode 100644 tests/frontend/takeout-button.test.mjs
+ create mode 100644 tests/frontend/training-match.test.mjs
+ create mode 100644 tests/test_drill_match.py
  create mode 100644 tests/test_more_players.py
  create mode 100644 tests/test_player_modes.py
  create mode 100644 tests/test_takeout_miss.py
  create mode 100644 tests/test_visit_by_hand.py
 
+diff --git a/.github/labeler.yml b/.github/labeler.yml
+index a7f69864..4a1f6573 100644
+--- a/.github/labeler.yml
++++ b/.github/labeler.yml
+@@ -52,6 +52,7 @@
+           - custom_components/homedarts/checkout.py
+           - custom_components/homedarts/cricket.py
+           - custom_components/homedarts/doubles.py
++          - custom_components/homedarts/drill_match.py
+           - custom_components/homedarts/drills.py
+           - custom_components/homedarts/games.py
+           - custom_components/homedarts/games_coordinator.py
 diff --git a/custom_components/homedarts/bot.py b/custom_components/homedarts/bot.py
-index 5d0fc9dee79eafa16c4b62c1613648a735122324..7f37601979e6cfd69d2115a93ede5a2da07a020a 100644
+index 5d0fc9de..7f376019 100644
 --- a/custom_components/homedarts/bot.py
 +++ b/custom_components/homedarts/bot.py
 @@ -432,14 +432,23 @@ def aim_dart(snapshot: dict[str, Any]) -> Aim:
@@ -138,8 +176,375 @@ index 5d0fc9dee79eafa16c4b62c1613648a735122324..7f37601979e6cfd69d2115a93ede5a2d
              snapshot.get("bull_mode", BULL_25_50),
          )
      )
+diff --git a/custom_components/homedarts/drill_match.py b/custom_components/homedarts/drill_match.py
+new file mode 100644
+index 00000000..45f5e2e9
+--- /dev/null
++++ b/custom_components/homedarts/drill_match.py
+@@ -0,0 +1,340 @@
++"""The training games as matches of several players.
++
++Every player plays a training game of their own, visit by visit in turn, and
++the frame of the party games does the rest: legs and sets, corrections, undo
++and players who leave. Around the Clock and the doubles are races, which the
++first player through wins at once. In the others everybody plays to the end,
++and the best result wins; a tie throws at the bull until somebody is ahead.
++"""
++
++from __future__ import annotations
++
++import copy
++import random
++from datetime import UTC, datetime
++from typing import Any
++
++from .drills import (
++    CATCH_TARGETS,
++    CHECKOUT_SCORES,
++    JDC_STEPS,
++    TARGETS,
++    CheckoutDrill,
++    Drill,
++    make_drill,
++)
++from .party import MISSES, PartyGame, Visit
++from .scoring import BULL
++
++# The checkout training and the 121 ladder never end by themselves: in a match,
++# everybody plays this many targets.
++MATCH_ATTEMPTS = 10
++RACES = ("around_the_clock", "doubles")
++ATTEMPT_DRILLS = ("checkout", "checkout_121")
++# How many targets a player has to play in each game.
++MATCH_TARGETS = {
++    "around_the_clock": len(TARGETS),
++    "doubles": len(TARGETS),
++    "checkout": MATCH_ATTEMPTS,
++    "bobs_27": len(TARGETS),
++    "checkout_121": MATCH_ATTEMPTS,
++    "catch_40": len(CATCH_TARGETS),
++    "jdc_challenge": len(JDC_STEPS),
++    "singles": len(TARGETS),
++}
++# A result of a drill keeps when it ended, which nobody reads in a match.
++UNDATED = datetime(1970, 1, 1, tzinfo=UTC)
++
++
++class SharedCheckout(CheckoutDrill):
++    """The checkout training with the targets that all players of a leg share."""
++
++    def __init__(self, targets: list[int]) -> None:
++        self.targets = targets
++        super().__init__()
++
++    def _choose(self, success: bool | None) -> int:
++        return self.targets[min(self.attempts, len(self.targets) - 1)]
++
++
++class DrillMatch(PartyGame):
++    """One training game per player."""
++
++    def __init__(self, kind: str, players: int) -> None:
++        self.kind = kind
++        self.race = kind in RACES
++        self.targets = MATCH_TARGETS[kind]
++        self.rng = random.Random()
++        super().__init__(players)
++
++    def new_leg(self, players: int, starter: int) -> None:
++        super().new_leg(players, starter)
++        # The finishes of the checkout training, the same for everybody.
++        self.finishes = (
++            self.rng.sample(CHECKOUT_SCORES, MATCH_ATTEMPTS)
++            if self.kind == "checkout"
++            else []
++        )
++        self._deal()
++        # The players of a tie in throwing order, and the marks at the bull of
++        # those who have thrown in this round of it.
++        self.tied: list[int] = []
++        self.shots: list[int] = []
++        # The events of the visit booked last, and the result it brought.
++        self.events: list[tuple[str, dict[str, Any]]] = []
++        self.result: dict[str, Any] | None = None
++
++    def _deal(self) -> None:
++        self.drills: list[Drill] = [
++            SharedCheckout(self.finishes)
++            if self.kind == "checkout"
++            else make_drill(self.kind)
++            for _ in range(self.players)
++        ]
++        self._count()
++
++    def _count(self) -> None:
++        self.points = [self._score(drill.snapshot()) for drill in self.drills]
++
++    # -- the players' games ------------------------------------------------------
++
++    def _score(self, shown: dict[str, Any]) -> int:
++        """What a player has: the targets done in a race, the finishes of the
++        checkout training, the step of the ladder, or the points."""
++        key = {"checkout": "successes", "checkout_121": "target"}.get(
++            self.kind, "progress" if self.race else "score"
++        )
++        return int(shown[key])
++
++    def _progress(self, shown: dict[str, Any]) -> int:
++        """How many targets a player has played."""
++        return int(shown["attempts" if self.kind in ATTEMPT_DRILLS else "progress"])
++
++    def done(self, player: int) -> bool:
++        """Whether the player has played to the end, or lost at Bob's 27."""
++        drill = self.drills[player]
++        return drill.finished or self._progress(drill.snapshot()) >= self.targets
++
++    def live(self, player: int, darts: list[dict[str, Any]]) -> Drill:
++        """The player's game with the darts of the visit, which books none."""
++        drill = copy.copy(self.drills[player])
++        drill.track(darts)
++        return drill
++
++    def _rank(self, player: int) -> tuple[bool, int]:
++        """Who is lost at Bob's 27 comes last, the one who lasted longer first."""
++        points = self.points[player]
++        if self.kind == "bobs_27" and points <= 0:
++            return False, self._progress(self.drills[player].snapshot())
++        return True, points
++
++    # -- the visit ---------------------------------------------------------------
++
++    def visit(self, player: int, darts: list[dict[str, Any]]) -> Visit:
++        points = list(self.points)
++        if self.tied:
++            return Visit(points, darts=len(darts), drill={"target": str(BULL)})
++        shown = self.live(player, darts).snapshot()
++        points[player] = self._score(shown)
++        progress = [self._progress(drill.snapshot()) for drill in self.drills]
++        progress[player] = self._progress(shown)
++        if not self.race:
++            return Visit(points, darts=len(darts), progress=progress, drill=shown)
++        # Darts after the last target do not count.
++        thrown = shown["darts"] - self.drills[player].snapshot()["darts"]
++        won = player if shown["progress"] == self.targets else None
++        return Visit(points, won, darts=thrown, progress=progress, drill=shown)
++
++    def book(self, player: int, darts: list[dict[str, Any]]) -> Visit:
++        result = self.visit(player, darts)
++        self.turns += 1
++        self.events, self.result = [], None
++        if self.tied:
++            result.won = self._shoot(darts)
++            return result
++        drill = self.drills[player]
++        # A player who passes without a dart plays three misses.
++        drill.track(darts or MISSES)
++        booked = drill.finish_visit(UNDATED)
++        self._count()
++        result.points = list(self.points)
++        if drill.finished:
++            self.result = {
++                key: value for key, value in drill.results[0].items() if key != "ended"
++            }
++            self.events = [("drill_finished", dict(self.result))]
++        else:
++            self.events = booked
++        if not self.race:
++            result.won = self._leader()
++        return result
++
++    def _shoot(self, darts: list[dict[str, Any]]) -> int | None:
++        """A visit at the bull after a tie: the outer bull counts one, the
++        bullseye two. The winner once a round of it has one."""
++        self.shots.append(
++            sum(dart["multiplier"] for dart in darts if dart["number"] == BULL)
++        )
++        if len(self.shots) < len(self.tied):
++            return None
++        best = max(self.shots)
++        leaders = [
++            player
++            for player, shot in zip(self.tied, self.shots, strict=True)
++            if shot == best
++        ]
++        self.shots = []
++        if len(leaders) == 1:
++            return leaders[0]
++        self.tied = leaders
++        return None
++
++    def _leader(self) -> int | None:
++        """The winner once everybody is done; a tie goes on at the bull. Whoever
++        outlasts all others at Bob's 27 has won before the end."""
++        playing = [player for player in range(self.players) if not self.done(player)]
++        ranks = [self._rank(player) for player in range(self.players)]
++        if len(playing) == 1:
++            last = playing[0]
++            reached = self._progress(self.drills[last].snapshot())
++            others = [rank for player, rank in enumerate(ranks) if player != last]
++            if all(not alive and lost < reached for alive, lost in others):
++                return last
++        if playing:
++            return None
++        leaders = self._leaders()
++        if len(leaders) == 1:
++            return leaders[0]
++        self.tied = leaders
++        return None
++
++    def _leaders(self) -> list[int]:
++        """The players with the best result, in throwing order."""
++        order = [
++            (self.starter + offset) % self.players for offset in range(self.players)
++        ]
++        best = max(self._rank(player) for player in order)
++        return [player for player in order if self._rank(player) == best]
++
++    # -- turns -------------------------------------------------------------------
++
++    def turn(self, player: int) -> int:
++        """The player, or the next one who still has something to throw."""
++        if self.tied:
++            return self.tied[len(self.shots)]
++        order = [(player + offset) % self.players for offset in range(self.players)]
++        return next((seat for seat in order if not self.done(seat)), player)
++
++    def next(self, player: int) -> int:
++        return self.turn((player + 1) % self.players)
++
++    def last_visit(self, player: int) -> bool:
++        if self.tied:
++            return len(self.shots) + 1 == len(self.tied)
++        if self.race:
++            return False
++        scratch = copy.deepcopy(self)
++        won = scratch.book(player, MISSES).won
++        return won is not None or bool(scratch.tied)
++
++    def playoff(self) -> list[int] | None:
++        return list(self.tied) or None
++
++    def leave(self, player: int) -> None:
++        super().leave(player)
++        del self.drills[player]
++        if player in self.tied:
++            place = self.tied.index(player)
++            del self.tied[place], self.shots[place : place + 1]
++        self.tied = [seat - (seat > player) for seat in self.tied]
++        if self.tied and len(self.shots) == len(self.tied):
++            # Everybody else has thrown: the best of them throw again.
++            best = max(self.shots)
++            self.tied = [
++                seat
++                for seat, shot in zip(self.tied, self.shots, strict=True)
++                if shot == best
++            ]
++            self.shots = []
++        if not self.tied and all(self.done(seat) for seat in range(self.players)):
++            # The others were done and waited: a visit of the best decides.
++            self.tied = self._leaders()
++
++    # -- what the cards show -----------------------------------------------------
++
++    def target(self, player: int) -> str | None:
++        if self.tied:
++            return str(BULL)
++        target: str | None = self.drills[player].snapshot()["target"]
++        return target
++
++    def live_target(self, player: int, result: Visit) -> str | None:
++        target: str | None = result.drill["target"]
++        return target
++
++    def details(self, player: int) -> dict[str, Any]:
++        return {
++            "progress": self._progress(self.drills[player].snapshot()),
++            "finished": self.done(player),
++        }
++
++    def live_details(self, player: int, result: Visit) -> dict[str, Any]:
++        details = self.details(player)
++        if result.progress:
++            details["progress"] = result.progress[player]
++        return details
++
++    def attempt(self, shown: dict[str, Any]) -> dict[str, Any]:
++        """What is left of a finish, its route and visit, where the game has one."""
++        return {
++            "remaining": shown.get("remaining"),
++            "checkout": shown.get("checkout"),
++            "setup": shown.get("setup"),
++            "bust": shown.get("bust", False),
++            "checked_out": shown.get("won", False),
++            "attempt_visit": shown.get("attempt_visit"),
++            "attempt_visits": shown.get("attempt_visits"),
++        }
++
++    # -- storage -----------------------------------------------------------------
++
++    def stored(self) -> dict[str, Any]:
++        return {
++            **super().stored(),
++            "drills": [drill.stored() for drill in self.drills],
++            "finishes": list(self.finishes),
++            "tied": list(self.tied),
++            "shots": list(self.shots),
++        }
++
++    def restore(self, saved: object) -> None:
++        super().restore(saved)
++        if not isinstance(saved, dict):
++            return
++        finishes, drills = saved.get("finishes"), saved.get("drills")
++        if (
++            self.kind == "checkout"
++            and isinstance(finishes, list)
++            and len(finishes) == MATCH_ATTEMPTS
++            and all(finish in CHECKOUT_SCORES for finish in finishes)
++        ):
++            self.finishes = list(finishes)
++        self._deal()
++        if (
++            isinstance(drills, list)
++            and len(drills) == self.players
++            and all(isinstance(drill, dict) for drill in drills)
++        ):
++            for drill, state in zip(self.drills, drills, strict=True):
++                drill.restore(state)
++        self._count()
++        tied, shots = saved.get("tied"), saved.get("shots")
++        if (
++            isinstance(tied, list)
++            and all(type(seat) is int and 0 <= seat < self.players for seat in tied)
++            and len(set(tied)) == len(tied)
++            and isinstance(shots, list)
++            and all(type(shot) is int and shot >= 0 for shot in shots)
++            and len(shots) < max(len(tied), 1)
++        ):
++            self.tied, self.shots = list(tied), list(shots)
+diff --git a/custom_components/homedarts/drills.py b/custom_components/homedarts/drills.py
+index 6094c714..2c594aae 100644
+--- a/custom_components/homedarts/drills.py
++++ b/custom_components/homedarts/drills.py
+@@ -1,4 +1,4 @@
+-"""Training games on the local board.
++"""Training games on the local board, for one player; drill_match.py lets several play.
+ 
+ Around the Clock, doubles, checkouts, Bob's 27, the 121 checkout ladder,
+ Catch 40, the JDC Challenge and the singles training.
+@@ -613,7 +613,9 @@ class CatchDrill(Drill):
+         start = saved.get("start")
+         if type(start) is int and 0 < start <= CATCH_TARGETS[index]:
+             self.start = start
+-            self.visits = min(_count(saved.get("visits")), CATCH_VISITS - 1)
++            # The last target keeps both of its visits once the game is over.
++            last = CATCH_VISITS - int(not self.finished)
++            self.visits = min(_count(saved.get("visits")), last)
+             self.target_darts = _count(saved.get("target_darts"))
+         self.checkouts = min(_count(saved.get("checkouts")), index + 1)
+         self.score = min(_count(saved.get("score")), 3 * self.checkouts)
 diff --git a/custom_components/homedarts/export.py b/custom_components/homedarts/export.py
-index 60e1f8e76168426fc9860d7c8031bb609c5fe0b3..2d4d78c50c96c1029b3e03554344f7ab448adfbb 100644
+index 60e1f8e7..2d4d78c5 100644
 --- a/custom_components/homedarts/export.py
 +++ b/custom_components/homedarts/export.py
 @@ -68,8 +68,8 @@ MATCH_COLUMNS = (
@@ -183,10 +588,70 @@ index 60e1f8e76168426fc9860d7c8031bb609c5fe0b3..2d4d78c50c96c1029b3e03554344f7ab
              ),
          ]
 diff --git a/custom_components/homedarts/frontend/caller.js b/custom_components/homedarts/frontend/caller.js
-index 747e40e5b9e08622f0173278eade5f8eef027979..1fa251e6d70a9129279b305030c23576ed25e19f 100644
+index 747e40e5..f496e7e8 100644
 --- a/custom_components/homedarts/frontend/caller.js
 +++ b/custom_components/homedarts/frontend/caller.js
-@@ -468,15 +468,32 @@ function sayWords(text, lang) {
+@@ -8,7 +8,7 @@ import { fill } from "./texts.js";
+ import { GOLD, VISIT_COLORS } from "./board.js";
+ import { dartKey, keyScore, visitThrows } from "./entities.js";
+ import { hitBeds, newestVisit } from "./training.js";
+-import { CHECKOUT_DRILLS, playerName, targetBeds, upScore, WILD_TARGETS } from "./games.js";
++import { CHECKOUT_DRILLS, checksOut, DRILLS, playerName, targetBeds, upScore, WILD_TARGETS } from "./games.js";
+ 
+ // What the caller says --------------------------------------------------------
+ 
+@@ -45,7 +45,7 @@ export function visitCount(view, keys, start) {
+   }
+   // Killer counts lives, and in Golf the last dart counts, whenever the darts are pulled.
+   const { party } = view;
+-  if (view.mode !== "party" || party.won || ["killer", "golf"].includes(party.kind)) return null;
++  if (view.mode !== "party" || party.won || ["killer", "golf", ...DRILLS].includes(party.kind)) return null;
+   if (party.kind === "count_up") return { kind: "score", score: points(keys) };
+   // Round the World moves on with every hit and Gotcha may bust: the integration counts.
+   if (["round_the_world", "gotcha"].includes(party.kind)) {
+@@ -69,7 +69,7 @@ export function callerState(visit, view, previous = null) {
+   const idle = ["idle", "bulloff"].includes(current.mode) ? visitThrows(visit).map(dartKey) : [];
+   const keys = game ? game.visit : (current.drill?.thrown ?? idle);
+   // A checkout training has a remaining score, too.
+-  const remaining = current.practice?.remaining ?? current.drill?.remaining ?? null;
++  const remaining = current.practice?.remaining ?? current.drill?.remaining ?? current.party?.remaining ?? null;
+   const player = game?.player ?? null;
+   const up = game ? upScore(game) : null;
+   // The remaining score before the visit, which the visit's score is counted from: in
+@@ -86,7 +86,7 @@ export function callerState(visit, view, previous = null) {
+   const { drill, party } = current;
+   const aim = drill
+     ? !drill.finished && !CHECKOUT_DRILLS.includes(drill.kind) && drill.target
+-    : party && !party.won && party.winner === null && !party.needsPlayers && party.target;
++    : party && !party.won && party.winner === null && !party.needsPlayers && !checksOut(party) && party.target;
+   return {
+     darts: keys.length,
+     visit: keys.join(" "),
+@@ -103,10 +103,11 @@ export function callerState(visit, view, previous = null) {
+     players: game?.scores?.length ?? 0,
+     remaining,
+     start,
+-    route: current.practice?.route ?? current.drill?.route ?? [],
+-    setup: current.practice?.setup?.leave ?? current.drill?.setup?.leave ?? null,
++    route: current.practice?.route ?? current.drill?.route ?? current.party?.route ?? [],
++    setup: (current.practice ?? current.drill ?? current.party)?.setup?.leave ?? null,
+     target: aim || null,
+-    bust: game?.bust === true,
++    // A bust of a checkout training ends the visit but is no call of its own.
++    bust: game?.bust === true && !(party && checksOut(party)),
+     // A visit that counts nothing more: a bust, in a game or a checkout training, which calls
+     // no bust of its own.
+     voided: game?.bust === true || current.drill?.bust === true,
+@@ -174,7 +175,7 @@ export function callerCalls(previous, current, options) {
+   // The route exists only for a score the darts of a visit can finish; without
+   // one, the caller names the score to leave.
+   const next =
+-    ["x01", "drill"].includes(current.mode) &&
++    ["x01", "drill", "party"].includes(current.mode) &&
+     current.darts === 0 &&
+     turn &&
+     current.winner === null &&
+@@ -468,15 +469,32 @@ function sayWords(text, lang) {
    return utterance ? ended(utterance, ["onend", "onerror"], SPEECH_GRACE + text.length * SPEECH_PER_CHARACTER) : null;
  }
  
@@ -221,7 +686,7 @@ index 747e40e5b9e08622f0173278eade5f8eef027979..1fa251e6d70a9129279b305030c23576
    }
    try {
 diff --git a/custom_components/homedarts/frontend/card-base.js b/custom_components/homedarts/frontend/card-base.js
-index 11a0c5b05cb9dc5341dc27301f368f0870466c8d..6186c7fb496a6fbffa68220929b2359a5f909a83 100644
+index 11a0c5b0..6186c7fb 100644
 --- a/custom_components/homedarts/frontend/card-base.js
 +++ b/custom_components/homedarts/frontend/card-base.js
 @@ -19,6 +19,7 @@ import {
@@ -374,7 +839,7 @@ index 11a0c5b05cb9dc5341dc27301f368f0870466c8d..6186c7fb496a6fbffa68220929b2359a
          // Passing the turn and undoing the last visit need a second tap.
          this._call("homedarts", action === "next" ? "next_player" : "undo_visit", data({}));
 diff --git a/custom_components/homedarts/frontend/dashboard.js b/custom_components/homedarts/frontend/dashboard.js
-index a46bb3bcc02b7007033976a7da5403a500fd2179..5ce2141be65d6b178807fa8ad8217a46870a0e48 100644
+index a46bb3bc..5ce2141b 100644
 --- a/custom_components/homedarts/frontend/dashboard.js
 +++ b/custom_components/homedarts/frontend/dashboard.js
 @@ -7,6 +7,7 @@
@@ -542,7 +1007,7 @@ index a46bb3bcc02b7007033976a7da5403a500fd2179..5ce2141be65d6b178807fa8ad8217a46
            const scoreboard = scoreboardOptions(config);
            if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
 diff --git a/custom_components/homedarts/frontend/editors.js b/custom_components/homedarts/frontend/editors.js
-index c7a531667530f967ea50d72e8f80eb1053a397bf..a1bd40a10e08b66bdb696cadc67041b52ab06b45 100644
+index c7a53166..a1bd40a1 100644
 --- a/custom_components/homedarts/frontend/editors.js
 +++ b/custom_components/homedarts/frontend/editors.js
 @@ -42,6 +42,7 @@ const colorField = (name, defaultColor) => ({
@@ -627,7 +1092,7 @@ index c7a531667530f967ea50d72e8f80eb1053a397bf..a1bd40a10e08b66bdb696cadc67041b5
    overlay_view: "strategy_overlay_helper",
  };
 diff --git a/custom_components/homedarts/frontend/entities.js b/custom_components/homedarts/frontend/entities.js
-index 7f9c4bf4cf04fe4a4f719e99c009ae6679b5231b..aeb53cb927ed5b5582d0824d30e14b19b7c22509 100644
+index 7f9c4bf4..aeb53cb9 100644
 --- a/custom_components/homedarts/frontend/entities.js
 +++ b/custom_components/homedarts/frontend/entities.js
 @@ -99,12 +99,20 @@ export const PERIODS = ["all", "month", "week"];
@@ -684,20 +1149,35 @@ index 7f9c4bf4cf04fe4a4f719e99c009ae6679b5231b..aeb53cb927ed5b5582d0824d30e14b19
  export function detectionRunning(stateOf, status) {
    const detection = stateOf("detection");
 diff --git a/custom_components/homedarts/frontend/game-panels.js b/custom_components/homedarts/frontend/game-panels.js
-index 234f576e99bfd9508735ba2bc31b09e325843ed0..58fd10d55b28129ae58dad64e20cc7c1f0e6c7c8 100644
+index 234f576e..58cb5d37 100644
 --- a/custom_components/homedarts/frontend/game-panels.js
 +++ b/custom_components/homedarts/frontend/game-panels.js
-@@ -14,7 +14,9 @@ import {
+@@ -8,19 +8,23 @@ import { avatarHtml, finite, named } from "./entities.js";
+ import {
+   botOf,
+   bullOffLeaders,
++  checksOut,
+   CHECKOUT_DRILLS,
+   CRICKET_MARKS,
+   CRICKET_NUMBERS,
    cricketTitle,
++  gameGroup,
    hearts,
    highestCheckout,
 +  modeAtBoard,
    over,
 +  ownRule,
++  partyTitle,
    playerName,
    SCORECARD_GAMES,
    targetText,
-@@ -83,10 +85,12 @@ function x01Note(practice, ui) {
+   upScore,
+   WILD_TARGETS,
+-  WORLD_TARGETS,
+ } from "./games.js";
+ import { planMeta, planTitle } from "./plans.js";
+ 
+@@ -83,10 +87,12 @@ function x01Note(practice, ui) {
    if (practice.won) return note(t("game_shot"), "won");
    if (practice.bust) return note(t("bust"), "bust");
    if (practice.route.length) return bedChips(ui, practice.route);
@@ -712,7 +1192,7 @@ index 234f576e99bfd9508735ba2bc31b09e325843ed0..58fd10d55b28129ae58dad64e20cc7c1
  }
  
  // The setup darts, and the score they leave for the next visit.
-@@ -116,6 +120,8 @@ function x01Players(practice, ui) {
+@@ -116,6 +122,8 @@ function x01Players(practice, ui) {
            : starts && score.start
              ? String(score.start)
              : "",
@@ -721,7 +1201,7 @@ index 234f576e99bfd9508735ba2bc31b09e325843ed0..58fd10d55b28129ae58dad64e20cc7c1
        value: String(score.remaining),
        state: practice.winner === score.player ? "winner" : active && match ? "active" : "",
        note: active ? x01Note(practice, ui) : "",
-@@ -149,7 +155,9 @@ function x01Teams(practice, ui) {
+@@ -149,7 +157,9 @@ function x01Teams(practice, ui) {
          members: members.map((score) => ({
            name: playerName(ui, score, true),
            up: up && score.player === practice.player,
@@ -732,7 +1212,42 @@ index 234f576e99bfd9508735ba2bc31b09e325843ed0..58fd10d55b28129ae58dad64e20cc7c1
          })),
          details: matchScore(practice, first, t),
        };
-@@ -232,9 +240,11 @@ function bullOffPlayers(bullOff, ui) {
+@@ -169,6 +179,12 @@ function partyNote(party, ui) {
+   const current = party.scores.find((score) => score.player === party.player);
+   if (party.won) return note(t("game_shot"), "won");
+   if (party.needsPlayers) return note(t("needs_players"));
++  if (checksOut(party)) {
++    if (party.checkedOut) return note(t("game_shot"), "won");
++    if (party.bust) return note(t("bust"), "bust");
++    const way = party.setup && !party.route.length ? setupHtml(party.setup, ui) : bedChips(ui, party.route);
++    return `<span class="bed">${party.remaining}</span> ${way}`;
++  }
+   if (killer && party.phase === "choose") {
+     // The number of the dart on the board that somebody else has: it picks nothing.
+     const number = party.taken;
+@@ -186,8 +202,10 @@ function partyPlayers(party, ui) {
+   const killer = party.kind === "killer";
+   return party.scores.map((score) => {
+     const active = party.winner === null && score.player === party.player;
+-    // Out in Killer, or out of the extra rounds after a tie.
+-    const out = (killer && score.lives === 0) || Boolean(party.playoff && !party.playoff.includes(score.player));
++    // Out in Killer, out of the extra rounds after a tie,
++    // or a training game played to its end.
++    const out =
++      (killer && score.lives === 0) || (party.playoff ? !party.playoff.includes(score.player) : score.finished);
+     const lives = score.lives ?? 0;
+     return {
+       name: playerName(ui, score, match),
+@@ -205,7 +223,7 @@ function partyPlayers(party, ui) {
+         ...(match ? matchScore(party, score, t) : []),
+         killer && score.killer ? t("party_killer") : "",
+         killer && out ? t("out") : "",
+-        score.progress === null ? "" : `${score.progress}/${WORLD_TARGETS}`,
++        score.progress === null ? "" : `${score.progress}/${party.targets}`,
+         // The points to go of the others; the winner has none.
+         !score.left || active ? "" : fill(t("gotcha_left"), { points: score.left }),
+       ],
+@@ -232,9 +250,11 @@ function bullOffPlayers(bullOff, ui) {
    }));
  }
  
@@ -746,8 +1261,35 @@ index 234f576e99bfd9508735ba2bc31b09e325843ed0..58fd10d55b28129ae58dad64e20cc7c1
  
  // The partners of a team, the one at the board in bold.
  const membersHtml = (members) =>
+@@ -432,6 +452,8 @@ function scorecardTable(party, ui) {
+ function partyRound(party, t) {
+   if (!party.rounds || party.round === null) return "";
+   const name = t({ golf: "golf_hole", baseball: "baseball_inning" }[party.kind] ?? "drill_round");
++  // After a tie in a training game, the players throw at the bull until one is ahead.
++  if (party.playoff && gameGroup(party.kind) === "training") return t("playoff");
+   if (party.playoff) return `${t("playoff")} · ${name} ${party.target ?? party.round}`;
+   return `${name} ${party.round}/${party.rounds}`;
+ }
+@@ -761,7 +783,7 @@ export function scoreboardHtml(view, ui) {
+         x01: () => playerTiles(x01Tiles(game, ui), ui),
+       }[view.mode];
+   return {
+-    title: { cricket: cricketTitle(t, game.kind), party: t(`party_${game.kind}`) }[view.mode] ??
++    title: { cricket: cricketTitle(t, game.kind), party: partyTitle(t, game.kind) }[view.mode] ??
+       `${t("practice")} ${game.game ?? ""}`.trim(),
+     meta: [round, hint ? t(hint) : "", ...(view.mode === "x01" ? x01Rules(game, t) : []), ...matchFormat(game, t)]
+       .filter(Boolean)
+@@ -831,7 +853,7 @@ export function livePanel(view, ui) {
+     const current = party.scores.find((score) => score.player === party.player);
+     const killer = party.kind === "killer";
+     return {
+-      title: t(`party_${party.kind}`),
++      title: partyTitle(t, party.kind),
+       meta: [partyRound(party, t), match ? turn(party) : ""].filter(Boolean).join(" · "),
+       big: killer ? (party.phase === "choose" ? "?" : String(current?.number ?? "–")) : String(party.points),
+       route: party.winner !== null ? winner(party) : partyNote(party, ui),
 diff --git a/custom_components/homedarts/frontend/games.js b/custom_components/homedarts/frontend/games.js
-index 038543b6793e06815ecbc0b9549f17241e9e39f7..f534abfca715d3324b348f002f2c8166a9e32b6c 100644
+index 038543b6..bdc4d148 100644
 --- a/custom_components/homedarts/frontend/games.js
 +++ b/custom_components/homedarts/frontend/games.js
 @@ -46,6 +46,9 @@ export const inModeOf = (board) =>
@@ -793,8 +1335,64 @@ index 038543b6793e06815ecbc0b9549f17241e9e39f7..f534abfca715d3324b348f002f2c8166
  
  export const DRILLS = [
    "around_the_clock",
+@@ -263,10 +283,16 @@ export const WORLD_TARGETS = 21;
+ export const SCORECARD_GAMES = ["golf", "baseball"];
+ export const BOARD_NUMBERS = Array.from({ length: 20 }, (_, index) => index + 1);
+ 
+-// A party game of the remaining-score sensor, which has no state then.
++// The title of a party game, or of a training game that several players play as one.
++export const partyTitle = (t, kind) => t(`${DRILLS.includes(kind) ? "drill" : "party"}_${kind}`);
++
++// A party game of the remaining-score sensor, which has no state then, or a training game of
++// several players, which the integration tells in the same way.
+ export function partyView(state) {
+   const attributes = state?.attributes || {};
+-  if (!state || state.state === "unavailable" || !PARTY_GAMES.includes(attributes.game)) return null;
++  const known = PARTY_GAMES.includes(attributes.game) || DRILLS.includes(attributes.game);
++  if (!state || state.state === "unavailable" || !known) return null;
++  const route = typeof attributes.checkout === "string" ? attributes.checkout.split(/\s+/) : [];
+   const scores = (Array.isArray(attributes.scores) ? attributes.scores : [])
+     .filter((score) => score && Number.isInteger(score.player))
+     .map((score) => ({
+@@ -282,6 +308,8 @@ export function partyView(state) {
+       // Round the World: the targets done; Gotcha: the points left to the target score.
+       progress: Number.isInteger(score.progress) ? score.progress : null,
+       left: Number.isInteger(score.left) ? score.left : null,
++      // A training game: whether the player has played it to its end.
++      finished: score.finished === true,
+     }));
+   return {
+     kind: attributes.game,
+@@ -308,6 +336,12 @@ export function partyView(state) {
+     // While Killer's numbers are chosen: the number of the dart on the board, when somebody
+     // else has it and it picks nothing.
+     taken: takenNumber(attributes, scores),
++    // How many targets everybody has, and what is left of a finish in the checkout games.
++    targets: finite(attributes.targets) ?? WORLD_TARGETS,
++    remaining: finite(attributes.remaining),
++    route: route.filter((bed) => hitBeds(bed).length),
++    setup: setupView(attributes.setup),
++    checkedOut: attributes.checked_out === true,
+   };
+ }
+ 
+@@ -367,10 +401,14 @@ export function targetBeds(target) {
+   return ["S", "T", "D"].flatMap((bed) => hitBeds(`${bed}${target}`));
+ }
+ 
++// Whether the player at the board checks out a score, not in the visits at the bull after a tie.
++export const checksOut = (party) => CHECKOUT_DRILLS.includes(party.kind) && !party.playoff;
++
+ // Beds to aim at in a party game: a number, any double or treble, the bull, or
+ // the doubles a killer hunts.
+ export function partyBeds(party) {
+   if (!party || party.won || party.winner !== null || party.needsPlayers) return [];
++  if (checksOut(party)) return party.checkedOut ? [] : hitBeds(party.route[0] ?? party.setup?.route[0] ?? "");
+   if (party.kind === "killer") {
+     if (party.phase === "choose") return [];
+     if (party.target) return hitBeds(party.target);
 diff --git a/custom_components/homedarts/frontend/keypad.js b/custom_components/homedarts/frontend/keypad.js
-index 3a6bb8297a8858ab5a5228cea5548a55f2d2688a..c7832e06d3f740b04ece31de156c0d12705cc265 100644
+index 3a6bb829..c7832e06 100644
 --- a/custom_components/homedarts/frontend/keypad.js
 +++ b/custom_components/homedarts/frontend/keypad.js
 @@ -5,7 +5,7 @@
@@ -849,7 +1447,7 @@ index 3a6bb8297a8858ab5a5228cea5548a55f2d2688a..c7832e06d3f740b04ece31de156c0d12
          ? ""
          : button(
 diff --git a/custom_components/homedarts/frontend/live-card.js b/custom_components/homedarts/frontend/live-card.js
-index ab13a58ed1172bda9aaaf02d66a8b3067ce4f307..a272357068930821bafbb56b3e38ab572e624812 100644
+index ab13a58e..a2723570 100644
 --- a/custom_components/homedarts/frontend/live-card.js
 +++ b/custom_components/homedarts/frontend/live-card.js
 @@ -184,6 +184,9 @@ ${SUMMARY_CSS}
@@ -918,7 +1516,7 @@ index ab13a58ed1172bda9aaaf02d66a8b3067ce4f307..a272357068930821bafbb56b3e38ab57
          pad = this._keypadPad(view, disabled, base, { undo, confirm });
        }
 diff --git a/custom_components/homedarts/frontend/lobby.js b/custom_components/homedarts/frontend/lobby.js
-index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d52bade0d 100644
+index 294153fe..177d6334 100644
 --- a/custom_components/homedarts/frontend/lobby.js
 +++ b/custom_components/homedarts/frontend/lobby.js
 @@ -27,6 +27,10 @@ import {
@@ -932,7 +1530,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
  
  // A game that ended opens the new game screen after this pause, so the result shows first.
  export const LOBBY_DELAY = 8000;
-@@ -47,11 +51,11 @@ const START_LIMITS = [101, 1001];
+@@ -47,22 +51,20 @@ const START_LIMITS = [101, 1001];
  const FAIR_STEP = 10;
  // The changes of a choice after which a fair start works out the scores again; other
  // changes leave them, with what − and + did to them.
@@ -944,18 +1542,21 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
 -export function gameRules(game) {
 +export function gameRules(game, limit = LOBBY_LIMITS.players) {
    const group = gameGroup(game);
-   const drill = group === "training";
+-  const drill = group === "training";
    return {
-@@ -62,7 +66,7 @@ export function gameRules(game) {
+     x01: group === "x01",
+-    drill,
+     // Four players of X01 or a Cricket game may play as two teams, and the
+     // bot plays these games, too.
      teams: group === "x01" || group === "cricket",
      bot: group === "x01" || group === "cricket",
      minPlayers: game === "killer" ? 2 : 1,
 -    maxPlayers: drill ? 1 : group === "party" ? PARTY_PLAYERS : LOBBY_LIMITS.players,
-+    maxPlayers: drill ? 1 : group === "party" ? Math.max(PARTY_PLAYERS, limit) : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
++    maxPlayers: group === "party" || group === "training" ? Math.max(PARTY_PLAYERS, limit) : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
    };
  }
  
-@@ -84,7 +88,7 @@ const within = (value, max, fallback) =>
+@@ -84,7 +86,7 @@ const within = (value, max, fallback) =>
  // rules as the board has them now. A name twice becomes a guest.
  export function lobbyChoice(board, games) {
    const game = games.includes(board.game) ? board.game : games.includes("501") ? "501" : games[0];
@@ -964,7 +1565,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    const players = [];
    for (let index = 0; index < count; index += 1) {
      const name = String(board.names[index] ?? "").trim();
-@@ -98,13 +102,25 @@ export function lobbyChoice(board, games) {
+@@ -98,13 +100,25 @@ export function lobbyChoice(board, games) {
    const seats = count + Number(hasBot);
    const own = (index) => (board.teams === true && seats === TEAM_SIZE ? index % 2 : index);
    const start = (index) => (Number.isInteger(starts[own(index)]) ? starts[own(index)] : 0);
@@ -991,7 +1592,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
      handicap: starts.some((value) => Number.isInteger(value) && value > 0),
      // Whether the start scores come from the players' averages.
      fair_start: false,
-@@ -142,12 +158,15 @@ export function lobbyChoice(board, games) {
+@@ -142,12 +156,15 @@ export function lobbyChoice(board, games) {
  // Whether the bot plays the chosen game: in a match of X01 or a Cricket game.
  const botSeat = (choice) => Boolean(choice.bot) && !choice.tournament && gameRules(choice.game).bot;
  
@@ -1008,7 +1609,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
  
  // Whether a choice is a match of two teams, the bot in one of them or not.
  const teamsPlay = (choice) =>
-@@ -199,6 +218,9 @@ function fairLineup(choice) {
+@@ -199,6 +216,9 @@ function fairLineup(choice) {
    const averages = seated.map((name) => averageOf(choice, name));
    const bot = botSeat(choice);
    if (bot) averages.push(choice.bot);
@@ -1018,7 +1619,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    let starts = fairStarts(game, averages);
    if (teamsPlay(choice)) {
      const teams = fairStarts(game, [0, 1].map((team) => meanOf(averages.filter((_, seat) => seat % 2 === team))));
-@@ -218,9 +240,14 @@ export function botMatch(choice) {
+@@ -218,9 +238,14 @@ export function botMatch(choice) {
    return Math.min(Math.max(Math.round(mean / BOT_STEP) * BOT_STEP, BOT_LEVELS[0]), BOT_LEVELS[1]);
  }
  
@@ -1033,7 +1634,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    const index = Number(value);
    const room = next.players.length < playerLimit(next);
    if (action === "game") {
-@@ -235,8 +262,10 @@ export function lobbyChange(choice, action, value) {
+@@ -235,8 +260,10 @@ export function lobbyChange(choice, action, value) {
        .map((name, index) => [name, next.starts[index] ?? 0])
        .filter(([name]) => name || !next.tournament)
        .slice(0, playerLimit(next));
@@ -1044,7 +1645,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    } else if (action === "now") {
      next.now = next.now === value ? null : value;
    } else if (action === "format" && TOURNAMENT_FORMATS.includes(value)) {
-@@ -254,20 +283,41 @@ export function lobbyChange(choice, action, value) {
+@@ -254,20 +281,41 @@ export function lobbyChange(choice, action, value) {
      if (room && name && !next.players.some((player) => nameKey(player) === nameKey(name))) {
        next.players.push(name);
        next.starts.push(0);
@@ -1086,7 +1687,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    } else if ((action === "lower" || action === "raise") && gameGroup(next.game) === "x01" && index in next.players) {
      // A start score of the player's own in steps of 100; the game's start is 0.
      const game = Number(next.game);
-@@ -383,9 +433,13 @@ export function rematchHtml(choice, ui, starting = false) {
+@@ -383,14 +431,18 @@ export function rematchHtml(choice, ui, starting = false) {
    );
  }
  
@@ -1101,7 +1702,13 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    const players = choice.players.slice(0, rules.maxPlayers - Number(botSeat(choice)));
    const data = { game: choice.game, players: players.length ? players : [""] };
    if (entry) data.config_entry_id = entry;
-@@ -408,7 +462,14 @@ export function startGameData(choice, { entry = null, distance = false, bed = fa
+   // Nobody chosen is one player without a name, who may play the bot.
+-  if (!rules.drill && Math.max(players.length, 1) + Number(botSeat(choice)) > 1) {
++  if (Math.max(players.length, 1) + Number(botSeat(choice)) > 1) {
+     Object.assign(data, { legs: choice.legs, sets: choice.sets, bull_off: choice.bull_off });
+     if (distance && choice.bull_off) data.bull_off_distance = choice.bull_off_distance;
+   }
+@@ -408,7 +460,14 @@ export function startGameData(choice, { entry = null, distance = false, bed = fa
    const starts = players.map((_, index) => choice.starts?.[index] ?? 0);
    if (bot && choice.botStart) starts.push(choice.botStart);
    if (rules.x01 && (choice.handicap || starts.some(Boolean))) {
@@ -1117,7 +1724,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    }
    // The bot plays its games once chosen, and leaves them with level 0.
    if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
-@@ -493,7 +554,7 @@ function lobbyNowHtml(choice, ui, button, text) {
+@@ -493,7 +552,7 @@ function lobbyNowHtml(choice, ui, button, text) {
  // The new game screen: the games by group, the players, the format, the rules and the start.
  export function lobbyHtml(choice, ui) {
    const { t } = ui;
@@ -1126,7 +1733,7 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    const text = (key, values) => escapeHtml(values ? fill(t(key), values) : t(key));
    // Every button keeps the focus through the next render, for keyboards and screen readers.
    const button = (action, value, content, extra = "") =>
-@@ -531,14 +592,30 @@ export function lobbyHtml(choice, ui) {
+@@ -531,14 +590,30 @@ export function lobbyHtml(choice, ui) {
    const last = choice.players.length - 1;
    // In X01, every player can start from a score of their own.
    const startHtml = (index, who) => {
@@ -1159,7 +1766,16 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
      );
    };
    const bot = botSeat(choice);
-@@ -738,6 +815,10 @@ export function lobbyHtml(choice, ui) {
+@@ -601,7 +676,7 @@ export function lobbyHtml(choice, ui) {
+     ` placeholder="${full ? text("lobby_full", { count: playerLimit(choice) }) : text("lobby_name")}"` +
+     ` aria-label="${text("lobby_new_player")}"${full}>` +
+     `${button("add-name", undefined, text("lobby_add"), full)}</div>`;
+-  const match = choice.tournament || (!rules.drill && choice.players.length + Number(bot) > 1);
++  const match = choice.tournament || choice.players.length + Number(bot) > 1;
+   const stepper = (key, label, { shown = choice[key], lowest = choice[key] <= 1, highest = choice[key] >= LOBBY_LIMITS[key] } = {}) => {
+     const name = { name: t(label) };
+     return (
+@@ -738,6 +813,10 @@ export function lobbyHtml(choice, ui) {
        (players || botRow
          ? `<ol class="lobby-players">${players}${botRow}</ol>`
          : `<p class="lobby-nobody muted">${text("lobby_nobody")}</p>`) +
@@ -1170,7 +1786,14 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
          `<div class="suggestions">${suggestions}</div>${entry}`,
        "players-block"
      )}` +
-@@ -784,7 +865,7 @@ function matchesText(choice, ui) {
+@@ -779,12 +858,12 @@ function matchesText(choice, ui) {
+   return escapeHtml(fill(ui.t(key), { count: least, most }));
+ }
+ 
+-// What holds the start back or what it does besides: too few players, a training
+-// game that one player plays, or detection that the start switches on.
++// What holds the start back or what it does besides: too few players, or detection that
++// the start switches on.
  export function lobbyHints(choice, ui) {
    const { t } = ui;
    const hints = [];
@@ -1179,8 +1802,19 @@ index 294153fec9f0b851b9bd2ed641526b438c16cae8..ef1105e250debfe4f16f69e75fab7d9d
    // The seats of a match: the bot takes one; players beyond them sit out.
    const seats = rules.maxPlayers - Number(botSeat(choice));
    const limit = playerLimit(choice);
+@@ -792,9 +871,7 @@ export function lobbyHints(choice, ui) {
+     const [min, max] = tournamentPlayers(choice.format);
+     hints.push(choice.tournament ? fill(t("tournament_needs_players"), { min, max }) : t("needs_players"));
+   }
+-  else if (!choice.tournament && rules.drill && choice.players.length > 1) {
+-    hints.push(fill(t("lobby_one_player"), { name: choice.players[0] || `${t("score_player")} 1` }));
+-  } else if (!choice.tournament && choice.players.length > seats) {
++  else if (!choice.tournament && choice.players.length > seats) {
+     hints.push(fill(t("lobby_resting"), { game: ui.name(choice.game), count: seats }));
+   } else if (choice.players.length >= limit && ui.suggestions.length) {
+     // A full game takes no more of the suggestions, which fade.
 diff --git a/custom_components/homedarts/frontend/scoreboard-card.js b/custom_components/homedarts/frontend/scoreboard-card.js
-index 801ed8734299ec68df12633a99fba1ed955f4ac4..33959b10ed950968e343f725ed888b69c96e5f6f 100644
+index 801ed873..33959b10 100644
 --- a/custom_components/homedarts/frontend/scoreboard-card.js
 +++ b/custom_components/homedarts/frontend/scoreboard-card.js
 @@ -8,10 +8,12 @@ import { cssColor, documentation, escapeHtml, fill, formatClock, voiceLanguage }
@@ -1593,7 +2227,7 @@ index 801ed8734299ec68df12633a99fba1ed955f4ac4..33959b10ed950968e343f725ed888b69
          const flags = marked.filter((flag) => dart[flag] === true);
          const picked = Boolean(this._pick) && this._pick.dart === dart.dart;
 diff --git a/custom_components/homedarts/frontend/text/de.js b/custom_components/homedarts/frontend/text/de.js
-index dc95a5378406556b48a13baa5729226287758ade..8beedf2a7562f7377eca29507fe2e3404dde2ebb 100644
+index dc95a537..bcf83f35 100644
 --- a/custom_components/homedarts/frontend/text/de.js
 +++ b/custom_components/homedarts/frontend/text/de.js
 @@ -39,7 +39,7 @@ export default {
@@ -1674,7 +2308,15 @@ index dc95a5378406556b48a13baa5729226287758ade..8beedf2a7562f7377eca29507fe2e340
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -780,6 +796,10 @@ export default {
+@@ -433,7 +449,6 @@ export default {
+   "rules_catch_40": "Checke 61 bis 100 in je sechs Darts: 3 Punkte mit zwei Darts, 2 mit drei, 1 mit bis zu sechs.",
+   "rules_jdc_challenge": "Die 57-Dart-Routine der Junior Darts Corporation: 10 bis 15, jedes Double und das Bullseye, dann 15 bis 20.",
+   "rules_singles": "Je eine Aufnahme auf jede Zahl von 1 bis 20 und das Bull: ein Punkt pro Mark.",
+-  "lobby_one_player": "Trainingsspiele sind für einen Spieler: {name} spielt.",
+   "lobby_resting": "{game} ist für {count}: Die übrigen setzen aus.",
+   "lobby_full": "Höchstens {count} Spieler.",
+   "lobby_fair_unknown": "Spieler ohne X01-Legs starten mit den Punkten des Spiels.",
+@@ -780,6 +795,10 @@ export default {
    "view_live": "Live",
    "view_training": "Training",
    "view_board": "Board",
@@ -1685,7 +2327,7 @@ index dc95a5378406556b48a13baa5729226287758ade..8beedf2a7562f7377eca29507fe2e340
    "view_games": "Spieleinstellungen",
    "settings_intro": "**Neues Spiel** auf der Anzeigetafel fragt nach dem Spiel, den Spielern und den Regeln. Hier steht, was davon für das nächste gilt, und was du selten änderst.",
    "settings_game": "Spiel und Spieler",
-@@ -792,6 +812,8 @@ export default {
+@@ -792,6 +811,8 @@ export default {
    "board_settings": "Board-Einstellungen",
    "training_settings": "Trainingseinstellungen",
    "strategy_device_helper": "Optional. Ohne Auswahl zeigt das Dashboard jedes Board.",
@@ -1695,7 +2337,7 @@ index dc95a5378406556b48a13baa5729226287758ade..8beedf2a7562f7377eca29507fe2e340
    "strategy_scoreboard_helper": "Optionen der Anzeigetafel in ihrer Ansicht; was du nicht setzt, bleibt beim Standard der Karte.",
    "strategy_overlay": "Ansicht Stream-Overlay",
 diff --git a/custom_components/homedarts/frontend/text/en.js b/custom_components/homedarts/frontend/text/en.js
-index 32bed64498bf2e7b5f5988243e0f64c3591b51a9..b55bf84081cb9663bbb471f408d0078256abfcdf 100644
+index 32bed644..0df3e75a 100644
 --- a/custom_components/homedarts/frontend/text/en.js
 +++ b/custom_components/homedarts/frontend/text/en.js
 @@ -39,7 +39,7 @@ export default {
@@ -1776,7 +2418,15 @@ index 32bed64498bf2e7b5f5988243e0f64c3591b51a9..b55bf84081cb9663bbb471f408d00782
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -793,6 +809,10 @@ export default {
+@@ -438,7 +454,6 @@ export default {
+   "rules_catch_40": "Check out 61 to 100 within six darts each: 3 points in two darts, 2 in three, 1 in up to six.",
+   "rules_jdc_challenge": "The 57-dart routine of the Junior Darts Corporation: 10 to 15, every double and the bullseye, then 15 to 20.",
+   "rules_singles": "One visit at each number from 1 to 20 and the bull: a point per mark.",
+-  "lobby_one_player": "Training games are for one player: {name} plays.",
+   "lobby_resting": "{game} is for {count}: the others sit out.",
+   "lobby_full": "{count} players at most.",
+   "lobby_fair_unknown": "Players without X01 legs yet start from the game's score.",
+@@ -793,6 +808,10 @@ export default {
    "view_live": "Live",
    "view_training": "Training",
    "view_board": "Board",
@@ -1787,7 +2437,7 @@ index 32bed64498bf2e7b5f5988243e0f64c3591b51a9..b55bf84081cb9663bbb471f408d00782
    "view_games": "Game settings",
    "settings_intro": "**New game** on the scoreboard asks for the game, the players and the rules. Here is what it remembers for the next one, and what you change rarely.",
    "settings_game": "Game and players",
-@@ -805,6 +825,8 @@ export default {
+@@ -805,6 +824,8 @@ export default {
    "board_settings": "Board settings",
    "training_settings": "Training settings",
    "strategy_device_helper": "Optional. Without a selection, the dashboard shows every board.",
@@ -1797,7 +2447,7 @@ index 32bed64498bf2e7b5f5988243e0f64c3591b51a9..b55bf84081cb9663bbb471f408d00782
    "strategy_scoreboard_helper": "Options of the scoreboard in its view; options left unset keep the card's defaults.",
    "strategy_overlay": "Stream overlay view",
 diff --git a/custom_components/homedarts/frontend/text/es.js b/custom_components/homedarts/frontend/text/es.js
-index 53bb7a1654f17875d235f400560ea1781bfd2e3b..b7dd5a0dfe9a055ba0deb1519752f8e62e88e0fa 100644
+index 53bb7a16..c368acc0 100644
 --- a/custom_components/homedarts/frontend/text/es.js
 +++ b/custom_components/homedarts/frontend/text/es.js
 @@ -39,7 +39,7 @@ export default {
@@ -1878,7 +2528,15 @@ index 53bb7a1654f17875d235f400560ea1781bfd2e3b..b7dd5a0dfe9a055ba0deb1519752f8e6
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -778,6 +794,10 @@ export default {
+@@ -432,7 +448,6 @@ export default {
+   "rules_catch_40": "Cierra del 61 al 100 en seis dardos cada uno: 3 puntos con dos dardos, 2 con tres, 1 con hasta seis.",
+   "rules_jdc_challenge": "La rutina de 57 dardos de la Junior Darts Corporation: del 10 al 15, cada doble y el bullseye, luego del 15 al 20.",
+   "rules_singles": "Una tirada a cada número del 1 al 20 y al bull: un punto por marca.",
+-  "lobby_one_player": "Los juegos de entrenamiento son para un jugador: juega {name}.",
+   "lobby_resting": "{game} es para {count}: los demás descansan.",
+   "lobby_full": "{count} jugadores como máximo.",
+   "lobby_fair_unknown": "Los jugadores sin legs de X01 empiezan con la puntuación del juego.",
+@@ -778,6 +793,10 @@ export default {
    "view_live": "En directo",
    "view_training": "Entrenamiento",
    "view_board": "Diana",
@@ -1889,7 +2547,7 @@ index 53bb7a1654f17875d235f400560ea1781bfd2e3b..b7dd5a0dfe9a055ba0deb1519752f8e6
    "view_games": "Ajustes de juego",
    "settings_intro": "**Nueva partida** en el marcador pregunta por el juego, los jugadores y las reglas. Aquí está lo que recuerda para la siguiente y lo que cambias pocas veces.",
    "settings_game": "Juego y jugadores",
-@@ -790,6 +810,8 @@ export default {
+@@ -790,6 +809,8 @@ export default {
    "board_settings": "Configuración de la diana",
    "training_settings": "Configuración del entrenamiento",
    "strategy_device_helper": "Opcional. Sin selección, el panel de control muestra todas las dianas.",
@@ -1899,7 +2557,7 @@ index 53bb7a1654f17875d235f400560ea1781bfd2e3b..b7dd5a0dfe9a055ba0deb1519752f8e6
    "strategy_scoreboard_helper": "Opciones del marcador en su vista; las que no configures mantienen los valores predeterminados de la tarjeta.",
    "strategy_overlay": "Vista de superposición del stream",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index eae5b217b6a601659df17b79a189cd7ded0a199d..317c04f19e89b978c502c28bee4c8ff50616a2b0 100644
+index eae5b217..2575aec9 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -39,7 +39,7 @@ export default {
@@ -1980,7 +2638,15 @@ index eae5b217b6a601659df17b79a189cd7ded0a199d..317c04f19e89b978c502c28bee4c8ff5
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -778,6 +794,10 @@ export default {
+@@ -432,7 +448,6 @@ export default {
+   "rules_catch_40": "Finissez de 61 à 100 en six fléchettes chacun\u00a0: 3 points en deux fléchettes, 2 en trois, 1 en six au plus.",
+   "rules_jdc_challenge": "La routine de 57 fléchettes de la Junior Darts Corporation\u00a0: du 10 au 15, chaque double et le bullseye, puis du 15 au 20.",
+   "rules_singles": "Une volée sur chaque numéro de 1 à 20 et sur le bull\u00a0: un point par marque.",
+-  "lobby_one_player": "Les jeux d'entraînement se jouent seul\u00a0: c'est {name} qui joue.",
+   "lobby_resting": "{game} se joue à {count}\u00a0: les autres attendent.",
+   "lobby_full": "{count} joueurs au maximum.",
+   "lobby_fair_unknown": "Les joueurs sans manche de X01 partent du score du jeu.",
+@@ -778,6 +793,10 @@ export default {
    "view_live": "En direct",
    "view_training": "Entraînement",
    "view_board": "Cible",
@@ -1991,7 +2657,7 @@ index eae5b217b6a601659df17b79a189cd7ded0a199d..317c04f19e89b978c502c28bee4c8ff5
    "view_games": "Réglages des parties",
    "settings_intro": "**Nouvelle partie** sur le tableau des scores demande le jeu, les joueurs et les règles. Voici ce qui est retenu pour la prochaine, et ce que vous changez rarement.",
    "settings_game": "Jeu et joueurs",
-@@ -790,6 +810,8 @@ export default {
+@@ -790,6 +809,8 @@ export default {
    "board_settings": "Paramètres de la cible",
    "training_settings": "Paramètres d'entraînement",
    "strategy_device_helper": "Facultatif. Sans sélection, le tableau de bord affiche toutes les cibles.",
@@ -2001,7 +2667,7 @@ index eae5b217b6a601659df17b79a189cd7ded0a199d..317c04f19e89b978c502c28bee4c8ff5
    "strategy_scoreboard_helper": "Options du tableau des scores dans sa vue\u00a0; celles que vous ne définissez pas gardent les valeurs par défaut de la carte.",
    "strategy_overlay": "Vue d'incrustation du stream",
 diff --git a/custom_components/homedarts/frontend/text/nl.js b/custom_components/homedarts/frontend/text/nl.js
-index b05b37ef0c696f674cdd7bb2a68030dae2aa5f33..435b9ad24b38d76e978554e2a275d91296db60ba 100644
+index b05b37ef..5541a31d 100644
 --- a/custom_components/homedarts/frontend/text/nl.js
 +++ b/custom_components/homedarts/frontend/text/nl.js
 @@ -39,7 +39,7 @@ export default {
@@ -2082,7 +2748,15 @@ index b05b37ef0c696f674cdd7bb2a68030dae2aa5f33..435b9ad24b38d76e978554e2a275d912
    "lobby_bull_mode": "Bull",
    "lobby_straight": "Straight",
    "lobby_double": "Double",
-@@ -778,6 +794,10 @@ export default {
+@@ -432,7 +448,6 @@ export default {
+   "rules_catch_40": "Gooi 61 tot 100 uit in elk zes darts: 3 punten met twee darts, 2 met drie, 1 met maximaal zes.",
+   "rules_jdc_challenge": "De routine van 57 darts van de Junior Darts Corporation: 10 tot 15, elke dubbel en de bullseye, dan 15 tot 20.",
+   "rules_singles": "Eén beurt op elk getal van 1 tot 20 en op de bull: een punt per mark.",
+-  "lobby_one_player": "Trainingsspellen zijn voor één speler: {name} speelt.",
+   "lobby_resting": "{game} is voor {count}: de rest wacht.",
+   "lobby_full": "Maximaal {count} spelers.",
+   "lobby_fair_unknown": "Spelers zonder X01-legs starten met de score van het spel.",
+@@ -778,6 +793,10 @@ export default {
    "view_live": "Live",
    "view_training": "Training",
    "view_board": "Bord",
@@ -2093,7 +2767,7 @@ index b05b37ef0c696f674cdd7bb2a68030dae2aa5f33..435b9ad24b38d76e978554e2a275d912
    "view_games": "Spelinstellingen",
    "settings_intro": "**Nieuw spel** op het scorebord vraagt naar het spel, de spelers en de regels. Hier staat wat het voor het volgende onthoudt, en wat je zelden wijzigt.",
    "settings_game": "Spel en spelers",
-@@ -790,6 +810,8 @@ export default {
+@@ -790,6 +809,8 @@ export default {
    "board_settings": "Bordinstellingen",
    "training_settings": "Trainingsinstellingen",
    "strategy_device_helper": "Optioneel. Zonder selectie toont het dashboard elk bord.",
@@ -2103,7 +2777,7 @@ index b05b37ef0c696f674cdd7bb2a68030dae2aa5f33..435b9ad24b38d76e978554e2a275d912
    "strategy_scoreboard_helper": "Opties van het scorebord in zijn weergave; wat je niet instelt, houdt de standaard van de kaart.",
    "strategy_overlay": "Weergave stream-overlay",
 diff --git a/custom_components/homedarts/games.py b/custom_components/homedarts/games.py
-index f653a8e3c2a8c8de779af3f2dd76da73c9782679..d291bdc45b330a28e3ff0d6f021618b7900785db 100644
+index f653a8e3..d291bdc4 100644
 --- a/custom_components/homedarts/games.py
 +++ b/custom_components/homedarts/games.py
 @@ -22,11 +22,11 @@ from .bot import BOT_DARTS, Bot, aim_dart
@@ -2482,7 +3156,7 @@ index f653a8e3c2a8c8de779af3f2dd76da73c9782679..d291bdc45b330a28e3ff0d6f021618b7
              # The match is played on, and its result leaves the table or the bracket.
              director, _ = self._seat()
 diff --git a/custom_components/homedarts/games_coordinator.py b/custom_components/homedarts/games_coordinator.py
-index c9bbd101a91a874e287f3492ab43ed8b0bbf07f9..93b167cb07e370d4971e58404897b744bd0f161e 100644
+index c9bbd101..93b167cb 100644
 --- a/custom_components/homedarts/games_coordinator.py
 +++ b/custom_components/homedarts/games_coordinator.py
 @@ -353,13 +353,21 @@ class AutodartsGamesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -2559,7 +3233,7 @@ index c9bbd101a91a874e287f3492ab43ed8b0bbf07f9..93b167cb07e370d4971e58404897b744
          """Take the last visit of a player back, see BoardGames.undo_visit."""
          with refusals():
 diff --git a/custom_components/homedarts/icons.json b/custom_components/homedarts/icons.json
-index 3caee5809bf3b08b0ccef3000561790abbde0326..d63430da4f468084f55d42e7d138600b8b088f7c 100644
+index 3caee580..d63430da 100644
 --- a/custom_components/homedarts/icons.json
 +++ b/custom_components/homedarts/icons.json
 @@ -118,6 +118,9 @@
@@ -2596,11 +3270,14 @@ index 3caee5809bf3b08b0ccef3000561790abbde0326..d63430da4f468084f55d42e7d138600b
        "service": "mdi:keyboard-outline"
      },
 diff --git a/custom_components/homedarts/journal.py b/custom_components/homedarts/journal.py
-index d2a9b2d77a716cc9bbc1f1ce7d5fb8c5b9500155..d860999d95d344cc2946013bcae52091d83a2ab9 100644
+index d2a9b2d7..bf5bd2d0 100644
 --- a/custom_components/homedarts/journal.py
 +++ b/custom_components/homedarts/journal.py
-@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
+@@ -18,9 +18,10 @@ from typing import Any, NamedTuple
+ from homeassistant.util import dt as dt_util
+ 
  from .cricket import CRICKET_GAMES
++from .drills import DRILLS
  from .party import PARTY_GAMES
  from .plans import plan_name
 -from .practice import PARTY_PLAYERS
@@ -2608,7 +3285,26 @@ index d2a9b2d77a716cc9bbc1f1ce7d5fb8c5b9500155..d860999d95d344cc2946013bcae52091
  from .profiles import renamed_seats
  
  JOURNAL_DAYS = 365
-@@ -181,8 +181,8 @@ def match_entry(saved: object) -> dict[str, Any] | None:
+@@ -58,8 +59,17 @@ GAME_NAMES = {
+     "bermuda": "Bermuda",
+     "round_the_world": "Round the World",
+     "gotcha": "Gotcha",
++    # Training games that several players played as a match.
++    "around_the_clock": "Around the Clock",
++    "doubles": "Doubles training",
++    "checkout": "Checkout training",
++    "bobs_27": "Bob's 27",
++    "checkout_121": "121 checkout",
++    "catch_40": "Catch 40",
++    "jdc_challenge": "JDC Challenge",
++    "singles": "Singles training",
+ }
+-GAME_KINDS = frozenset((*CRICKET_GAMES, *PARTY_GAMES))
++GAME_KINDS = frozenset((*CRICKET_GAMES, *PARTY_GAMES, *DRILLS))
+ # The bot of a practice match has no name of its own.
+ BOT_LABEL = "Bot"
+ 
+@@ -181,8 +191,8 @@ def match_entry(saved: object) -> dict[str, Any] | None:
      )
      if ended is None or _game(game) is None or not isinstance(players, list):
          return None
@@ -2620,7 +3316,7 @@ index d2a9b2d77a716cc9bbc1f1ce7d5fb8c5b9500155..d860999d95d344cc2946013bcae52091
      started = _moment(saved.get("started"))
      winner = saved.get("winner")
 diff --git a/custom_components/homedarts/local_coordinator.py b/custom_components/homedarts/local_coordinator.py
-index 1125d6a84080e22cbf0ecc103858d4baf132b318..be750695da9cf93dcce606132f6f2e1894df9a0a 100644
+index 1125d6a8..be750695 100644
 --- a/custom_components/homedarts/local_coordinator.py
 +++ b/custom_components/homedarts/local_coordinator.py
 @@ -45,6 +45,7 @@ from .local_api import (
@@ -2825,7 +3521,7 @@ index 1125d6a84080e22cbf0ecc103858d4baf132b318..be750695da9cf93dcce606132f6f2e18
          self._watch_hand(data)
          self._watch_calibration(data)
 diff --git a/custom_components/homedarts/manual.py b/custom_components/homedarts/manual.py
-index fb801fd7a62ca59ebbe4983f6c256783641999d5..1b7cd78af23c035d3b4dc9fa710354d4ab861a34 100644
+index fb801fd7..1b7cd78a 100644
 --- a/custom_components/homedarts/manual.py
 +++ b/custom_components/homedarts/manual.py
 @@ -16,7 +16,7 @@ from typing import Any
@@ -3154,10 +3850,92 @@ index fb801fd7a62ca59ebbe4983f6c256783641999d5..1b7cd78af23c035d3b4dc9fa710354d4
 +        }
 +        self.replayed = True
 diff --git a/custom_components/homedarts/modes.py b/custom_components/homedarts/modes.py
-index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec49fd89d0 100644
+index c932152f..1fec1723 100644
 --- a/custom_components/homedarts/modes.py
 +++ b/custom_components/homedarts/modes.py
-@@ -348,7 +348,9 @@ class X01Mode(MatchMode):
+@@ -40,6 +40,7 @@ from .cricket import (
+     wild_mouse_target,
+ )
+ from .doubles import aimed_at, hits
++from .drill_match import DrillMatch
+ from .drills import CatchDrill, CheckoutDrill, Drill
+ from .party import Gotcha, Killer, PartyGame, Shanghai, Visit, inner_single
+ from .positions import cricket_aims, x01_aims
+@@ -115,9 +116,6 @@ class GameMode:
+     drawn: tuple[int, ...] | None = None
+     # A match is played: players take turns, and legs make sets.
+     playing = False
+-    # Eight players take part, as in a party game and before a game is
+-    # chosen; X01, the Cricket and the training games take four.
+-    party_seats = True
+     # The bot plays the game, and four players can play it as two teams.
+     bot = False
+     team_play = False
+@@ -242,15 +240,32 @@ class GameMode:
+         """Back to a checkpoint, once the store of it is restored."""
+ 
+ 
++def drill_booking(
++    booking: Booking, training: Drill, thrown: list[dict[str, Any]]
++) -> None:
++    """The beds the darts of a training game were aimed at, where it knows them,
++    and the score they checked out."""
++    if isinstance(training, CheckoutDrill | CatchDrill):
++        aims = x01_aims(training.start, thrown, DOUBLE, None, shown_way)
++        if evaluate_visit(training.start, thrown, DOUBLE)[1] == "won":
++            booking.checkout = training.start
++    else:
++        doubles = [double for double, _ in training.double_attempts()]
++        aims = [*doubles, *[None] * len(thrown)][: len(thrown)]
++    booking.aims[booking.start : booking.end] = aims
++
++
+ class DrillMode(GameMode):
+-    """A training game for player 1, which keeps its own score."""
++    """A training game for player 1 alone, which keeps its own score. With more
++    players, it is a match, see DrillMatchMode; `alone` keeps it for player 1
++    while the others have their seats, as in a training plan."""
+ 
+     drill: str
+-    party_seats = False
+ 
+-    def __init__(self, match: PracticeGame, kind: str) -> None:
++    def __init__(self, match: PracticeGame, kind: str, alone: bool = False) -> None:
+         super().__init__(match)
+         self.drill = kind
++        self.alone = alone
+ 
+     @property
+     def training(self) -> Drill:
+@@ -272,17 +287,9 @@ class DrillMode(GameMode):
+         return {"game": None, **common, "drill": self.training.snapshot()}
+ 
+     def booking(self, booking: Booking, thrown: list[dict[str, Any]]) -> None:
+-        """Training games are for player 1; most know the bed aimed at."""
+-        training = self.training
++        """The visit is player 1's; most games know the bed aimed at."""
+         booking.player, booking.game = 0, self.drill
+-        if isinstance(training, CheckoutDrill | CatchDrill):
+-            aims = x01_aims(training.start, thrown, DOUBLE, None, shown_way)
+-            if evaluate_visit(training.start, thrown, DOUBLE)[1] == "won":
+-                booking.checkout = training.start
+-        else:
+-            doubles = [double for double, _ in training.double_attempts()]
+-            aims = [*doubles, *[None] * len(thrown)][: len(thrown)]
+-        booking.aims[booking.start : booking.end] = aims
++        drill_booking(booking, self.training, thrown)
+ 
+     def checkpoint(self) -> dict[str, Any]:
+         return {"drill_on_board": self.training.on_board}
+@@ -331,7 +338,6 @@ class X01Mode(MatchMode):
+     round limit lets the lowest score win."""
+ 
+     game: int
+-    party_seats = False
+     bot = True
+     team_play = True
+     rated = True
+@@ -348,7 +354,9 @@ class X01Mode(MatchMode):
          """The player's own start score, or the game's; partners play from
          the start of the first player of their team."""
          match = self.match
@@ -3168,7 +3946,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
          return own or self.game
  
      def restore(self, saved: dict[str, Any]) -> None:
-@@ -363,15 +365,27 @@ class X01Mode(MatchMode):
+@@ -363,15 +371,27 @@ class X01Mode(MatchMode):
              if player.remaining > start or not left:
                  player.new_leg(start, self.slots())
  
@@ -3177,12 +3955,12 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
 +    def in_mode(self, index: int | None = None) -> str:
 +        """The In mode of a seat, by default of the player at the board: the
 +        seat's own or the game's, see PracticeGame.mode_of."""
-         match = self.match
++        match = self.match
 +        return match.mode_of(match.current if index is None else index, "in_mode")
 +
 +    def out_mode(self, index: int | None = None) -> str:
 +        """The Out mode of a seat, by default of the player at the board."""
-+        match = self.match
+         match = self.match
 +        return match.mode_of(match.current if index is None else index, "out_mode")
 +
 +    def rules(self, index: int) -> dict[str, Any]:
@@ -3203,7 +3981,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
          }
  
      def _opening(self) -> int:
-@@ -380,10 +394,11 @@ class X01Mode(MatchMode):
+@@ -380,10 +400,11 @@ class X01Mode(MatchMode):
          match = self.match
          player = match.players[match.current]
          thrown = match._scoring()
@@ -3217,7 +3995,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              len(thrown),
          )
  
-@@ -393,7 +408,7 @@ class X01Mode(MatchMode):
+@@ -393,7 +414,7 @@ class X01Mode(MatchMode):
          start = match.players[match.current].remaining
          opening = self._opening()
          remaining, outcome, darts = evaluate_visit(
@@ -3226,7 +4004,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
          )
          return remaining, outcome, opening + darts
  
-@@ -403,7 +418,7 @@ class X01Mode(MatchMode):
+@@ -403,7 +424,7 @@ class X01Mode(MatchMode):
          match = self.match
          if (
              not match.personal_routes
@@ -3235,7 +4013,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              or (match.current == match.bot_seat)
          ):
              return ()
-@@ -416,7 +431,7 @@ class X01Mode(MatchMode):
+@@ -416,7 +437,7 @@ class X01Mode(MatchMode):
          """The checkout route, over the player's strongest doubles if wanted."""
          match = self.match
          return checkout(
@@ -3244,7 +4022,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
          )
  
      def _setup(self, remaining: int, darts: int) -> dict[str, Any] | None:
-@@ -424,7 +439,7 @@ class X01Mode(MatchMode):
+@@ -424,7 +445,7 @@ class X01Mode(MatchMode):
          master out."""
          match = self.match
          plan = setup(
@@ -3253,7 +4031,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
          )
          return {"route": " ".join(plan.route), "leave": plan.leave} if plan else None
  
-@@ -456,7 +471,7 @@ class X01Mode(MatchMode):
+@@ -456,7 +477,7 @@ class X01Mode(MatchMode):
                  "average": _average(start, leg_darts),
                  "checkout": player.remaining,
                  "start": start,
@@ -3262,7 +4040,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              },
              {
                  "average": _average(
-@@ -482,15 +497,16 @@ class X01Mode(MatchMode):
+@@ -482,15 +503,16 @@ class X01Mode(MatchMode):
          player = match.players[match.current]
          start = player.remaining
          count = VISIT_DARTS if darts is None else darts
@@ -3282,7 +4060,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
          # Asked for as a checkout, what is left without a finish is no bust.
          if checkout and (
              made is None or evaluate_visit(start, made, *rules)[1] != "won"
-@@ -504,7 +520,7 @@ class X01Mode(MatchMode):
+@@ -504,7 +526,7 @@ class X01Mode(MatchMode):
          won = outcome == "won"
          if at_double is None:
              at_double = int(won)
@@ -3291,7 +4069,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              at_double = 0
          elif at_double > count or (won and not at_double):
              raise VisitRefused("visit_at_double", darts=str(count))
-@@ -533,7 +549,7 @@ class X01Mode(MatchMode):
+@@ -533,7 +555,7 @@ class X01Mode(MatchMode):
          player.points += scored
          player.match_darts += darts
          player.match_points += scored
@@ -3300,7 +4078,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              player.opened = True
          match.profiles.visit(match._name(current), scored, now)
          match.tallies[current].visit(scored)
-@@ -571,9 +587,10 @@ class X01Mode(MatchMode):
+@@ -571,9 +593,10 @@ class X01Mode(MatchMode):
          match = self.match
          attempts: list[tuple[str, bool]] = []
          running = player.remaining
@@ -3312,7 +4090,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              if dart.get("total"):
                  # A visit entered as its score says itself which darts were
                  # thrown at a double, though not at which.
-@@ -609,7 +626,7 @@ class X01Mode(MatchMode):
+@@ -609,7 +632,7 @@ class X01Mode(MatchMode):
                  "first9_darts": sum(player.first9_darts for player in players),
                  "at_double": sum(player.at_double for player in players),
                  "checkouts": int(
@@ -3321,7 +4099,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
                  ),
              },
          )
-@@ -658,7 +675,7 @@ class X01Mode(MatchMode):
+@@ -658,7 +681,7 @@ class X01Mode(MatchMode):
                  "remaining": player.remaining,
                  "rounds": rounds,
                  "start": self.start(winner),
@@ -3330,7 +4108,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              },
              {
                  "average": _average(
-@@ -693,7 +710,7 @@ class X01Mode(MatchMode):
+@@ -693,7 +716,7 @@ class X01Mode(MatchMode):
          where to aim when none is in reach."""
          match = self.match
          up = match.players[match.current]
@@ -3339,7 +4117,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              return {**super().turn_details(), "remaining": up.remaining}
          route = self._route(up.remaining, 3)
          return {
-@@ -718,7 +735,7 @@ class X01Mode(MatchMode):
+@@ -718,7 +741,7 @@ class X01Mode(MatchMode):
          side = match._side(match.current)
          # A bust takes an opening double of the visit back.
          opened = (
@@ -3348,7 +4126,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              or player.opened
              or (self._opening() < thrown and outcome != "bust")
          )
-@@ -761,8 +778,11 @@ class X01Mode(MatchMode):
+@@ -761,8 +784,11 @@ class X01Mode(MatchMode):
                      "remaining": remaining if index in side else item.remaining,
                      "opened": opened
                      if index in side
@@ -3361,7 +4139,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
                      "legs": item.legs,
                      "sets": item.sets,
                      "match_legs": item.match_legs,
-@@ -791,8 +811,8 @@ class X01Mode(MatchMode):
+@@ -791,8 +817,8 @@ class X01Mode(MatchMode):
              else _average(start, darts),
              "checkout": None if rounds else match.players[match.current].remaining,
              "start": start,
@@ -3372,7 +4150,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              **({"rounds": rounds} if rounds else {}),
          }
  
-@@ -808,8 +828,8 @@ class X01Mode(MatchMode):
+@@ -808,8 +834,8 @@ class X01Mode(MatchMode):
              "first9_points": player.first9_points,
              "first9_darts": player.first9_darts,
              "at_double": player.at_double,
@@ -3383,7 +4161,7 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              "start": self.start(index),
              "checkout": player.remaining
              if index == match.current and not rounds
-@@ -841,12 +861,12 @@ class X01Mode(MatchMode):
+@@ -841,12 +867,12 @@ class X01Mode(MatchMode):
          match = self.match
          player = match.players[match.current]
          opening = (
@@ -3398,8 +4176,72 @@ index c932152ffa0bda41533771216bf39496e3169208..19a0a2830c6a05d489c64a397331fcec
              opening,
              self._way,
              match.bull_mode,
+@@ -863,7 +889,6 @@ class CricketMode(MatchMode):
+     every leg."""
+ 
+     cricket: str
+-    party_seats = False
+     bot = True
+     team_play = True
+     rated = True
+@@ -1378,3 +1403,55 @@ class PartyMode(MatchMode):
+         super().booking(booking, thrown)
+         if isinstance(self.party, Shanghai):
+             booking.shanghai = self._play().won == self.match.current
++
++
++class DrillMatchMode(PartyMode):
++    """A training game that several players play in turn, each their own."""
++
++    party: DrillMatch
++
++    def new_leg(self) -> None:
++        # The targets come from the same source as those of a player alone.
++        self.party.rng = self.match.checkout_rng
++        super().new_leg()
++
++    def book(self, now: datetime) -> Events:
++        match, party = self.match, self.party
++        player, who = match.current, match._who(match.current)
++        if not party.tied:
++            drill = party.live(player, match._thrown())
++            match._record_doubles(drill.double_attempts(), player, now)
++        events = super().book(now)
++        told: Events = [(kind, {**who, **details}) for kind, details in party.events]
++        return [*told, *events]
++
++    def turn_details(self) -> dict[str, Any]:
++        party = self.party
++        details = super().turn_details()
++        if party.tied:
++            return details
++        shown = party.attempt(party.drills[self.match.current].snapshot())
++        return {
++            **details,
++            **{key: shown[key] for key in ("remaining", "checkout", "setup")},
++        }
++
++    def snapshot(self, common: dict[str, Any]) -> dict[str, Any]:
++        match, party = self.match, self.party
++        shown = super().snapshot(common)
++        live = not match.over and match.bulling is None
++        drill = party.visit(match.current, match._thrown()).drill if live else {}
++        progress = shown["scores"][match.current]["progress"]
++        return {
++            **shown,
++            **party.attempt(drill),
++            "targets": party.targets,
++            # A race has no rounds: everybody is at a target of their own.
++            "round": None if party.race else min(progress + 1, party.targets),
++            "rounds": None if party.race else party.targets,
++        }
++
++    def booking(self, booking: Booking, thrown: list[dict[str, Any]]) -> None:
++        super().booking(booking, thrown)
++        if not self.party.tied:
++            drill_booking(booking, self.party.live(self.match.current, thrown), thrown)
 diff --git a/custom_components/homedarts/number.py b/custom_components/homedarts/number.py
-index 8a92286d0cd11fb00d6665d485d6ce654a694ee5..97fb3ec6da1573591897e2a3440ee53780cdf623 100644
+index 8a92286d..97fb3ec6 100644
 --- a/custom_components/homedarts/number.py
 +++ b/custom_components/homedarts/number.py
 @@ -22,7 +22,8 @@ from .practice import (
@@ -3477,11 +4319,60 @@ index 8a92286d0cd11fb00d6665d485d6ce654a694ee5..97fb3ec6da1573591897e2a3440ee537
  class AutodartsCountUpRounds(AutodartsStoredEntity, NumberEntity):
      """Rounds of Count-Up; a change starts a game of Count-Up anew."""
  
+diff --git a/custom_components/homedarts/party.py b/custom_components/homedarts/party.py
+index a78f57b9..2fa1c44e 100644
+--- a/custom_components/homedarts/party.py
++++ b/custom_components/homedarts/party.py
+@@ -223,6 +223,8 @@ class Visit:
+     progress: list[int] = field(default_factory=list)
+     # Gotcha: a visit that overshot the target score and counts nothing.
+     bust: bool = False
++    # A training game played as a match: how it stands for the player who throws.
++    drill: dict[str, Any] = field(default_factory=dict)
+ 
+ 
+ class PartyGame(ABC):
+diff --git a/custom_components/homedarts/plans.py b/custom_components/homedarts/plans.py
+index 228e1ec0..a8860d45 100644
+--- a/custom_components/homedarts/plans.py
++++ b/custom_components/homedarts/plans.py
+@@ -455,7 +455,7 @@ class PlanRunner:
+         self.darts, self.visits = 0, 0
+         # For player 1, like every training game; the others keep their seats for
+         # the next match.
+-        practice.play(step.drill)
++        practice.play(step.drill, alone=True)
+ 
+     @staticmethod
+     def _narrow(practice: PracticeGame, low: int, high: int) -> None:
 diff --git a/custom_components/homedarts/practice.py b/custom_components/homedarts/practice.py
-index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad5ff0f4e2 100644
+index 1027e25a..8a026aad 100644
 --- a/custom_components/homedarts/practice.py
 +++ b/custom_components/homedarts/practice.py
-@@ -77,6 +77,11 @@ LEG_HISTORY = 10
+@@ -21,18 +21,20 @@ import random
+ from collections.abc import Collection
+ from dataclasses import asdict, dataclass, field
+ from datetime import datetime
+-from typing import Any
++from typing import Any, cast
+ 
+ from .board import distance_mm
+ from .bot import DEFAULT_DELAY, MAX_DELAY, valid_level
+ from .cricket import CRICKET_GAMES, CRICKET_NUMBERS
+ from .doubles import DoubleHits, DoubleStats
+-from .drills import DRILLS, Drill, make_drill
++from .drill_match import DrillMatch
++from .drills import DRILLS, CheckoutDrill, Drill, make_drill
+ from .modes import (
+     PARTY_RULES,
+     STATS_KEYS,
+     STATS_LEGS,
+     CricketMode,
++    DrillMatchMode,
+     DrillMode,
+     Events,
+     GameMode,
+@@ -77,6 +79,11 @@ LEG_HISTORY = 10
  MAX_PLAYERS = 4
  # A party game takes a party: as many players as a tournament, each with a name.
  PARTY_PLAYERS = 8
@@ -3493,7 +4384,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
  MAX_LEGS = 11
  MAX_SETS = 7
  # A start score of its own: 0 plays the game's, otherwise 2 to 1001.
-@@ -115,6 +120,13 @@ DEFAULT_RULES: dict[str, str | int] = {
+@@ -115,6 +122,13 @@ DEFAULT_RULES: dict[str, str | int] = {
  WON = "won"
  DRAWN = "drawn"
  MATCH_ENDS = ("match_won", "match_drawn")
@@ -3507,7 +4398,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
  # A leg with a round limit ends after this many rounds at most.
  ROUND_LIMIT = 50
  # A start score that no dart can win with double or master in and out, but for
-@@ -136,6 +148,19 @@ def valid_rule(rule: str, value: object) -> bool:
+@@ -136,6 +150,19 @@ def valid_rule(rule: str, value: object) -> bool:
      return rule in X01_RULES and value in choices
  
  
@@ -3527,7 +4418,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
  def valid_party_rule(rule: str, value: object) -> bool:
      """An order of Round the World, or a target score of Gotcha."""
      if rule == "gotcha_target":
-@@ -187,9 +212,9 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
+@@ -187,9 +214,9 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
      names, starts = saved.get("names"), saved.get("starts")
      # Up to version 1.9, four players had a name.
      if not (
@@ -3539,7 +4430,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          and all(isinstance(name, str) for name in names)
          and isinstance(starts, list)
          and len(starts) == MAX_PLAYERS
-@@ -218,6 +243,12 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
+@@ -218,6 +245,12 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
          "names": [clean_name(name) for name in names]
          + [""] * (PARTY_PLAYERS - len(names)),
          "starts": list(starts),
@@ -3552,7 +4443,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
      }
  
  
-@@ -326,6 +357,11 @@ class PracticeGame:
+@@ -326,6 +359,11 @@ class PracticeGame:
          self.bot_delay = DEFAULT_DELAY
          # A start score of their own per player; 0 plays the game's.
          self.starts = [0] * MAX_PLAYERS
@@ -3564,7 +4455,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          self.golf_holes = GOLF_HOLES[0]
          self.count_up_rounds = COUNT_UP_ROUNDS
          # Bermuda halves the score of a visit without a hit, as play.autodarts.io
-@@ -340,7 +376,12 @@ class PracticeGame:
+@@ -340,7 +378,12 @@ class PracticeGame:
          # A tournament match of a best of an even number of legs, which ends in
          # a draw when both players are one leg short of the match; see _drawn.
          self.draws = False
@@ -3577,7 +4468,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          self.players = [Player()]
          self.current = 0
          # Visits booked in the X01 leg being played, which count its rounds.
-@@ -418,6 +459,10 @@ class PracticeGame:
+@@ -418,6 +461,10 @@ class PracticeGame:
          starts = saved.get("starts")
          if isinstance(starts, list) and len(starts) == MAX_PLAYERS:
              self.starts = [start if valid_start(start) else 0 for start in starts]
@@ -3588,7 +4479,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          if saved.get("golf_holes") in GOLF_HOLES:
              self.golf_holes = saved["golf_holes"]
          self.count_up_rounds = bounded_count(
-@@ -441,10 +486,15 @@ class PracticeGame:
+@@ -441,16 +488,27 @@ class PracticeGame:
          if isinstance(names, list):
              self.names = [
                  clean_name(name) if isinstance(name, str) else ""
@@ -3606,7 +4497,38 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
              # Version 1.2 stored a single player at the top level.
              players = [
                  {"remaining": saved.get("remaining"), "darts": saved.get("darts")}
-@@ -526,6 +576,12 @@ class PracticeGame:
+             ]
+         drill = saved.get("drill")
+-        mode = self._mode(drill if drill in DRILLS else saved.get("game"), len(players))
++        # A training game of several players is stored as a match, by its game.
++        alone = drill in DRILLS
++        mode = self._mode(
++            drill if alone else saved.get("game"),
++            len(players),
++            alone and len(players) > 1,
++        )
+         if mode.drill is None and not mode.playing:
+             # A store without a game it knows keeps the X01 game being played.
+             mode = self._mode(self.game, len(players))
+@@ -504,7 +562,7 @@ class PracticeGame:
+             dict(leg)
+             for leg in (legs if isinstance(legs, list) else [])
+             if isinstance(leg, dict)
+-            and leg.get("game") in (*GAMES, *CRICKET_GAMES, *PARTY_GAMES)
++            and leg.get("game") in (*GAMES, *CRICKET_GAMES, *PARTY_GAMES, *DRILLS)
+             and type(leg.get("darts")) is int
+             # A party game passed without darts to its end has none, and so has
+             # an X01 leg the round limit decided after passes.
+@@ -512,7 +570,7 @@ class PracticeGame:
+                 leg["darts"] > 0
+                 or (
+                     leg["darts"] == 0
+-                    and (leg["game"] in PARTY_GAMES or "rounds" in leg)
++                    and (leg["game"] in (*PARTY_GAMES, *DRILLS) or "rounds" in leg)
+                 )
+             )
+         ][:LEG_HISTORY]
+@@ -526,6 +584,12 @@ class PracticeGame:
          if isinstance(pending, bool):
              pending = DOUBLE if pending else STRAIGHT
          self.out_mode_next = pending if valid_rule("out_mode", pending) else None
@@ -3619,7 +4541,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          self.resume = valid_settings(saved.get("resume"))
          tallies = saved.get("tallies")
          self.tallies = (
-@@ -556,10 +612,17 @@ class PracticeGame:
+@@ -556,10 +620,17 @@ class PracticeGame:
              "personal_routes": self.personal_routes,
              "teams": self.teams,
              "starts": list(self.starts),
@@ -3637,7 +4559,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
              "golf_holes": self.golf_holes,
              "count_up_rounds": self.count_up_rounds,
              "bermuda_halve_on_miss": self.bermuda_halve_on_miss,
-@@ -594,6 +657,18 @@ class PracticeGame:
+@@ -594,26 +665,44 @@ class PracticeGame:
              "serial": self.serial,
          }
  
@@ -3655,8 +4577,51 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
 +
      # -- settings --------------------------------------------------------------
  
-     def play(self, game: int | str, players: int | None = None) -> None:
-@@ -674,18 +749,35 @@ class PracticeGame:
+-    def play(self, game: int | str, players: int | None = None) -> None:
++    def play(
++        self, game: int | str, players: int | None = None, alone: bool = False
++    ) -> None:
+         """Start a match of X01, a Cricket or party game, or a training game,
+         with this many players besides the bot or as many as before.
+ 
+-        0 stops playing.
++        0 stops playing. With alone, a training game is for player 1, and the
++        others keep their seats for the next match.
+         """
+         self._resume()
+         humans = self.humans if players is None else players
+-        self.mode = self._mode(game, humans)
++        self.mode = self._mode(game, humans, alone)
+         # The bot joins the games it plays, and leaves the others.
+         self.set_players(humans)
+ 
+-    def _mode(self, kind: object, players: int) -> GameMode:
++    def _mode(self, kind: object, players: int, alone: bool = False) -> GameMode:
+         """The mode factory: the mode that plays a game named as the select
+         names it, or as an X01 start score; no game for anything else."""
+         if isinstance(kind, str):
+             if kind in DRILLS:
+-                return DrillMode(self, kind)
++                if players > 1 and not alone:
++                    match = DrillMatch(kind, players)
++                    return DrillMatchMode(self, match)
++                return DrillMode(self, kind, alone)
+             if kind in CRICKET_GAMES:
+                 return CricketMode(self, kind)
+             if kind in PARTY_GAMES:
+@@ -658,6 +747,11 @@ class PracticeGame:
+         """The training game played instead of a match, if any."""
+         return self.mode.drill
+ 
++    @property
++    def checkout_rng(self) -> random.Random:
++        """Where the checkout training takes its targets from."""
++        return cast(CheckoutDrill, self.drills["checkout"])._rng
++
+     @property
+     def drawn(self) -> tuple[int, ...] | None:
+         """The numbers Random and Hidden Cricket drew for the leg."""
+@@ -674,18 +768,38 @@ class PracticeGame:
  
      @property
      def seats(self) -> int:
@@ -3664,13 +4629,10 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
 -        is chosen, four in the other games."""
 -        return PARTY_PLAYERS if self.mode.party_seats else MAX_PLAYERS
 +        """The players the game takes: max_players in X01 and the Cricket games,
-+        as many but at least eight in a party game and before a game is chosen,
-+        and four in the training games."""
++        as many but at least eight in the other games and before one is chosen."""
 +        if self.mode.game or self.mode.cricket:
 +            return self.max_players
-+        if self.mode.party_seats:
-+            return max(PARTY_PLAYERS, self.max_players)
-+        return MAX_PLAYERS
++        return max(PARTY_PLAYERS, self.max_players)
  
      def set_players(self, count: int) -> None:
          """Players besides the bot; the bot takes a seat of its own after them."""
@@ -3678,6 +4640,12 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          bot = int(self._bot_plays())
 -        humans = min(bounded_count(count, 1, PARTY_PLAYERS, 1), self.seats - bot)
 +        humans = min(bounded_count(count, 1, NAME_SLOTS, 1), self.seats - bot)
++        mode = self.mode
++        if isinstance(mode, DrillMatchMode):
++            # A second player makes a training game a match, and the last one ends it.
++            self.mode = self._mode(mode.kind, humans)
++        elif isinstance(mode, DrillMode) and not mode.alone:
++            self.mode = self._mode(mode.drill, humans)
          self.players = [Player() for _ in range(humans + bot)]
          self.new_match()
  
@@ -3696,7 +4664,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
      def set_bot(self, level: int) -> None:
          """The bot's level, 0 without the bot. A bot that joins or leaves the
          game being played starts a new match; otherwise the new level plays
-@@ -801,20 +893,94 @@ class PracticeGame:
+@@ -801,20 +915,94 @@ class PracticeGame:
              self.mode.out_mode_changed()
          return True
  
@@ -3797,7 +4765,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
  
      def setting(self, option: str) -> bool:
          """A rule as players set it; double out may wait for the next leg."""
-@@ -838,11 +1004,13 @@ class PracticeGame:
+@@ -838,11 +1026,13 @@ class PracticeGame:
  
      def plain_rules(self) -> bool:
          """Whether X01 is played with the rules a tournament knows: straight or
@@ -3812,7 +4780,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          )
  
      def _leg_begun(self) -> bool:
-@@ -856,7 +1024,8 @@ class PracticeGame:
+@@ -856,7 +1046,8 @@ class PracticeGame:
      def set_name(self, index: int, name: str) -> None:
          """A player's name, without the characters no name contains."""
          self._resume()
@@ -3822,7 +4790,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
              self.names[index] = clean_name(name)
  
      def rename(self, index: int, name: str) -> bool:
-@@ -930,11 +1099,20 @@ class PracticeGame:
+@@ -930,11 +1121,20 @@ class PracticeGame:
      def settings(self) -> dict[str, Any]:
          """What players set up for a match, for a tournament to come back to:
          the players besides the bot, their names and start scores, the bot's
@@ -3844,7 +4812,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
              "bot_level": self.bot_level,
              "legs_to_win": self.legs_to_win,
              "sets_to_win": self.sets_to_win,
-@@ -955,6 +1133,10 @@ class PracticeGame:
+@@ -955,6 +1155,10 @@ class PracticeGame:
          for rule in (*MATCH_RULES, *X01_RULES):
              setattr(self, rule, saved[rule])
          self.out_mode_next = None
@@ -3855,7 +4823,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          self.set_players(saved["players"])
  
      def new_match(self) -> None:
-@@ -1009,6 +1191,10 @@ class PracticeGame:
+@@ -1009,6 +1213,10 @@ class PracticeGame:
          if self.out_mode_next is not None:
              self.out_mode, self.out_mode_next = self.out_mode_next, None
              self.mode.out_mode_changed()
@@ -3866,7 +4834,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
          self.leg_visits = 0
          slots = self.mode.slots()
          for index, player in enumerate(self.players):
-@@ -1022,7 +1208,10 @@ class PracticeGame:
+@@ -1022,7 +1230,10 @@ class PracticeGame:
  
      def _name(self, index: int) -> str | None:
          """The name of the player in a seat; the bot has none of its own."""
@@ -3878,7 +4846,18 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
  
      def _bot_plays(self) -> bool:
          """The bot plays X01 and the Cricket games once it has a level."""
-@@ -1391,6 +1580,12 @@ class PracticeGame:
+@@ -1116,8 +1327,8 @@ class PracticeGame:
+     def lineup(self) -> dict[str, Any]:
+         """The game set up on the board as game_started tells it: the game, the
+         players by seat with their names, the start scores in X01, the format,
+-        and the seat and the level of the bot. A training game is for player 1
+-        alone."""
++        and the seat and the level of the bot. A training game without a match is
++        for player 1 alone."""
+         training = self.drill is not None
+         seats = 1 if training else len(self.players)
+         bot = self.bot_seat
+@@ -1391,6 +1602,12 @@ class PracticeGame:
  
      # -- a player who leaves -------------------------------------------------------
  
@@ -3891,7 +4870,7 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
      @property
      def decides(self) -> bool:
          """Whether the leg is decided once the visit at the board ends: a dart of it
-@@ -1643,7 +1838,8 @@ class PracticeGame:
+@@ -1643,7 +1860,8 @@ class PracticeGame:
          for index in self._side(self.current):
              # What the player who threw it had left, which only X01 keeps.
              checkout = self.players[index].remaining if index == self.current else 0
@@ -3901,8 +4880,35 @@ index 1027e25a4bcd8e98c1cb2d73b8274996ddf22581..351a0b04701daff270175108fe1ebbad
  
      def _summary(self, winner: int | None, now: datetime) -> dict[str, Any]:
          """The match that just ended: its format, winner, none for a draw, and
+diff --git a/custom_components/homedarts/progress.py b/custom_components/homedarts/progress.py
+index 853fd3c5..aa6f1c27 100644
+--- a/custom_components/homedarts/progress.py
++++ b/custom_components/homedarts/progress.py
+@@ -18,6 +18,7 @@ from typing import Any
+ 
+ from .achievements import ACHIEVEMENTS, CATALOGUE
+ from .doubles import DOUBLES
++from .drill_match import DrillMatch
+ from .positions import DartLog
+ from .practice import GAMES, Booking, PracticeGame
+ from .profiles import Profile, Profiles
+@@ -381,6 +382,14 @@ class Progress:
+             results = practice.drills[pending.drill].results
+             if results and results[0] is not pending.result:
+                 self._result(results[0], practice.names[0])
++        elif (
++            isinstance(match := practice.party, DrillMatch)
++            and booking.game == match.kind
++            and match.result
++            and booking.name
++        ):
++            # In a match, the game of the player whose visit it was.
++            self._result(match.result, booking.name)
+         return self._announced_unlocks(practice, now)
+ 
+     def plan_finished(
 diff --git a/custom_components/homedarts/select.py b/custom_components/homedarts/select.py
-index 51386f5112844872783477b4548cfff080e42b61..1d5de1b51b33105854b617cb64cc86c1d919fbff 100644
+index 51386f51..1d5de1b5 100644
 --- a/custom_components/homedarts/select.py
 +++ b/custom_components/homedarts/select.py
 @@ -1,5 +1,6 @@
@@ -3995,11 +5001,15 @@ index 51386f5112844872783477b4548cfff080e42b61..1d5de1b51b33105854b617cb64cc86c1
      """Nine or 18 holes of Golf; a change starts a game of Golf anew."""
  
 diff --git a/custom_components/homedarts/services.py b/custom_components/homedarts/services.py
-index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e67c659f6 100644
+index 83ccb2bf..6a407637 100644
 --- a/custom_components/homedarts/services.py
 +++ b/custom_components/homedarts/services.py
-@@ -39,6 +39,7 @@ from .manual import parse_bed
- from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, PARTY_GAMES, WORLD_ORDERS
+@@ -36,9 +36,10 @@ from .export import EXPORT_CONTENTS, EXPORT_FORMATS, async_export
+ from .games_coordinator import AutodartsGamesCoordinator
+ from .highlights import KEPT_HIGHLIGHTS, MAX_KEPT, async_save_highlight
+ from .manual import parse_bed
+-from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, PARTY_GAMES, WORLD_ORDERS
++from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, WORLD_ORDERS
  from .positions import MAX_DISTANCE
  from .practice import (
 +    FOLLOW_GAME,
@@ -4132,24 +5142,21 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
 -    and the others four, Killer needs two players and teams four players of X01
 +    """Every player needs a name of their own, X01 and the Cricket games take
 +    as many players as the limit, Practice max players, party games as many but
-+    at least eight, and the training games four, Killer needs two players and teams four players of X01
++    at least eight, as do the training games, Killer needs two players and teams four players of X01
      or a Cricket game; the bot takes a seat of its own."""
      seen: set[str] = set()
      for name in names or []:
-@@ -665,7 +706,11 @@ def _check_players(
+@@ -665,7 +706,8 @@ def _check_players(
              )
          if key:
              seen.add(key)
 -    seats = PARTY_PLAYERS if game in PARTY_GAMES else MAX_PLAYERS
 +    paired = game.isdigit() or game in CRICKET_GAMES
-+    if game in PARTY_GAMES:
-+        seats = max(PARTY_PLAYERS, limit)
-+    else:
-+        seats = limit if paired else MAX_PLAYERS
++    seats = limit if paired else max(PARTY_PLAYERS, limit)
      if names and len(names) > seats:
          raise ServiceValidationError(
              translation_domain=DOMAIN,
-@@ -673,8 +718,8 @@ def _check_players(
+@@ -673,8 +715,8 @@ def _check_players(
              translation_placeholders={"count": str(seats)},
          )
      count = len(names) if names else min(players, seats)
@@ -4160,7 +5167,7 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
              raise ServiceValidationError(
                  translation_domain=DOMAIN, translation_key="bot_seat"
              )
-@@ -709,12 +754,28 @@ def _modes(call: ServiceCall) -> dict[str, str]:
+@@ -709,12 +751,28 @@ def _modes(call: ServiceCall) -> dict[str, str]:
      }
  
  
@@ -4193,7 +5200,7 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
  
  
  @callback
-@@ -754,11 +815,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -754,11 +812,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
          level: int = call.data.get("bot_level", practice.bot_level)
          _check_level(level)
          _check_players(
@@ -4212,7 +5219,7 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
          _check_starts(
              call.data.get("start_scores"),
              seats,
-@@ -791,6 +858,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -791,6 +855,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
              halve_on_miss=call.data.get("halve_on_miss"),
              order=call.data.get("order"),
              target_score=call.data.get("target_score"),
@@ -4221,7 +5228,7 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
          )
          return game
  
-@@ -982,6 +1051,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -982,6 +1048,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
          dart, position = _dart_at(call.data)
          await coordinator.async_correct_dart(call.data["dart"], dart, position)
  
@@ -4232,7 +5239,7 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
      async def answered(
          call: ServiceCall, done: str, act: Callable[[bool], Awaitable[str | None]]
      ) -> ServiceResponse:
-@@ -1064,7 +1137,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -1064,7 +1134,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
          async def act(answer: bool) -> str | None:
              coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
              turn = Turn.of(coordinator.games.practice)
@@ -4244,7 +5251,7 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
              return (
                  await passed(hass, coordinator.games.practice, turn) if answer else None
              )
-@@ -1144,10 +1220,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
+@@ -1144,10 +1217,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
      hass.services.async_register(
          DOMAIN, SERVICE_CORRECT_DART, correct_dart, schema=CORRECT_DART_SCHEMA
      )
@@ -4260,7 +5267,7 @@ index 83ccb2bfc55d0132e19f0d6b37faec962da288cc..4496cd3626d37a68d77d7c81af367f5e
          (SERVICE_WITHDRAW_PLAYER, withdraw_player, WITHDRAW_PLAYER_SCHEMA),
          (SERVICE_JOIN_TOURNAMENT, join_tournament, WITHDRAW_PLAYER_SCHEMA),
 diff --git a/custom_components/homedarts/services.yaml b/custom_components/homedarts/services.yaml
-index 787441acf0d1d871cf60862fc07254d5477511eb..adcd8d1f3491d43c8aaf39807c6bc11b6b658ee3 100644
+index 787441ac..adcd8d1f 100644
 --- a/custom_components/homedarts/services.yaml
 +++ b/custom_components/homedarts/services.yaml
 @@ -203,6 +203,18 @@ start_game:
@@ -4318,7 +5325,7 @@ index 787441acf0d1d871cf60862fc07254d5477511eb..adcd8d1f3491d43c8aaf39807c6bc11b
        required: false
        selector:
 diff --git a/custom_components/homedarts/strings.json b/custom_components/homedarts/strings.json
-index 98b063632da5d137a01d4bdc56282a92879da97d..8ea6426968dd202f48b61264910d3ac5beb52268 100644
+index 98b06363..8ea64269 100644
 --- a/custom_components/homedarts/strings.json
 +++ b/custom_components/homedarts/strings.json
 @@ -548,6 +548,24 @@
@@ -4439,7 +5446,7 @@ index 98b063632da5d137a01d4bdc56282a92879da97d..8ea6426968dd202f48b61264910d3ac5
          "config_entry_id": {
            "name": "Board",
 diff --git a/custom_components/homedarts/text.py b/custom_components/homedarts/text.py
-index 9507c43ed672538b4e72f729e6dea57a0cab6969..14a1c04758379ecf12b4ff16e840249eb1c9940c 100644
+index 9507c43e..14a1c047 100644
 --- a/custom_components/homedarts/text.py
 +++ b/custom_components/homedarts/text.py
 @@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -4474,7 +5481,7 @@ index 9507c43ed672538b4e72f729e6dea57a0cab6969..14a1c04758379ecf12b4ff16e840249e
      async def async_set_value(self, value: str) -> None:
          """Every seat in play needs a name of its own, as in start_game and
 diff --git a/custom_components/homedarts/tournament.py b/custom_components/homedarts/tournament.py
-index db15fdf9195e9bbd0c20e96b4319b05cef13d012..1b203ffeab70d58c98e131360b5b3581373d0b19 100644
+index db15fdf9..1b203ffe 100644
 --- a/custom_components/homedarts/tournament.py
 +++ b/custom_components/homedarts/tournament.py
 @@ -1754,6 +1754,9 @@ class TournamentDirector:
@@ -4488,7 +5495,7 @@ index db15fdf9195e9bbd0c20e96b4319b05cef13d012..1b203ffeab70d58c98e131360b5b3581
              practice.set_name(slot, names[slot] if slot < len(names) else "")
              entrant = entrants[slot] if slot < len(entrants) else None
 diff --git a/custom_components/homedarts/training.py b/custom_components/homedarts/training.py
-index 78ab82242a5bd405a1c85fb3c42a540a3fd336f0..fcbb1d12d1df7020ca721176c7a3010464b5bbda 100644
+index 78ab8224..fcbb1d12 100644
 --- a/custom_components/homedarts/training.py
 +++ b/custom_components/homedarts/training.py
 @@ -14,6 +14,9 @@ from .scoring import BULL_25_50, BULL_MODES, points, score
@@ -4614,7 +5621,7 @@ index 78ab82242a5bd405a1c85fb3c42a540a3fd336f0..fcbb1d12d1df7020ca721176c7a30104
                      (
                          kind,
 diff --git a/custom_components/homedarts/translations/de.json b/custom_components/homedarts/translations/de.json
-index e9a399caa97534577e9b99c36127a836dec2bbff..cffe43d700d87e289963c163bae043fb64033d49 100644
+index e9a399ca..cffe43d7 100644
 --- a/custom_components/homedarts/translations/de.json
 +++ b/custom_components/homedarts/translations/de.json
 @@ -548,6 +548,24 @@
@@ -4735,7 +5742,7 @@ index e9a399caa97534577e9b99c36127a836dec2bbff..cffe43d700d87e289963c163bae043fb
          "config_entry_id": {
            "name": "Board",
 diff --git a/custom_components/homedarts/translations/en.json b/custom_components/homedarts/translations/en.json
-index 98b063632da5d137a01d4bdc56282a92879da97d..8ea6426968dd202f48b61264910d3ac5beb52268 100644
+index 98b06363..8ea64269 100644
 --- a/custom_components/homedarts/translations/en.json
 +++ b/custom_components/homedarts/translations/en.json
 @@ -548,6 +548,24 @@
@@ -4856,7 +5863,7 @@ index 98b063632da5d137a01d4bdc56282a92879da97d..8ea6426968dd202f48b61264910d3ac5
          "config_entry_id": {
            "name": "Board",
 diff --git a/custom_components/homedarts/translations/es.json b/custom_components/homedarts/translations/es.json
-index c61d7906a2322aa1b92836f0c332456bdc10a9f7..56828eb749b292e44f6c4b4535380045ecfff413 100644
+index c61d7906..56828eb7 100644
 --- a/custom_components/homedarts/translations/es.json
 +++ b/custom_components/homedarts/translations/es.json
 @@ -548,6 +548,24 @@
@@ -4977,7 +5984,7 @@ index c61d7906a2322aa1b92836f0c332456bdc10a9f7..56828eb749b292e44f6c4b4535380045
          "config_entry_id": {
            "name": "Diana",
 diff --git a/custom_components/homedarts/translations/fr.json b/custom_components/homedarts/translations/fr.json
-index 4a32fbe5cc2ea80897b80c3478f5428ceb68e0e5..d243ac54765e8510350d940adb59d4cc807857ad 100644
+index 4a32fbe5..d243ac54 100644
 --- a/custom_components/homedarts/translations/fr.json
 +++ b/custom_components/homedarts/translations/fr.json
 @@ -548,6 +548,24 @@
@@ -5098,7 +6105,7 @@ index 4a32fbe5cc2ea80897b80c3478f5428ceb68e0e5..d243ac54765e8510350d940adb59d4cc
          "config_entry_id": {
            "name": "Cible",
 diff --git a/custom_components/homedarts/translations/nl.json b/custom_components/homedarts/translations/nl.json
-index 6318e8706b469f0566e2061d751348dbe702555f..4b084f1e9c0f17ebce8e2a59a48f5c6a8c60317a 100644
+index 6318e870..4b084f1e 100644
 --- a/custom_components/homedarts/translations/nl.json
 +++ b/custom_components/homedarts/translations/nl.json
 @@ -548,6 +548,24 @@
@@ -5218,8 +6225,140 @@ index 6318e8706b469f0566e2061d751348dbe702555f..4b084f1e9c0f17ebce8e2a59a48f5c6a
        "fields": {
          "config_entry_id": {
            "name": "Bord",
+diff --git a/docs/cards.de.md b/docs/cards.de.md
+index 6a3ea0b9..1fdca1c6 100644
+--- a/docs/cards.de.md
++++ b/docs/cards.de.md
+@@ -301,7 +301,7 @@ Wähle das nächste Spiel direkt am Board, ohne Handy: Tippe zwischen den Spiele
+     - **Auswählen:** Tippe auf einen Namen, um den Spieler hinzuzufügen, auf ▲ und ▼, um ihn zu verschieben, und auf ✕, um ihn zu entfernen. Die Namen kommen aus den Spielerprofilen und den Namensfeldern der Spieler; Spieler, die [mit einer Person verknüpft](entities.de.md#spieler-mit-einer-person-verknüpfen-homedartslink_player) sind, die zu Hause ist, stehen vorn, mit ihrem Bild und ⌂.
+     - **Ein neuer Name oder ein Gast:** Tippe einen neuen Namen ein oder füge einen Gast ohne Namen hinzu; ein getippter Name kommt so hinein, wie die Integration ihn behält, ohne geschweifte Klammern, Prozentzeichen und Rauten (*Tom #2* spielt als *Tom 2*), und nur einmal, gleich in welcher Groß- und Kleinschreibung (*WEISS* ist *Weiß*). Ein Name, der schon in der Liste steht, bleibt im Feld, mit dem Grund über der Starttaste. Ist niemand gewählt, wirft ein Spieler ohne Namen.
+     - **Der Bot:** Bei X01 und den Cricket-Spielen setzt *+ Bot* den [Bot](entities.de.md#bot) nach den Spielern dazu, mit Stärke 60; − und + ändern seine Stärke in Zehnerschritten von 20 bis 120, und ✕ schickt ihn nach Hause. Mit dem Bot spielen bis zu drei Spieler.
+-    - **Je nach Spiel:** Killer braucht zwei Spieler; Trainingsspiele nehmen nur den ersten Spieler. Bei X01 stellen − und + neben einem Spieler eigene [Startpunkte](games.de.md#startpunkte-handicap) in Schritten von 100 ein, von 101 bis 1001.
++    - **Je nach Spiel:** Killer braucht zwei Spieler. Bei X01 stellen − und + neben einem Spieler eigene [Startpunkte](games.de.md#startpunkte-handicap) in Schritten von 100 ein, von 101 bis 1001.
+ - **Format:** Legs zum Satzgewinn und Sätze zum Sieg, für ein Match mehrerer Spieler. Bei einem Turnier sagt ein Satz, wie das gewählte Format gespielt wird und wie viele Matches es mit diesen Spielern hat.
+ - **Optionen:** bei X01 der In- und Out-Modus, *Straight*, *Double* oder *Master*, der Bull-Modus *25/50* oder *50/50* und *Maximale Runden* in Stufen bis 50, bei einem Turnier nur Straight oder Double In und Out; und das Ausbullen für ein Match, mit Ausbullen nach Abstand, wo das Board es anbietet. Mit vier Spielern bei X01 oder einem Cricket-Spiel spielt *Teams* Spieler 1 und 3 gegen 2 und 4. Bei X01 rechnet *Fairer Start* die [Startpunkte](games.de.md#fairer-start) aus den Averages aus.
+ - **Start:** startet das Spiel mit [`homedarts.start_game`](entities.de.md#übungsspiel-starten-homedartsstart_game), und die Anzeigetafel zeigt es, sobald die Integration es gestartet hat. Lehnt die Integration den Start ab, bleibt die Auswahl mit ihren Spielern offen und zeigt über der Taste, warum. Ist die Erkennung gestoppt, schaltet der Start sie ein, sobald das Spiel läuft, denn ohne sie zählt kein Dart; die Auswahl sagt es vorher über der Taste, ebenso, wenn das Board einen Fehler meldet. Die Starttaste bleibt am unteren Bildschirmrand, während die Seite scrollt. Auf einem Telefon, wo die Spieler unter allen Spielen stehen, sagt sie, wer spielt, und ein Tipp auf die Namen führt dorthin. Läuft noch ein Spiel, sagt sie, dass der Start es beendet.
+diff --git a/docs/cards.md b/docs/cards.md
+index 0678b36a..9c87dbcd 100644
+--- a/docs/cards.md
++++ b/docs/cards.md
+@@ -301,7 +301,7 @@ Choose the next game at the board, without a phone: tap **New game** below the s
+     - **Choosing:** Tap a name to add the player, ▲ and ▼ to move them, ✕ to remove them. The names come from the player profiles and the player name fields; players [linked to a person](entities.md#link-a-player-to-a-person-homedartslink_player) who is at home come first, with their picture and ⌂.
+     - **A new name or a guest:** Type a new name, or add a guest without one; a typed name goes in as the integration keeps it, without curly brackets, percent or number signs (*Tom #2* plays as *Tom 2*), and once in any upper and lower case (*WEISS* is *Weiß*). A name that is in the list already stays in the field, with the reason above the start. With nobody chosen, one player without a name throws.
+     - **The bot:** In X01 and the Cricket games, *+ Bot* seats the [bot](entities.md#bot) after the players, at level 60; − and + change its level in steps of 10, from 20 to 120, and ✕ sends it home. With the bot, up to three players play.
+-    - **By game:** Killer needs two players; training games take the first player only. In X01, − and + beside a player set a [start score](games.md#start-scores-handicap) of their own in steps of 100, from 101 to 1001.
++    - **By game:** Killer needs two players. In X01, − and + beside a player set a [start score](games.md#start-scores-handicap) of their own in steps of 100, from 101 to 1001.
+ - **Format:** legs to win a set and sets to win, for a match of several players. For a tournament, a sentence says how the chosen format is played, and how many matches it has with these players.
+ - **Options:** for X01 the in and out mode, *Straight*, *Double* or *Master*, the bull mode *25/50* or *50/50* and *Max rounds* in steps up to 50, a tournament straight or double in and out alone; and the bull-off for a match, with bull-off by distance where the board offers it. With four players of X01 or a Cricket game, *Teams* plays 1 and 3 against 2 and 4. In X01, *Fair start* works the [start scores](games.md#fair-start) out from the averages.
+ - **Start:** starts the game with [`homedarts.start_game`](entities.md#start-a-practice-game-homedartsstart_game), and the scoreboard shows it as soon as the integration started it. If the integration refuses the start, the screen stays with its players and shows why above the button. If detection is stopped, the start switches it on once the game started, because no dart counts without it; the screen says so above the button, as it does while the board reports an error. The start stays at the bottom of the screen while the page scrolls. On a phone, where the players are below all the games, it says who plays, and a tap on the names goes there. While a game is being played, it says that the start ends it.
+diff --git a/docs/entities.de.md b/docs/entities.de.md
+index 79451abd..720862af 100644
+--- a/docs/entities.de.md
++++ b/docs/entities.de.md
+@@ -428,7 +428,7 @@ Die [Spielerkarte](cards.de.md#spielerkarte) zeigt alles davon, und ihr Menü be
+ 
+ ### Fortschritt der Spieler
+ 
+-Neben den Gesamtwerten trägt der Eintrag jedes benannten Spielers in *Spielerprofile* seinen Fortschritt. Er zählt, was der Spieler in Übungs- und Trainingsspielen wirft; Trainingsspiele zählen für *Übungsspiel Spieler 1*. [Wie der Fortschritt zählt](how-it-works.de.md#fortschritt-der-spieler).
++Neben den Gesamtwerten trägt der Eintrag jedes benannten Spielers in *Spielerprofile* seinen Fortschritt. Er zählt, was der Spieler in Übungs- und Trainingsspielen wirft; Trainingspläne zählen für *Übungsspiel Spieler 1*. [Wie der Fortschritt zählt](how-it-works.de.md#fortschritt-der-spieler).
+ 
+ | Attribut | Inhalt |
+ | --- | --- |
+@@ -477,7 +477,7 @@ Spieler mit Namen schalten Erfolge frei, die meisten in Stufen: Bronze, Silber,
+ - **Leise.** Ein Erfolg löst nur das Ereignis aus. Nichts spricht, spielt oder blinkt, außer eine Automation tut es.
+ - **Schon erreicht.** Die Erfolge gibt es seit Version 1.6. Beim ersten Start mit ihr oder einer späteren werden alle Erfolge, die die Spielerprofile schon belegen, leise freigeschaltet, mit dem Datum dieses Tages: gewonnene Legs und Matches, der höchste Checkout, die wenigsten Darts eines 501-Legs, getroffene Doubles und die Darts der X01- und Cricket-Legs. Was die Profile nie gezählt haben, etwa 180er, beginnt bei null.
+ - **Mehrere Stufen auf einmal**, etwa ein erstes 501-Leg mit 12 Darts, lösen ein Ereignis mit der höchsten Stufe aus.
+-- **Trainingsspiele** zählen für *Übungsspiel Spieler 1*.
++- **Trainingsspiele** zählen für den, der wirft, Trainingspläne für *Übungsspiel Spieler 1*.
+ 
+ | Entität | Typ | Beschreibung |
+ | --- | --- | --- |
+@@ -564,7 +564,7 @@ Im Einzelnen:
+ 
+ [Alle Regeln der Trainingsspiele](games.de.md#trainingsspiele).
+ 
+-Trainingsspiele sind für einen Spieler; *Übungsspiel Spielerzahl* gilt für X01, die Cricket-Spiele und die Partyspiele und bleibt nach einem Trainingsspiel oder einem [Trainingsplan](games.de.md#trainingspläne) für das nächste Match.
++*Übungsspiel Spielerzahl* gilt auch für Trainingsspiele: Ab zwei Spielern sind sie ein Match, dessen `game`, `scores` mit `points`, `progress` und `finished`, `targets` und `playoff` wie bei einem Partyspiel Attribute von *Übungsspiel Restpunkte* sind. Ein [Trainingsplan](games.de.md#trainingspläne) ist für Spieler 1 allein und lässt die Spielerzahl für das nächste Match stehen.
+ 
+ ## Turniere
+ 
+diff --git a/docs/entities.md b/docs/entities.md
+index 1686c21c..611bc112 100644
+--- a/docs/entities.md
++++ b/docs/entities.md
+@@ -428,7 +428,7 @@ The [players card](cards.md#players-card) shows all of it, and its menu renames,
+ 
+ ### Player progress
+ 
+-Besides the lifetime numbers, every named player's entry in *Player profiles* carries their progress. It counts what the player throws in practice and training games; training games count for *Practice player 1*. [How progress is counted](how-it-works.md#player-progress).
++Besides the lifetime numbers, every named player's entry in *Player profiles* carries their progress. It counts what the player throws in practice and training games; training plans count for *Practice player 1*. [How progress is counted](how-it-works.md#player-progress).
+ 
+ | Attribute | Content |
+ | --- | --- |
+@@ -477,7 +477,7 @@ Named players unlock achievements, most of them in tiers: bronze, silver, gold a
+ - **Quiet.** An achievement only fires the event. Nothing speaks, plays or flashes unless an automation does.
+ - **Earned before.** Version 1.6 brought the achievements. On the first start with it or a later one, every achievement the player profiles already prove unlocks quietly, dated that day: legs and matches won, the highest checkout, the fewest darts of a 501 leg, the doubles hit and the darts of X01 and Cricket legs. Counts the profiles never kept, such as 180s, start from zero.
+ - **Several tiers at once**, such as a first 501 leg in 12 darts, fire one event with the highest tier.
+-- **Training games** count for *Practice player 1*.
++- **Training games** count for the player who throws, training plans for *Practice player 1*.
+ 
+ | Entity | Type | Description |
+ | --- | --- | --- |
+@@ -564,7 +564,7 @@ In detail:
+ 
+ [All rules of the training games](games.md#training-games).
+ 
+-Training games are for one player; *Practice players* applies to X01, the Cricket games and the party games, and stays for the next match after a training game or a [training plan](games.md#training-plans).
++*Practice players* applies to training games, too: with two or more, they are played as a match, whose `game`, `scores` with `points`, `progress` and `finished`, `targets` and `playoff` are attributes of *Practice remaining score*, as in a party game. A [training plan](games.md#training-plans) is for player 1 alone and leaves the number of players for the next match.
+ 
+ ## Tournaments
+ 
+diff --git a/docs/games.de.md b/docs/games.de.md
+index 781f1783..8089f1d0 100644
+--- a/docs/games.de.md
++++ b/docs/games.de.md
+@@ -525,7 +525,7 @@ Sechs Kneipenklassiker und drei Spiele von play.autodarts.io für einen bis acht
+ 
+ ## Trainingsspiele
+ 
+-Acht klassische Übungen für einen Spieler. Jede folgt den Darts der aktuellen Aufnahme, verbucht die Aufnahme, wenn du die Darts ziehst, und umrandet ihr Ziel auf der Scheibe. Ein beendetes Spiel bleibt auf den Karten, bis der nächste Dart es neu startet; *Übungsspiel neues Leg* startet es sofort neu. Jedes Spiel behält seine letzten 10 Ergebnisse, und sein bestes Ergebnis ist eine [Bestleistung](statistics.de.md#bestleistungen-serie-und-tagesziel). `drill_finished` und `checkout_attempt` melden die Ergebnisse. Im Checkout-Training, bei 121 und Catch 40 zählt wie bei X01 jeder Dart auf einen Rest, den ein Double checkt, für deine [Doppelanalyse](statistics.de.md#doppelanalyse).
++Acht klassische Übungen, für einen Spieler oder als Match mit so vielen Spielern wie ein [Partyspiel](#partyspiele). Im Match spielen alle reihum, je eine Aufnahme: Bei Around the Clock und im Doppeltraining gewinnt, wer zuerst durch ist; in den anderen spielen alle bis zum Ende, und das beste Ergebnis gewinnt, bei Gleichstand mit je einer Aufnahme auf das Bull, bis jemand vorn liegt. Checkout-Training und 121-Checkout haben dann zehn Ziele, das Checkout-Training für alle dieselben; wer bei Bob's 27 unter null fällt, ist raus. Jede folgt den Darts der aktuellen Aufnahme, verbucht die Aufnahme, wenn du die Darts ziehst, und umrandet ihr Ziel auf der Scheibe. Ein beendetes Spiel bleibt auf den Karten, bis der nächste Dart es neu startet; *Übungsspiel neues Leg* startet es sofort neu. Jedes Spiel behält seine letzten 10 Ergebnisse, und sein bestes Ergebnis ist eine [Bestleistung](statistics.de.md#bestleistungen-serie-und-tagesziel). `drill_finished` und `checkout_attempt` melden die Ergebnisse. Im Checkout-Training, bei 121 und Catch 40 zählt wie bei X01 jeder Dart auf einen Rest, den ein Double checkt, für deine [Doppelanalyse](statistics.de.md#doppelanalyse).
+ 
+ ### Around the Clock
+ 
+@@ -620,7 +620,7 @@ Mit `options` bleibt das Checkout-Training bei den Finishes von `low` bis `high`
+ 
+ Ist eine Liste nicht gültig, behalten die Optionen des Boards sie im Formular und sagen, welcher Plan und welcher Schritt falsch ist und warum, etwa *Plan 2 (Dienstagabend), Schritt 3: darts_at_bull ist kein Trainingsspiel*, gefolgt von den Spielen, die es sind. Derselbe Text erscheint im Editor der Trainingskarte.
+ 
+-Ein Plan ist wie jedes Trainingsspiel für einen Spieler und geht nach einem Neustart von Home Assistant mitten in einem Schritt weiter. Eine Aufnahme, die einen Schritt beendet hat, lässt sich nicht [zurücknehmen](#korrekturen-und-von-hand-eingegebene-darts), weil dann schon das nächste Spiel läuft. Ein anderes Spiel, das du auf dem Board startest, beendet den Plan, und während eines Turniers startet kein Plan. [`plan_step_finished` und `plan_finished`](entities.de.md#board-ereignisse) melden die Ergebnisse, der [Wochenbericht](entities.de.md#wochenbericht) und der [Trainingskalender](entities.de.md#trainingskalender) zählen die beendeten Pläne, und der [Erfolg](entities.de.md#erfolge) *Trainingspläne* hat seine Stufen bei 1, 10 und 100.
++Ein Plan ist für einen Spieler und geht nach einem Neustart von Home Assistant mitten in einem Schritt weiter. Eine Aufnahme, die einen Schritt beendet hat, lässt sich nicht [zurücknehmen](#korrekturen-und-von-hand-eingegebene-darts), weil dann schon das nächste Spiel läuft. Ein anderes Spiel, das du auf dem Board startest, beendet den Plan, und während eines Turniers startet kein Plan. [`plan_step_finished` und `plan_finished`](entities.de.md#board-ereignisse) melden die Ergebnisse, der [Wochenbericht](entities.de.md#wochenbericht) und der [Trainingskalender](entities.de.md#trainingskalender) zählen die beendeten Pläne, und der [Erfolg](entities.de.md#erfolge) *Trainingspläne* hat seine Stufen bei 1, 10 und 100.
+ 
+ ## Statistik
+ 
+diff --git a/docs/games.md b/docs/games.md
+index e54c0c14..ea017b31 100644
+--- a/docs/games.md
++++ b/docs/games.md
+@@ -525,7 +525,7 @@ Six pub classics and three games of play.autodarts.io for one to eight players,
+ 
+ ## Training games
+ 
+-Eight classic drills for one player. Each follows the darts of the current visit, books the visit when you pull the darts and outlines its target on the board. A finished game stays on the cards until the next dart starts it again; *New practice leg* starts it again at once. Every game keeps its last 10 results, and its best result is a [personal best](statistics.md#personal-bests-streak-and-daily-goal). `drill_finished` and `checkout_attempt` announce the results. In the checkout training, 121 and Catch 40, as in X01, every dart at a score that one double finishes counts for your [doubles analysis](statistics.md#doubles-analysis).
++Eight classic drills, for one player or as a match of as many as a [party game](#party-games) takes. In a match, everybody plays the game in turn, a visit each: in Around the Clock and the doubles training, the first one through wins; in the others, everybody plays to the end and the best result wins, a tie with a visit each at the bull until somebody is ahead. The checkout training and the 121 checkout then take ten targets, the checkout training the same ones for everybody; whoever goes under at Bob's 27 is out. Each game follows the darts of the current visit, books the visit when you pull the darts and outlines its target on the board. A finished game stays on the cards until the next dart starts it again; *New practice leg* starts it again at once. Every game keeps its last 10 results, and its best result is a [personal best](statistics.md#personal-bests-streak-and-daily-goal). `drill_finished` and `checkout_attempt` announce the results. In the checkout training, 121 and Catch 40, as in X01, every dart at a score that one double finishes counts for your [doubles analysis](statistics.md#doubles-analysis).
+ 
+ ### Around the Clock
+ 
+@@ -620,7 +620,7 @@ With `options`, the checkout training stays among the finishes from `low` to `hi
+ 
+ When a list is not valid, the options of the board keep it in the form and say which plan and which step is at fault and why, such as *Plan 2 (Tuesday evening), step 3: darts_at_bull is not a training game*, followed by the games that are. The same text comes in the editor of the training card.
+ 
+-A plan is for one player, like every training game, and goes on after a restart of Home Assistant in the middle of a step. A visit that ended a step cannot be [undone](#corrections-and-darts-entered-by-hand), as the next game is on the board by then. Another game that you start on the board ends the plan, and no plan starts during a tournament. [`plan_step_finished` and `plan_finished`](entities.md#board-events) announce the results, the [weekly report](entities.md#weekly-report) and the [training calendar](entities.md#training-calendar) count the finished plans, and the [achievement](entities.md#achievements) *Training plans* has its tiers at 1, 10 and 100.
++A plan is for one player and goes on after a restart of Home Assistant in the middle of a step. A visit that ended a step cannot be [undone](#corrections-and-darts-entered-by-hand), as the next game is on the board by then. Another game that you start on the board ends the plan, and no plan starts during a tournament. [`plan_step_finished` and `plan_finished`](entities.md#board-events) announce the results, the [weekly report](entities.md#weekly-report) and the [training calendar](entities.md#training-calendar) count the finished plans, and the [achievement](entities.md#achievements) *Training plans* has its tiers at 1, 10 and 100.
+ 
+ ## Statistics
+ 
 diff --git a/docs/security.de.md b/docs/security.de.md
-index 39a5ad4b67bd0855e0bd72d53ca2e207a46d7590..ec66c96c9a2943c9624b1a3960f5638abd2f9131 100644
+index 39a5ad4b..ec66c96c 100644
 --- a/docs/security.de.md
 +++ b/docs/security.de.md
 @@ -86,7 +86,7 @@ Wie die Integration den Schwachstellen der [CWE Top 25](https://cwe.mitre.org/to
@@ -5232,7 +6371,7 @@ index 39a5ad4b67bd0855e0bd72d53ca2e207a46d7590..ec66c96c9a2943c9624b1a3960f5638a
      - kleine Kopien der Highlight-Fotos unter `/api/homedarts/highlights/`, für angemeldete Benutzer wie die Fotos selbst; ausgeliefert werden nur einfache Dateinamen von Fotos im Highlight-Ordner;
      - den WebSocket-Befehl `homedarts/positions`, mit dem die Karten die Dart-Positionen lesen, für angemeldete Benutzer;
 diff --git a/docs/security.md b/docs/security.md
-index 3875872db6bd81285954f00e49804f8c4a6d6971..1bc441e1f613a1135396ca35fdaa3374760e4ab7 100644
+index 3875872d..1bc441e1 100644
 --- a/docs/security.md
 +++ b/docs/security.md
 @@ -86,7 +86,7 @@ How the integration counters the weaknesses of the [CWE Top 25](https://cwe.mitr
@@ -5245,7 +6384,7 @@ index 3875872db6bd81285954f00e49804f8c4a6d6971..1bc441e1f613a1135396ca35fdaa3374
      - small copies of the highlight photos at `/api/homedarts/highlights/`, for logged-in users like the photos themselves; only plain file names of photos in the highlight folder are served;
      - the WebSocket command `homedarts/positions`, with which the cards read the dart positions, for logged-in users;
 diff --git a/tests/__snapshots__/test_diagnostics.ambr b/tests/__snapshots__/test_diagnostics.ambr
-index c08d964a6f8ee428810a0bd1c73e8a08b27d7b30..98e3fa901dfdb03a28b9e56af427d609eecf80cb 100644
+index c08d964a..98e3fa90 100644
 --- a/tests/__snapshots__/test_diagnostics.ambr
 +++ b/tests/__snapshots__/test_diagnostics.ambr
 @@ -103,10 +103,12 @@
@@ -5275,7 +6414,7 @@ index c08d964a6f8ee428810a0bd1c73e8a08b27d7b30..98e3fa901dfdb03a28b9e56af427d609
              'remaining': 321,
              'sets': 0,
 diff --git a/tests/__snapshots__/test_local_setup.ambr b/tests/__snapshots__/test_local_setup.ambr
-index 926e60d280fd9156a9fe5c14c2fb8bf0ad11f0ad..2d9dc3247e58def0a9a75f137705e8c2f155f85d 100644
+index 926e60d2..2d9dc324 100644
 --- a/tests/__snapshots__/test_local_setup.ambr
 +++ b/tests/__snapshots__/test_local_setup.ambr
 @@ -60,15 +60,27 @@
@@ -5315,7 +6454,7 @@ index 926e60d280fd9156a9fe5c14c2fb8bf0ad11f0ad..2d9dc3247e58def0a9a75f137705e8c2
      'board-1_practice_remaining': 'sensor.autodarts_board_practice_remaining_score | - | enabled | - | - | - | practice_remaining | named',
      'board-1_practice_round_the_world_order': 'select.autodarts_board_practice_round_the_world_order | config | enabled | - | - | - | practice_round_the_world_order | named',
 diff --git a/tests/__snapshots__/test_manual_board.ambr b/tests/__snapshots__/test_manual_board.ambr
-index ea05e9a6e17fa0fe8f8d3e30fddb59a8d75d6451..cd78b6f390b2ac8aea1bada63a2d0f986e6a73d2 100644
+index ea05e9a6..cd78b6f3 100644
 --- a/tests/__snapshots__/test_manual_board.ambr
 +++ b/tests/__snapshots__/test_manual_board.ambr
 @@ -30,14 +30,26 @@
@@ -5354,7 +6493,7 @@ index ea05e9a6e17fa0fe8f8d3e30fddb59a8d75d6451..cd78b6f390b2ac8aea1bada63a2d0f98
      'manual_0123456789abcdef0123456789abcdef_practice_remaining': 'sensor.garage_practice_remaining_score | - | enabled | - | - | - | practice_remaining | named',
      'manual_0123456789abcdef0123456789abcdef_practice_round_the_world_order': 'select.garage_practice_round_the_world_order | config | enabled | - | - | - | practice_round_the_world_order | named',
 diff --git a/tests/frontend/building-blocks.test.mjs b/tests/frontend/building-blocks.test.mjs
-index 49e0b9a571bab5063f5551447a0a8ed7c8e3f43b..bb1468b269fddb5d0a8ce491ee7f8bef711b5a6a 100644
+index 49e0b9a5..3d38cb07 100644
 --- a/tests/frontend/building-blocks.test.mjs
 +++ b/tests/frontend/building-blocks.test.mjs
 @@ -128,11 +128,11 @@ test("what a tap opens shows an arrow, and static tiles show none", () => {
@@ -5371,8 +6510,19 @@ index 49e0b9a571bab5063f5551447a0a8ed7c8e3f43b..bb1468b269fddb5d0a8ce491ee7f8bef
    // On a card narrower than those words, they wrap instead of running over the edge.
    const pill = $(german, "style").textContent.match(/\.pill \{[^}]*\}/)[0];
    assert.match(pill, /flex-shrink: 0; max-width: 100%;/);
+@@ -291,8 +291,8 @@ test("the new game screen says why a player sits out and why suggestions fade",
+   // Four players fill a match: the suggestions fade, and the screen says why.
+   assert.deepEqual(lobbyHints({ game: "501", players: ["A", "B", "C", "D"] }, ui), ["4 players at most."]);
+   assert.deepEqual(lobbyHints({ game: "501", players: ["A", "B", "C", "D"] }, { ...ui, suggestions: [] }), []);
+-  // A training game already says who plays.
+-  assert.deepEqual(lobbyHints({ game: "around_the_clock", players: ["A", "B"] }, ui), ["lobby_one_player"]);
++  // Everybody plays a training game.
++  assert.deepEqual(lobbyHints({ game: "around_the_clock", players: ["A", "B"] }, ui), []);
+ });
+ 
+ test("the pad chooses its keys or its board with the segmented control of every card", () => {
 diff --git a/tests/frontend/caller-voice.test.mjs b/tests/frontend/caller-voice.test.mjs
-index 755914c837190291a8532769d4122e2c599f935b..93ada70d775aaf8ca8edd3f7f20fda055ebaf464 100644
+index 755914c8..93ada70d 100644
 --- a/tests/frontend/caller-voice.test.mjs
 +++ b/tests/frontend/caller-voice.test.mjs
 @@ -436,3 +436,99 @@ test("for a blind player, the pack calls every dart and the route that is left,
@@ -5476,7 +6626,7 @@ index 755914c837190291a8532769d4122e2c599f935b..93ada70d775aaf8ca8edd3f7f20fda05
 +  heard.length = 0;
 +});
 diff --git a/tests/frontend/come-and-go.test.mjs b/tests/frontend/come-and-go.test.mjs
-index 74202293286acd018833091aeba9827d9f3c9207..3116d01e286e004620fb960642c2699bb94f6706 100644
+index 74202293..3116d01e 100644
 --- a/tests/frontend/come-and-go.test.mjs
 +++ b/tests/frontend/come-and-go.test.mjs
 @@ -204,7 +204,7 @@ test("a name that is in the list already stays in the field, with the reason", (
@@ -5489,7 +6639,7 @@ index 74202293286acd018833091aeba9827d9f3c9207..3116d01e286e004620fb960642c2699b
    assert.equal($(card, ".lobby-name").placeholder, "4 players at most.");
  });
 diff --git a/tests/frontend/editors.test.mjs b/tests/frontend/editors.test.mjs
-index 1b36ec9af8da38d13086de6155b71cd4b99482b7..a3f3fcf65eca420b7e89edef28e8ae1a783c651d 100644
+index 1b36ec9a..a3f3fcf6 100644
 --- a/tests/frontend/editors.test.mjs
 +++ b/tests/frontend/editors.test.mjs
 @@ -183,6 +183,7 @@ test("the caller's calls, the new game screen and idle mode wait in sections of
@@ -5612,7 +6762,7 @@ index 1b36ec9af8da38d13086de6155b71cd4b99482b7..a3f3fcf65eca420b7e89edef28e8ae1a
    assert.equal(form.computeLabel(overlay), "Stream overlay view");
    assert.match(form.computeHelper(overlay), /with \/overlay at its end, for a browser source in OBS/);
 diff --git a/tests/frontend/languages.test.mjs b/tests/frontend/languages.test.mjs
-index 91286f0cb2ad3614b9654f1b5c03b73b419d51fe..f69e5373ca9c28711c65803c8449568704c69b27 100644
+index 91286f0c..f69e5373 100644
 --- a/tests/frontend/languages.test.mjs
 +++ b/tests/frontend/languages.test.mjs
 @@ -10,7 +10,7 @@ const { language, voiceLanguage } = await loadCards();
@@ -5643,7 +6793,7 @@ index 91286f0cb2ad3614b9654f1b5c03b73b419d51fe..f69e5373ca9c28711c65803c84495687
      progress: "Dardo 1 de 3",
      points: "60 puntos",
 diff --git a/tests/frontend/live-card.test.mjs b/tests/frontend/live-card.test.mjs
-index e0cf4cdcc5301019ece7db8b2bcc3a16324e459b..860ab3cfe24e37a71944e37fa289ba5482a2e887 100644
+index e0cf4cdc..860ab3cf 100644
 --- a/tests/frontend/live-card.test.mjs
 +++ b/tests/frontend/live-card.test.mjs
 @@ -74,7 +74,7 @@ test("a deleted board is not mistaken for an unreachable one", () => {
@@ -5688,7 +6838,7 @@ index e0cf4cdcc5301019ece7db8b2bcc3a16324e459b..860ab3cfe24e37a71944e37fa289ba54
  
  test("accent and highlight colours accept only real colours", (t) => {
 diff --git a/tests/frontend/live-correct.test.mjs b/tests/frontend/live-correct.test.mjs
-index bf053f5b879d14cd9e698252b2462f4a9e2b490c..0c4ea6dbe018c478880a79dc3728f89fa7cebd87 100644
+index bf053f5b..0c4ea6db 100644
 --- a/tests/frontend/live-correct.test.mjs
 +++ b/tests/frontend/live-correct.test.mjs
 @@ -72,6 +72,13 @@ test("the darts of the visit on the live card correct with a tap, and show a pen
@@ -5755,10 +6905,31 @@ index bf053f5b879d14cd9e698252b2462f4a9e2b490c..0c4ea6dbe018c478880a79dc3728f89f
 +  assert.equal($(idle, ".slot[data-add]") === null, true);
 +});
 diff --git a/tests/frontend/lobby.test.mjs b/tests/frontend/lobby.test.mjs
-index 4baa6d20c3640402cea25714a285216b250d10d8..379991c98ed19e4a6c2dca293d4a695082308376 100644
+index 4baa6d20..7b841ea0 100644
 --- a/tests/frontend/lobby.test.mjs
 +++ b/tests/frontend/lobby.test.mjs
-@@ -169,8 +169,11 @@ test("the choice starts from what the board has set, with every name once", () =
+@@ -131,7 +131,6 @@ test("games are grouped, filtered and ruled like the practice game", () => {
+   );
+   assert.deepEqual(gameRules("killer"), {
+     x01: false,
+-    drill: false,
+     teams: false,
+     bot: false,
+     minPlayers: 2,
+@@ -141,11 +140,10 @@ test("games are grouped, filtered and ruled like the practice game", () => {
+   assert.deepEqual([gameRules("501").maxPlayers, gameRules("wild_mouse").maxPlayers], [4, 4]);
+   assert.deepEqual(gameRules("doubles"), {
+     x01: false,
+-    drill: true,
+     teams: false,
+     bot: false,
+     minPlayers: 1,
+-    maxPlayers: 1,
++    maxPlayers: 8,
+   });
+   assert.deepEqual([gameRules("701").x01, gameRules("701").teams, gameRules("tactics").teams], [true, true, true]);
+   assert.deepEqual(lobbyGames([...OPTIONS, "bingo"], ["501", "bingo", "doubles"]), [
+@@ -169,8 +167,11 @@ test("the choice starts from what the board has set, with every name once", () =
    };
    assert.deepEqual(lobbyChoice(board, ["501", "cricket"]), {
      game: "cricket",
@@ -5770,7 +6941,24 @@ index 4baa6d20c3640402cea25714a285216b250d10d8..379991c98ed19e4a6c2dca293d4a6950
      botStart: 0,
      handicap: false,
      fair_start: false,
-@@ -483,7 +486,7 @@ test("names are typed in, and a player can play only once and four at most", ()
+@@ -318,8 +319,14 @@ test("the action carries only what the game and the board have", () => {
+     sets: 2,
+     bull_off: false,
+   });
+-  // Training games are for one player; nobody chosen is one player without a name.
+-  assert.deepEqual(startGameData({ ...choice, game: "doubles" }), { game: "doubles", players: ["Alex"] });
++  // A training game of several players is a match, too; nobody chosen is one player without a name.
++  assert.deepEqual(startGameData({ ...choice, game: "doubles" }), {
++    game: "doubles",
++    players: ["Alex", "Sam"],
++    legs: 3,
++    sets: 2,
++    bull_off: true,
++  });
+   assert.deepEqual(startGameData({ ...choice, players: [] }), {
+     game: "501",
+     players: [""],
+@@ -483,7 +490,7 @@ test("names are typed in, and a player can play only once and four at most", ()
    tap(card, ".lobby-toggle");
    const input = () => $(card, ".lobby-name");
    assert.equal(input().getAttribute("maxlength"), "20");
@@ -5779,7 +6967,7 @@ index 4baa6d20c3640402cea25714a285216b250d10d8..379991c98ed19e4a6c2dca293d4a6950
    assert.equal(input().getAttribute("aria-label"), "Name of another player");
    input().value = "Tom";
    input().dispatchEvent(new window.Event("input", { bubbles: true }));
-@@ -514,6 +517,58 @@ test("names are typed in, and a player can play only once and four at most", ()
+@@ -514,6 +521,58 @@ test("names are typed in, and a player can play only once and four at most", ()
    assert.deepEqual(started(hass)[0][2].players, ["Alex", "Sam", "Tom", ""]);
  });
  
@@ -5838,7 +7026,35 @@ index 4baa6d20c3640402cea25714a285216b250d10d8..379991c98ed19e4a6c2dca293d4a6950
  test("a party game takes eight players, and in X01 the others sit out", () => {
    const { hass, card } = setup();
    tap(card, ".lobby-toggle");
-@@ -928,6 +983,8 @@ test("a renamed name or start score field keeps its seat, which its entity tells
+@@ -533,7 +592,7 @@ test("a party game takes eight players, and in X01 the others sit out", () => {
+   assert.equal(players(party.card).length, 8);
+ });
+ 
+-test("Killer asks for two players, and training games take the first player only", () => {
++test("Killer asks for two players, and everybody plays a training game", () => {
+   const { hass, card } = setup();
+   tap(card, ".lobby-toggle");
+   lobbyTap(card, "game", "killer");
+@@ -548,14 +607,15 @@ test("Killer asks for two players, and training games take the first player only
+ 
+   lobbyTap(card, "add", "Lea");
+   lobbyTap(card, "game", "around_the_clock");
+-  assert.equal(text(card, ".lobby-hint"), "Training games are for one player: Alex plays.");
++  assert.equal($(card, ".lobby-hint"), null);
+   assert.deepEqual(
+     $$(card, ".lobby-player").map((row) => row.className),
+-    ["lobby-player", "lobby-player resting"]
++    ["lobby-player", "lobby-player"]
+   );
+   assert.equal(text(card, ".lobby .start"), "Start Around the Clock");
+   lobbyTap(card, "start");
+-  assert.deepEqual(started(hass), [["homedarts", "start_game", { game: "around_the_clock", players: ["Alex"] }]]);
++  const [[, action, data]] = started(hass);
++  assert.deepEqual([action, data.game, data.players], ["start_game", "around_the_clock", ["Alex", "Lea"]]);
+ });
+ 
+ test("X01 rules, bull-off by distance and the board's config entry go with the start", () => {
+@@ -928,6 +988,8 @@ test("a renamed name or start score field keeps its seat, which its entity tells
    field("number.dartboard_practice_start_score_player_2", "practice_start", "701", { seat: 2 });
    // A field that does not tell its seat follows the others.
    field("number.dartboard_practice_start_score_player_3", "practice_start", "0", {});
@@ -5847,7 +7063,7 @@ index 4baa6d20c3640402cea25714a285216b250d10d8..379991c98ed19e4a6c2dca293d4a6950
    const card = mount("homedarts-scoreboard-card", hass);
    tap(card, ".lobby-toggle");
    assert.deepEqual(players(card), ["Alex", "Sam", "Kim"]);
-@@ -935,9 +992,17 @@ test("a renamed name or start score field keeps its seat, which its entity tells
+@@ -935,9 +997,17 @@ test("a renamed name or start score field keeps its seat, which its entity tells
      $$(card, ".lobby-start b").map((start) => start.textContent),
      ["301", "701", "501"]
    );
@@ -5865,7 +7081,7 @@ index 4baa6d20c3640402cea25714a285216b250d10d8..379991c98ed19e4a6c2dca293d4a6950
  });
  
  test("the new game screen speaks German and names newer games as Home Assistant does", () => {
-@@ -1658,3 +1723,79 @@ test("the new game screen with a fair start and the bot's level passes axe-core'
+@@ -1658,3 +1728,79 @@ test("the new game screen with a fair start and the bot's level passes axe-core'
    assert.deepEqual(Array.from(result.violations, (rule) => rule.id), []);
    assert.ok(Array.from(result.passes, (rule) => rule.id).includes("button-name"));
  });
@@ -5946,7 +7162,7 @@ index 4baa6d20c3640402cea25714a285216b250d10d8..379991c98ed19e4a6c2dca293d4a6950
 +  assert.equal($(card, ".lobby-shuffle"), null);
 +});
 diff --git a/tests/frontend/manual-board.test.mjs b/tests/frontend/manual-board.test.mjs
-index 76ba31efc5dc9b82a33b9354a2c36a72dae25852..f48ff7f299d9aa776287d2770fbecaa220ef5034 100644
+index 76ba31ef..f48ff7f2 100644
 --- a/tests/frontend/manual-board.test.mjs
 +++ b/tests/frontend/manual-board.test.mjs
 @@ -112,7 +112,7 @@ test("the live card of a dartboard without Autodarts enters darts and has no foo
@@ -5969,7 +7185,7 @@ index 76ba31efc5dc9b82a33b9354a2c36a72dae25852..f48ff7f299d9aa776287d2770fbecaa2
    // Switched off in the card's settings, and in the preview of the card editor, it stays away.
    assert.equal($(mount("homedarts-card", hass, { keypad: false }), ".pad-area").hidden, true);
 diff --git a/tests/frontend/more-games-cards.test.mjs b/tests/frontend/more-games-cards.test.mjs
-index 994dcf4e875d640d64d4980005b9b81a335feead..d2f1468c4b54866e52937ebbeeb3283be662d5ad 100644
+index 994dcf4e..d2f1468c 100644
 --- a/tests/frontend/more-games-cards.test.mjs
 +++ b/tests/frontend/more-games-cards.test.mjs
 @@ -164,7 +164,7 @@ test("a dart that counted nothing in Cricket is struck through on both cards", (
@@ -5983,7 +7199,7 @@ index 994dcf4e875d640d64d4980005b9b81a335feead..d2f1468c4b54866e52937ebbeeb3283b
    // Without corrections, the darts are no buttons and keep the hint.
 diff --git a/tests/frontend/more-players.test.mjs b/tests/frontend/more-players.test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..dcb24bc1a16bd4c5c73284f9e9273e280bb6d6e3
+index 00000000..faf14b8d
 --- /dev/null
 +++ b/tests/frontend/more-players.test.mjs
 @@ -0,0 +1,93 @@
@@ -6007,7 +7223,7 @@ index 0000000000000000000000000000000000000000..dcb24bc1a16bd4c5c73284f9e9273e28
 +  // Party games take as many, and eight while fewer are set.
 +  assert.equal(gameRules("killer", 12).maxPlayers, 12);
 +  assert.equal(gameRules("killer", 6).maxPlayers, 8);
-+  assert.equal(gameRules("around_the_clock", 12).maxPlayers, 1);
++  assert.equal(gameRules("around_the_clock", 12).maxPlayers, 12);
 +  // Without the setting, and out of range, the board keeps four to twelve.
 +  assert.equal(lobbyChoice(board({ max_players: undefined }), GAMES).max_players, 4);
 +  assert.equal(lobbyChoice(board({ max_players: 2 }), GAMES).max_players, 4);
@@ -6081,7 +7297,7 @@ index 0000000000000000000000000000000000000000..dcb24bc1a16bd4c5c73284f9e9273e28
 +  assert.deepEqual(order(scoreboard(10, { visit_on_top: true, show_visit: false })), ["main"]);
 +});
 diff --git a/tests/frontend/play-comfort.test.mjs b/tests/frontend/play-comfort.test.mjs
-index 1af693b049b88ee666dbc1c34f5fcc389290de04..ae78513a9cd4ff0c1859c56c3ebd51a4c4b96f80 100644
+index 1af693b0..ae78513a 100644
 --- a/tests/frontend/play-comfort.test.mjs
 +++ b/tests/frontend/play-comfort.test.mjs
 @@ -179,9 +179,18 @@ test("the pad corrects a dart or enters one, with the next player and the undo b
@@ -6259,7 +7475,7 @@ index 1af693b049b88ee666dbc1c34f5fcc389290de04..ae78513a9cd4ff0c1859c56c3ebd51a4
    off.hass = update(hass, { ...practice({ undo: true }), ...last });
 diff --git a/tests/frontend/player-modes.test.mjs b/tests/frontend/player-modes.test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..94c09bbc34d25ba0459c37786650110e9bed937d
+index 00000000..94c09bbc
 --- /dev/null
 +++ b/tests/frontend/player-modes.test.mjs
 @@ -0,0 +1,190 @@
@@ -6454,7 +7670,7 @@ index 0000000000000000000000000000000000000000..94c09bbc34d25ba0459c37786650110e
 +  assert.deepEqual(x01(plain).entities, ["number.board_start_1"]);
 +});
 diff --git a/tests/frontend/practice.test.mjs b/tests/frontend/practice.test.mjs
-index 756afaa6d9cd586d25abeec54e0e80847925ad70..7d2dd960360ae35d9868dc7074c2283124f3c7cc 100644
+index 756afaa6..7d2dd960 100644
 --- a/tests/frontend/practice.test.mjs
 +++ b/tests/frontend/practice.test.mjs
 @@ -119,8 +119,30 @@ test("a match brings every player's score", () => {
@@ -6491,7 +7707,7 @@ index 756afaa6d9cd586d25abeec54e0e80847925ad70..7d2dd960360ae35d9868dc7074c22831
  });
  
 diff --git a/tests/frontend/scoreboard-card.test.mjs b/tests/frontend/scoreboard-card.test.mjs
-index 773ec421ec9fc4578636c027fc299742c13b3b75..0ceb977aaf19157aea40011f85303c5940ae8c4f 100644
+index 773ec421..0ceb977a 100644
 --- a/tests/frontend/scoreboard-card.test.mjs
 +++ b/tests/frontend/scoreboard-card.test.mjs
 @@ -134,7 +134,7 @@ test("between games the scoreboard shows the visit and the session", () => {
@@ -6513,7 +7729,7 @@ index 773ec421ec9fc4578636c027fc299742c13b3b75..0ceb977aaf19157aea40011f85303c59
  
  test("an X01 leg alone explains double in, and the visit reads a dash while unknown", () => {
 diff --git a/tests/frontend/status-card.test.mjs b/tests/frontend/status-card.test.mjs
-index dd773c5ef56a52c6f84011550ac23a51f3ebf5f4..63aaa3f1a8100af2c920fdbc6af99df40c8fdc78 100644
+index dd773c5e..63aaa3f1 100644
 --- a/tests/frontend/status-card.test.mjs
 +++ b/tests/frontend/status-card.test.mjs
 @@ -36,8 +36,8 @@ const cameraRows = (card) =>
@@ -6537,7 +7753,7 @@ index dd773c5ef56a52c6f84011550ac23a51f3ebf5f4..63aaa3f1a8100af2c920fdbc6af99df4
    assert.equal(text(card, ".update-badge"), "Update auf 1.5.0");
    assert.deepEqual(cameraRows(card)[0], ["camera problem", "Kamera 1", "Störung", "Störung", "Kalibrieren"]);
 diff --git a/tests/frontend/strategy.test.mjs b/tests/frontend/strategy.test.mjs
-index d0011399a7b45826a06831ec6f9d3e3111522131..5e9a58cc9cdbcdda37843d4a5c780d963cd5a60f 100644
+index d0011399..5e9a58cc 100644
 --- a/tests/frontend/strategy.test.mjs
 +++ b/tests/frontend/strategy.test.mjs
 @@ -462,6 +462,7 @@ test("the dashboard's settings choose the scoreboard's caller, keypad, games and
@@ -6650,7 +7866,7 @@ index d0011399a7b45826a06831ec6f9d3e3111522131..5e9a58cc9cdbcdda37843d4a5c780d96
 +});
 diff --git a/tests/frontend/takeout-button.test.mjs b/tests/frontend/takeout-button.test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..de84551f36c6171ae316e077c66f9caeba04fcf7
+index 00000000..de84551f
 --- /dev/null
 +++ b/tests/frontend/takeout-button.test.mjs
 @@ -0,0 +1,162 @@
@@ -6816,8 +8032,94 @@ index 0000000000000000000000000000000000000000..de84551f36c6171ae316e077c66f9cae
 +  bot["sensor.practice_remaining"].attributes.player = 2;
 +  assert.equal(shown({ ...bot, ...visit(0) }), false);
 +});
+diff --git a/tests/frontend/training-match.test.mjs b/tests/frontend/training-match.test.mjs
+new file mode 100644
+index 00000000..f3d5f620
+--- /dev/null
++++ b/tests/frontend/training-match.test.mjs
+@@ -0,0 +1,80 @@
++// The training games with several players: scoreboard, live card, aim and caller.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import {
++  aimBeds,
++  callerCalls,
++  callerState,
++  gameView,
++  livePanel,
++  scoreboardHtml,
++  visitCount,
++} from "../../custom_components/homedarts/frontend/homedarts-card.js";
++
++const ui = {
++  t: (key) => key,
++  format: (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) : "–"),
++  percent: (value) => `${value} %`,
++  label: (key) => (key === "BULL" ? "Bull" : key),
++  date: (value) => value,
++  name: "Dartboard",
++  stats: {},
++};
++const SCORES = [
++  { player: 1, name: "Alex", points: 3, progress: 3, finished: false },
++  { player: 2, name: "Sam", points: 5, progress: 5, finished: true },
++];
++const view = (game, attributes = {}) =>
++  gameView(
++    (name) => ({ practice: { state: "unknown", attributes: { game, player: 1, scores: SCORES, targets: 21, ...attributes } } })[name]
++  );
++
++test("Around the Clock shows every player with their targets", () => {
++  const clock = view("around_the_clock", { target: "4", scored: 1, visit: ["S3"] });
++  const html = scoreboardHtml(clock, ui);
++  assert.equal(html.title, "drill_around_the_clock");
++  for (const text of ["Alex", "Sam", "3/21", "5/21"]) assert.ok(html.main.includes(text), text);
++  assert.match(html.main, /<span class="bed">4<\/span>/);
++  assert.equal(livePanel(clock, ui).title, "drill_around_the_clock");
++  assert.deepEqual(aimBeds(clock), ["SI4", "SO4", "T4", "D4"]);
++  // A training game counts no points for the caller, who calls the target.
++  assert.equal(visitCount(clock, ["S3"], null), null);
++  assert.equal(callerState(null, clock).target, "4");
++});
++
++test("the checkout games show the score to finish and its route", () => {
++  const attributes = { target: "81", remaining: 81, checkout: "T19 D12", round: 2, rounds: 10, targets: 10 };
++  const checkout = view("checkout", attributes);
++  const { main, meta } = scoreboardHtml(checkout, ui);
++  assert.match(main, /<span class="bed">81<\/span>/);
++  assert.ok(main.includes("T19") && main.includes("3/10"));
++  assert.equal(meta, "drill_round 2/10");
++  assert.deepEqual(aimBeds(checkout), ["T19"]);
++  const before = callerState(null, view("checkout", { ...attributes, player: 2 }));
++  const now = callerState(null, checkout);
++  assert.equal(now.target, null);
++  assert.ok(callerCalls(before, now, {}).some((call) => call.kind === "require" && call.remaining === 81));
++
++  const setup = view("checkout", { ...attributes, remaining: 169, checkout: null, setup: { route: "T20 T20", leave: 49 } });
++  assert.deepEqual(aimBeds(setup), ["T20"]);
++  assert.equal(callerState(null, setup).setup, 49);
++  assert.ok(scoreboardHtml(setup, ui).main.includes("T20"));
++  const nothing = view("checkout", { ...attributes, checkout: null });
++  assert.deepEqual(aimBeds(nothing), []);
++
++  const done = view("checkout", { ...attributes, checked_out: true });
++  assert.match(scoreboardHtml(done, ui).main, /game_shot/);
++  assert.deepEqual(aimBeds(done), []);
++  const bust = view("checkout", { ...attributes, bust: true });
++  assert.match(scoreboardHtml(bust, ui).main, /class="note bust"/);
++  assert.deepEqual([callerState(null, bust).bust, callerState(null, bust).voided], [false, true]);
++});
++
++test("a tie is thrown for at the bull", () => {
++  const tie = view("checkout", { target: "25", playoff: [1], round: 10, rounds: 10 });
++  assert.deepEqual(aimBeds(tie), ["Bull", "25"]);
++  assert.match(scoreboardHtml(tie, ui).main, /bull_target/);
++  assert.match(scoreboardHtml(tie, ui).meta, /^playoff/);
++  assert.equal(callerState(null, tie).target, "25");
++});
 diff --git a/tests/test_board_manager_2_1.py b/tests/test_board_manager_2_1.py
-index 91cfcc7977f2d28a6b6db76a748434fd64c9f1c9..9f36554d037adfb7df33a92103395cd1698faf3f 100644
+index 91cfcc79..9f36554d 100644
 --- a/tests/test_board_manager_2_1.py
 +++ b/tests/test_board_manager_2_1.py
 @@ -293,7 +293,9 @@ def test_a_dart_in_the_surround_keeps_its_position():
@@ -6841,8 +8143,337 @@ index 91cfcc7977f2d28a6b6db76a748434fd64c9f1c9..9f36554d037adfb7df33a92103395cd1
                  coordinator.async_receive(kind, data)
                  await hass.async_block_till_done()
      visits = [
+diff --git a/tests/test_drill_match.py b/tests/test_drill_match.py
+new file mode 100644
+index 00000000..e4447ac2
+--- /dev/null
++++ b/tests/test_drill_match.py
+@@ -0,0 +1,308 @@
++"""The training games with several players: everybody plays, in turn."""
++
++import json
++
++import pytest
++
++from custom_components.homedarts.const import DOMAIN
++from custom_components.homedarts.drill_match import MATCH_ATTEMPTS, DrillMatch
++from custom_components.homedarts.drills import CHECKOUT_SCORES, DRILLS
++from custom_components.homedarts.practice import PracticeGame
++from custom_components.homedarts.progress import Progress
++
++from .local_helpers import NOW, board, dart, setup_local, state, throw
++from .test_progress import play as play_visit
++
++NAMES = ["Alex", "Sam", "Kim", "Lea", "Mia", "Leo", "Zoe", "Ben", "Max", "Ida"]
++
++
++def match(kind: str, players: int = 2) -> PracticeGame:
++    game = PracticeGame()
++    game.set_max_players(max(4, players))
++    game.set_players(players)
++    for index in range(players):
++        game.set_name(index, NAMES[index])
++    game.play(kind)
++    return game
++
++
++def reloaded(game: PracticeGame) -> PracticeGame:
++    fresh = PracticeGame()
++    fresh.restore(json.loads(json.dumps(game.stored())))
++    assert fresh.stored() == game.stored()
++    return fresh
++
++
++def named(events, kind):
++    return [details for name, details in events if name == kind]
++
++
++def points(game: PracticeGame) -> list[int]:
++    return [score["points"] for score in game.snapshot()["scores"]]
++
++
++@pytest.mark.parametrize("kind", DRILLS)
++def test_ten_players_take_turns_in_every_training_game(kind):
++    game = match(kind, 10)
++    for name in NAMES:
++        assert game.snapshot()["name"] == name
++        game = reloaded(game)
++        throw(game, "S1", "MISS", "MISS")
++    assert game.snapshot()["name"] == "Alex"
++    assert len(game.snapshot()["scores"]) == 10
++
++
++def test_around_the_clock_is_a_race():
++    game = match("around_the_clock", 3)
++    throw(game, "S1", "D2", "T3")
++    throw(game, "S1", "S5")
++    events = game.finish_visit(True, now=NOW)
++    # Kim passes, and Alex goes on where they were.
++    assert named(events, "turn_changed")[0]["name"] == "Alex"
++    assert named(events, "turn_changed")[0]["target"] == "4"
++    snapshot = game.snapshot()
++    assert [score["progress"] for score in snapshot["scores"]] == [3, 1, 0]
++    assert points(game) == [3, 1, 0] and snapshot["targets"] == 21
++    assert snapshot["round"] is None and snapshot["rounds"] is None
++    # A dart moves the target at once, and a corrected one back.
++    game.track([dart("S4")], now=NOW)
++    assert game.snapshot()["target"] == "5"
++    assert game.snapshot()["scores"][0]["progress"] == 4
++    game.track([dart("S18")], now=NOW)
++    assert game.snapshot()["target"] == "4"
++    for number in range(4, 19, 3):
++        throw(game, *(f"S{number + step}" for step in range(3)))
++        throw(game, "MISS")
++        throw(game, "MISS")
++    events = throw(game, "S19", "S20", "25")
++    won = named(events, "match_won")
++    assert [details["name"] for details in won] == ["Alex"]
++    assert named(events, "drill_finished")[0]["darts"] == 21
++    assert game.over and game.snapshot()["winner"] == 1
++    assert game.legs[0]["game"] == "around_the_clock" and game.legs[0]["points"] == 21
++    assert reloaded(game).legs == game.legs
++    # Darts after the last target count for nothing, and the next dart starts anew.
++    throw(game, "S1")
++    assert points(game) == [1, 0, 0]
++
++
++def test_darts_after_the_last_target_do_not_count():
++    game = match("around_the_clock")
++    for drill in game.party.drills:
++        drill.index = 20
++    throw(game, "25", "S1", "S2")
++    assert game.over and game.players[0].match_darts == 1
++
++
++def test_everybody_checks_out_the_same_scores():
++    game = match("checkout")
++    party = game.party
++    assert len(party.finishes) == MATCH_ATTEMPTS
++    party.finishes[:2] = [40, 41]
++    for drill in party.drills:
++        drill.targets = party.finishes
++        drill.reset()
++    game = reloaded(game)
++    snapshot = game.snapshot()
++    assert (snapshot["remaining"], snapshot["checkout"]) == (40, "D20")
++    assert (snapshot["round"], snapshot["rounds"]) == (1, MATCH_ATTEMPTS)
++    game.track([dart("D20")], now=NOW)
++    assert game.snapshot()["checked_out"] is True and not game.over
++    assert game.booking().checkout == 40 and game.booking().aims == ["D20"]
++    events = game.finish_visit(now=NOW)
++    attempt = named(events, "checkout_attempt")[0]
++    assert (attempt["name"], attempt["target"], attempt["success"]) == (
++        "Alex",
++        40,
++        True,
++    )
++    turn = named(events, "turn_changed")[0]
++    assert (turn["name"], turn["remaining"], turn["checkout"]) == ("Sam", 40, "D20")
++    assert game.profiles.players["alex"].double_stats().snapshot()
++    game.track([dart("T20")], now=NOW)
++    assert game.snapshot()["bust"] is True
++    game.finish_visit(now=NOW)
++    assert game.snapshot()["remaining"] == 41 and points(game) == [1, 0]
++
++
++def test_the_ladder_is_won_by_who_stands_highest():
++    game = match("checkout_121")
++    assert points(game) == [121, 121]
++    for drill in game.party.drills:
++        drill.attempts = MATCH_ATTEMPTS - 1
++    throw(game, "T20", "S11", "BULL")
++    assert points(game) == [122, 121] and game.party.done(0)
++    # Alex is done and waits while Sam throws the visits left.
++    for _ in range(3):
++        assert game.snapshot()["name"] == "Sam" and not game.over
++        throw(game, "MISS")
++    assert game.winner == 0
++
++
++def test_a_tie_is_decided_at_the_bull():
++    game = match("singles", 3)
++    for number in [*(str(number) for number in range(1, 21)), "25"]:
++        bed = "25" if number == "25" else f"S{number}"
++        assert not game.decides or number == "25"
++        throw(game, bed)
++        throw(game, bed)
++        events = throw(game, "MISS")
++    snapshot = game.snapshot()
++    assert snapshot["playoff"] == [1, 2] and snapshot["target"] == "25"
++    assert named(events, "turn_changed")[0]["target"] == "25"
++    assert game.booking().player is None
++    # Nobody ahead: the two throw again.
++    throw(game, "25", "25")
++    assert game.decides
++    game = reloaded(game)
++    throw(game, "BULL")
++    assert not game.over and game.snapshot()["name"] == "Alex"
++    throw(game, "S20")
++    game.track([dart("25")], now=NOW)
++    assert game.booking().name == "Sam"
++    events = game.finish_visit(now=NOW)
++    assert [details["name"] for details in named(events, "match_won")] == ["Sam"]
++
++
++def test_the_best_total_wins_without_a_tie():
++    game = match("singles")
++    for number in range(1, 21):
++        throw(game, f"T{number}")
++        throw(game, f"S{number}")
++    throw(game, "25")
++    assert game.decides
++    assert named(throw(game, "MISS"), "match_won")[0]["name"] == "Alex"
++
++
++def test_the_last_one_at_bobs_27_has_won():
++    game = match("bobs_27", 3)
++    lost = []
++    while not game.over:
++        up = game.snapshot()["name"]
++        assert up not in lost
++        target = game.snapshot()["target"]
++        throw(game, target if up == "Kim" else "MISS")
++        lost = [
++            score["name"] for score in game.snapshot()["scores"] if score["finished"]
++        ]
++    assert game.winner == 2 and points(game)[0] <= 0
++
++
++def test_who_goes_under_at_bobs_27_in_the_same_round_throws_for_it():
++    game = match("bobs_27")
++    while not game.party.tied:
++        throw(game, "MISS")
++    assert game.snapshot()["playoff"] == [1, 2]
++
++
++def test_a_plan_is_for_player_1_alone_and_the_number_of_players_changes_the_game():
++    game = match("bobs_27", 3)
++    game.play("bobs_27", alone=True)
++    assert game.drill == "bobs_27" and len(game.players) == 3
++    assert reloaded(game).drill == "bobs_27"
++    game.set_players(2)
++    assert game.drill == "bobs_27" and len(game.players) == 2
++    game.play("bobs_27", 1)
++    assert game.drill == "bobs_27"
++    game.set_players(2)
++    assert game.drill is None and game.kind == "bobs_27"
++    game.set_players(1)
++    assert game.drill == "bobs_27" and game.kind is None
++
++
++def test_a_player_leaves_a_training_game():
++    game = match("singles", 4)
++    throw(game, "S1")
++    events = game.leave(1)
++    assert named(events, "player_left")[0]["name"] == "Sam"
++    assert game.snapshot()["name"] == "Kim" and points(game) == [1, 0, 0]
++    # The others are done and waited for the one who leaves: a visit decides.
++    party = game.party
++    for drill in party.drills[:2]:
++        drill.finished = True
++    party.starter = 1
++    game.current = 2
++    game.leave(2)
++    assert party.playoff() == [0] and game.current == 0
++    throw(game, "MISS")
++    assert game.winner == 0
++
++
++def tie(shots: list[int], tied: list[int]) -> DrillMatch:
++    party = DrillMatch("singles", 4)
++    party.tied, party.shots = tied, shots
++    for drill in party.drills:
++        drill.finished = True
++    return party
++
++
++def test_a_player_leaves_a_tie():
++    # One who has thrown takes their marks along.
++    party = tie([2, 0], [3, 1, 0])
++    party.leave(3)
++    assert (party.tied, party.shots, party.turn(0)) == ([1, 0], [0], 0)
++    # The one everybody waited for: the best of the others throw again.
++    party = tie([2, 0], [3, 1, 0])
++    party.leave(0)
++    assert (party.tied, party.shots) == ([2], [])
++    # One who is out of the tie changes only the seats.
++    party = tie([1], [3, 1])
++    party.leave(0)
++    assert (party.tied, party.shots) == ([2, 0], [1])
++
++
++def test_a_broken_store_starts_the_game_anew():
++    party = DrillMatch("checkout", 2)
++    finishes = list(party.finishes)
++    party.restore(None)
++    party.restore({"finishes": [1], "drills": [1, 2], "tied": [5], "shots": [1]})
++    assert party.finishes == finishes and party.tied == [] and party.points == [0, 0]
++    assert all(finish in CHECKOUT_SCORES for finish in finishes)
++
++
++def test_the_result_counts_for_the_player_who_threw_it():
++    game, progress = match("around_the_clock"), Progress()
++    for drill in game.party.drills:
++        drill.index = drill.hits = drill.darts = 20
++    play_visit(game, progress, "MISS")
++    play_visit(game, progress, "25")
++    assert progress.players["sam"].counters["around_the_clock"] == 21
++    assert progress.players["alex"].counters["around_the_clock"] == 0
++
++
++async def test_all_ten_play_around_the_clock_on_the_board(hass, aioclient_mock):
++    entry = await setup_local(hass, aioclient_mock, state=board())
++    practice = entry.runtime_data.local.games.practice
++    practice.set_max_players(10)
++    await hass.services.async_call(
++        DOMAIN,
++        "start_game",
++        {"game": "around_the_clock", "players": NAMES},
++        blocking=True,
++    )
++    await hass.async_block_till_done()
++    assert len(practice.players) == 10 and practice.names[:10] == NAMES
++    assert state(hass, "select", "practice_game") == "around_the_clock"
++    assert state(hass, "number", "practice_players") == "10"
++    assert state(hass, "sensor", "practice_target") == "1"
++    for bed in ("S1", "S1"):
++        await hass.services.async_call(
++            DOMAIN, "throw_dart", {"segment": bed}, blocking=True
++        )
++    await hass.async_block_till_done()
++    assert state(hass, "sensor", "practice_target") == "2"
++    await hass.services.async_call(DOMAIN, "next_player", {}, blocking=True)
++    await hass.async_block_till_done()
++    assert practice.snapshot()["name"] == "Sam"
++    assert state(hass, "sensor", "practice_target") == "1"
++    await hass.services.async_call(DOMAIN, "undo_visit", {}, blocking=True)
++    await hass.async_block_till_done()
++    assert practice.snapshot()["name"] == "Alex"
++    assert state(hass, "sensor", "practice_target") == "2"
++
++
++def test_a_player_leaves_round_the_world():
++    game = match("round_the_world", 3)
++    throw(game, "S1")
++    game.leave(0)
++    assert [score["progress"] for score in game.snapshot()["scores"]] == [0, 0]
+diff --git a/tests/test_events.py b/tests/test_events.py
+index a560f9d8..dcc9c535 100644
+--- a/tests/test_events.py
++++ b/tests/test_events.py
+@@ -122,7 +122,9 @@ def test_every_kind_of_game_tells_its_mode():
+     party = started(games, "shanghai", names=["Alex", "Kim", "Sam"], bot_level=0)
+     assert (party["mode"], party["game"], party["players"]) == ("party", "shanghai", 3)
+     assert party["start_scores"] is None
+-    training = started(games, "around_the_clock", names=["Alex", "Kim"])
++    match = started(games, "around_the_clock", names=["Alex", "Kim"])
++    assert (match["mode"], match["players"], match["legs"]) == ("party", 2, 1)
++    training = started(games, "around_the_clock", names=["Alex"])
+     assert training == {
+         "game": "around_the_clock",
+         "mode": "training",
 diff --git a/tests/test_games.py b/tests/test_games.py
-index b501009f422e8f7e3a429436b5c059fc6553aea6..8f38333cc0345e0b0f5821b2d99e348f31934442 100644
+index b501009f..8f38333c 100644
 --- a/tests/test_games.py
 +++ b/tests/test_games.py
 @@ -318,6 +318,75 @@ def test_an_undone_visit_comes_back_with_the_game_from_before_it():
@@ -6982,10 +8613,18 @@ index b501009f422e8f7e3a429436b5c059fc6553aea6..8f38333cc0345e0b0f5821b2d99e348f
      games = BoardGames(Reports(), NOW)
      games.practice.manual_entry = True
 diff --git a/tests/test_journal.py b/tests/test_journal.py
-index 3b97a89632b9940e9888326ba64f6c2efa36c65c..d797a81408fc9e1445fb8ce2033949b5a50cf153 100644
+index 3b97a896..7084a649 100644
 --- a/tests/test_journal.py
 +++ b/tests/test_journal.py
-@@ -22,7 +22,7 @@ from custom_components.homedarts.journal import (
+@@ -8,6 +8,7 @@ from homeassistant.util import dt as dt_util
+ 
+ from custom_components.homedarts import journal as journal_module
+ from custom_components.homedarts.cricket import CRICKET_GAMES
++from custom_components.homedarts.drills import DRILLS
+ from custom_components.homedarts.journal import (
+     GAME_NAMES,
+     JournalEvent,
+@@ -22,7 +23,7 @@ from custom_components.homedarts.journal import (
      session_title,
  )
  from custom_components.homedarts.party import PARTY_GAMES
@@ -6994,7 +8633,7 @@ index 3b97a89632b9940e9888326ba64f6c2efa36c65c..d797a81408fc9e1445fb8ce2033949b5
  
  NOW = datetime(2026, 9, 27, 20, 0, tzinfo=dt_util.UTC)
  
-@@ -117,7 +117,7 @@ def test_matches_keep_players_results_and_a_plausible_start():
+@@ -117,7 +118,7 @@ def test_matches_keep_players_results_and_a_plausible_start():
          match(0, game=0),
          match(0, players="Alex"),
          match(0, players=[]),
@@ -7003,12 +8642,81 @@ index 3b97a89632b9940e9888326ba64f6c2efa36c65c..d797a81408fc9e1445fb8ce2033949b5
      ):
          assert match_entry(broken) is None
  
+@@ -210,12 +211,12 @@ def test_calendar_titles_and_descriptions_read_the_same_in_every_language():
+     ]
+ 
+ 
+-@pytest.mark.parametrize("game", [*CRICKET_GAMES, *PARTY_GAMES])
++@pytest.mark.parametrize("game", [*CRICKET_GAMES, *PARTY_GAMES, *DRILLS])
+ def test_the_journal_knows_every_game_by_its_name(game):
+     entry = match_entry(match(0, game=game))
+     assert entry["game"] == game
+     assert match_title(entry).startswith(f"{GAME_NAMES[game]} · ")
+-    assert set(GAME_NAMES) == {*CRICKET_GAMES, *PARTY_GAMES}
++    assert set(GAME_NAMES) == {*CRICKET_GAMES, *PARTY_GAMES, *DRILLS}
+     assert game_name(501) == "501"
+ 
+ 
+diff --git a/tests/test_match_summary.py b/tests/test_match_summary.py
+index 56d329c1..02764ba5 100644
+--- a/tests/test_match_summary.py
++++ b/tests/test_match_summary.py
+@@ -218,7 +218,7 @@ def test_snapshots_do_not_change_once_written():
+     win_leg(game, 1)
+     assert game.snapshot()["legs"] != written["legs"]
+     assert snapshot == written
+-    game.play("doubles")
++    game.play("doubles", 1)
+     drill = game.snapshot()["drill"]
+     written = copy.deepcopy(drill)
+     for target in (*(f"D{number}" for number in range(1, 21)), "BULL"):
+diff --git a/tests/test_modes.py b/tests/test_modes.py
+index 5ed0fed9..603735d4 100644
+--- a/tests/test_modes.py
++++ b/tests/test_modes.py
+@@ -15,6 +15,7 @@ from custom_components.homedarts.drills import DRILLS
+ from custom_components.homedarts.modes import (
+     GAME_SETTINGS,
+     CricketMode,
++    DrillMatchMode,
+     DrillMode,
+     GameMode,
+     PartyMode,
+@@ -35,7 +36,7 @@ def mode_of(kind: int | str) -> type[GameMode]:
+         return X01Mode
+     if kind in CRICKET_GAMES:
+         return CricketMode
+-    return PartyMode if kind in PARTY_GAMES else DrillMode
++    return PartyMode if kind in PARTY_GAMES else DrillMatchMode
+ 
+ 
+ @pytest.mark.parametrize("kind", KINDS)
+@@ -49,11 +50,15 @@ def test_every_game_plays_in_its_mode(kind):
+     assert practice.game == (kind if kind in GAMES else 0)
+     assert practice.cricket == (kind if kind in CRICKET_GAMES else None)
+     assert (practice.party.kind if practice.party else None) == (
+-        kind if kind in PARTY_GAMES else None
++        kind if kind in (*PARTY_GAMES, *DRILLS) else None
+     )
+-    assert practice.drill == (kind if kind in DRILLS else None)
+-    assert practice.kind == (None if kind in DRILLS else kind)
+-    assert practice.seats == (8 if kind in PARTY_GAMES else 4)
++    assert practice.drill is None and practice.kind == kind
++    assert practice.seats == (8 if kind in (*PARTY_GAMES, *DRILLS) else 4)
++    if kind in DRILLS:
++        # Alone, a training game is no match.
++        practice.play(kind, 1)
++        assert type(practice.mode) is DrillMode
++        assert practice.drill == kind and practice.kind is None
+ 
+ 
+ @pytest.mark.parametrize("kind", [0, 42, "501", "darts", None, True, [501]])
 diff --git a/tests/test_more_players.py b/tests/test_more_players.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..9a4204ac88d4864d00080d44ce452ea4028a9093
+index 00000000..69e7b057
 --- /dev/null
 +++ b/tests/test_more_players.py
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,236 @@
 +"""X01, the Cricket and the party games for more players, as Practice max
 +players sets them, up to twelve; four by default, party games at least eight."""
 +
@@ -7063,12 +8771,10 @@ index 0000000000000000000000000000000000000000..9a4204ac88d4864d00080d44ce452ea4
 +    for kind in (501, "cricket", "cut_throat"):
 +        game.play(kind)
 +        assert game.seats == 10, kind
-+    # The training games keep four seats; the party games take as many, or
-+    # eight while fewer are set.
-+    game.play("around_the_clock")
-+    assert game.seats == MAX_PLAYERS
-+    game.play("killer")
-+    assert game.seats == 10
++    # The party and the training games take as many, or eight while fewer are set.
++    for kind in ("around_the_clock", "killer"):
++        game.play(kind)
++        assert game.seats == 10, kind
 +    game.set_max_players(6)
 +    assert game.seats == PARTY_PLAYERS
 +    game.set_max_players(10)
@@ -7248,10 +8954,23 @@ index 0000000000000000000000000000000000000000..9a4204ac88d4864d00080d44ce452ea4
 +    await set_number(hass, "practice_max_players", 5)
 +    assert state(hass, "number", "practice_players") == "5"
 diff --git a/tests/test_party_players.py b/tests/test_party_players.py
-index c738a04154949ef6f8f996d0a40ae57d38145e75..38fd6c6b6616bda7d481ede24f97136aa23ae347 100644
+index c738a041..fe299579 100644
 --- a/tests/test_party_players.py
 +++ b/tests/test_party_players.py
-@@ -66,9 +66,11 @@ def test_settings_of_four_names_from_before_come_back_with_eight():
+@@ -26,8 +26,10 @@ def test_party_games_seat_eight_and_the_other_games_four():
+     game.play("killer")
+     assert game.seats == PARTY_PLAYERS and len(game.players) == 8
+     assert len(game.snapshot()["scores"]) == 8
+-    # X01, the Cricket games and the training games keep four seats.
+-    for kind in (501, "cricket", "around_the_clock"):
++    game.play("around_the_clock")
++    assert game.seats == PARTY_PLAYERS and game.humans == 8
++    # X01 and the Cricket games keep four seats.
++    for kind in (501, "cricket"):
+         game.play(kind)
+         assert game.seats == MAX_PLAYERS and game.humans == 4, kind
+     game.play("shanghai", 8)
+@@ -66,9 +68,11 @@ def test_settings_of_four_names_from_before_come_back_with_eight():
      }
      assert valid_settings(saved)["names"] == ["Alex", "Sam"] + [""] * 6
      assert valid_settings({**saved, "names": NAMES})["names"] == NAMES
@@ -7266,7 +8985,7 @@ index c738a04154949ef6f8f996d0a40ae57d38145e75..38fd6c6b6616bda7d481ede24f97136a
  
  async def test_eight_named_players_start_killer_and_x01_refuses_a_fifth(
 diff --git a/tests/test_play_comfort.py b/tests/test_play_comfort.py
-index 9dd5a2b67a85d2561f15f8bf26a301905d8f6444..ed418fcfc0ab3f8dacdf58bbc09760271b37479b 100644
+index 9dd5a2b6..ed418fcf 100644
 --- a/tests/test_play_comfort.py
 +++ b/tests/test_play_comfort.py
 @@ -136,14 +136,11 @@ async def test_corrections_that_cannot_be_made(hass, aioclient_mock):
@@ -7327,7 +9046,7 @@ index 9dd5a2b67a85d2561f15f8bf26a301905d8f6444..ed418fcfc0ab3f8dacdf58bbc0976027
      coordinator = entry.runtime_data.local
 diff --git a/tests/test_player_modes.py b/tests/test_player_modes.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..22e028ed1e67d78be50265973a3300c682065a03
+index 00000000..22e028ed
 --- /dev/null
 +++ b/tests/test_player_modes.py
 @@ -0,0 +1,481 @@
@@ -7813,7 +9532,7 @@ index 0000000000000000000000000000000000000000..22e028ed1e67d78be50265973a3300c6
 +    )
 +    assert coordinator.games.practice.game == 0
 diff --git a/tests/test_practice.py b/tests/test_practice.py
-index e4992cfa79fa3f65f13b9d5da159e3deaad37b7d..3a3fc03b8b90f7755e31055eafeb8a83488a67b0 100644
+index e4992cfa..28c465f0 100644
 --- a/tests/test_practice.py
 +++ b/tests/test_practice.py
 @@ -392,7 +392,7 @@ def test_settings_start_a_new_match_and_survive_a_restart():
@@ -7825,8 +9544,41 @@ index e4992cfa79fa3f65f13b9d5da159e3deaad37b7d..3a3fc03b8b90f7755e31055eafeb8a83
      assert len(game.players) == 1 and game.snapshot()["remaining"] == 301
      game.set_format(legs=0, sets=99)
      assert (game.legs_to_win, game.sets_to_win) == (3, 2)
+@@ -525,7 +525,7 @@ def test_a_start_score_leaves_every_game_but_x01_alone():
+ 
+ def test_a_format_leaves_a_training_game_alone_and_restarts_a_match():
+     game = match(2)
+-    game.play("bobs_27")
++    game.play("bobs_27", alone=True)
+     throw(game, "D1")
+     serial = game.serial
+     game.set_format(legs=3, sets=2)
+diff --git a/tests/test_practice_machine.py b/tests/test_practice_machine.py
+index 56357599..6d6f8af8 100644
+--- a/tests/test_practice_machine.py
++++ b/tests/test_practice_machine.py
+@@ -126,6 +126,9 @@ class PracticeMachine(RuleBasedStateMachine):
+             return str(route.split()[0])
+         if snapshot.get("checkout"):
+             return str(snapshot["checkout"].split()[0])
++        if snapshot.get("remaining") is not None and not self.game.game:
++            # Several players check out the same way.
++            return f"T{20 - choice}"
+         target = (drill or snapshot).get("target")
+         if target:
+             bed = {"D": "D20", "T": "T20", "25": "BULL", "50": "BULL"}.get(
+@@ -320,7 +323,8 @@ class PracticeMachine(RuleBasedStateMachine):
+                 assert len(score["marks"]) == len(snapshot["numbers"])
+                 assert all(0 <= mark <= 3 for mark in score["marks"])
+             else:
+-                assert score["points"] >= 0
++                # Bob's 27 is lost at zero or less.
++                assert score["points"] >= 0 or snapshot["game"] == "bobs_27"
+                 if snapshot["game"] == "killer":
+                     assert 0 <= score["lives"] <= KILLER_LIVES
+         assert snapshot["darts"] >= 0
 diff --git a/tests/test_practice_rules.py b/tests/test_practice_rules.py
-index f211591e9e0127b58ac7264ad31a3e24359062d0..e4f597928f4a58c272dcb746177bb4c5c566c71e 100644
+index f211591e..e4f59792 100644
 --- a/tests/test_practice_rules.py
 +++ b/tests/test_practice_rules.py
 @@ -15,7 +15,7 @@ from custom_components.homedarts.cricket import (
@@ -7854,7 +9606,7 @@ index f211591e9e0127b58ac7264ad31a3e24359062d0..e4f597928f4a58c272dcb746177bb4c5
  
  @pytest.mark.parametrize("kind", [["cricket"], {"cricket": 1}, 5.5, None])
 diff --git a/tests/test_realtime.py b/tests/test_realtime.py
-index b6bdd9ef1de04a2203f47b0a241f57362889216e..052c17e3a6288235c3918f1ac8ac1aab44a76c51 100644
+index b6bdd9ef..052c17e3 100644
 --- a/tests/test_realtime.py
 +++ b/tests/test_realtime.py
 @@ -311,10 +311,13 @@ async def test_push_updates_entities_and_emits_one_event_per_dart(hass, aioclien
@@ -7872,8 +9624,21 @@ index b6bdd9ef1de04a2203f47b0a241f57362889216e..052c17e3a6288235c3918f1ac8ac1aab
      coordinator.async_receive(
          "motion_state",
          {
+diff --git a/tests/test_restart_visit.py b/tests/test_restart_visit.py
+index 429e0adb..57095f27 100644
+--- a/tests/test_restart_visit.py
++++ b/tests/test_restart_visit.py
+@@ -168,7 +168,7 @@ def test_darts_from_before_the_leg_count_for_no_visit_after_a_restart():
+     # The training game counts from its first dart, too.
+     games = playing("singles")
+     follow(games, board(T20))
+-    games.practice.play("bobs_27")
++    games.practice.play("bobs_27", 1)
+     games.changed([], NOW)
+     follow(games, board(T20, ("D1", 1, 2)))
+     games = restarted(games)
 diff --git a/tests/test_second_socket.py b/tests/test_second_socket.py
-index 63d00f7093cdc43189e8eab9f4b427a9f99df8e8..d70167bd70ae826af944a0fa36bc3482c2ef7b8c 100644
+index 63d00f70..d70167bd 100644
 --- a/tests/test_second_socket.py
 +++ b/tests/test_second_socket.py
 @@ -20,6 +20,7 @@ import pytest
@@ -7900,9 +9665,22 @@ index 63d00f7093cdc43189e8eab9f4b427a9f99df8e8..d70167bd70ae826af944a0fa36bc3482
      entry = await setup_local(hass, aioclient_mock, state=LEFT_OVER)
      coordinator = entry.runtime_data.local
      client = coordinator.client
+diff --git a/tests/test_start_game_and_quality.py b/tests/test_start_game_and_quality.py
+index 230092fd..43215e41 100644
+--- a/tests/test_start_game_and_quality.py
++++ b/tests/test_start_game_and_quality.py
+@@ -122,7 +122,7 @@ async def test_start_game_sets_up_a_match_in_one_call(hass, aioclient_mock):
+         {"game": "around_the_clock", "config_entry_id": entry.entry_id},
+         blocking=True,
+     )
+-    assert practice.drill == "around_the_clock" and len(practice.players) == 2
++    assert practice.party.kind == "around_the_clock" and len(practice.players) == 2
+     assert state(hass, "sensor", "practice_target") == "1"
+ 
+     await hass.services.async_call(
 diff --git a/tests/test_takeout_miss.py b/tests/test_takeout_miss.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..e51f4e390df5b0b48fe6cfdf2cbba8af8de2ace6
+index 00000000..e51f4e39
 --- /dev/null
 +++ b/tests/test_takeout_miss.py
 @@ -0,0 +1,194 @@
@@ -8101,7 +9879,7 @@ index 0000000000000000000000000000000000000000..e51f4e390df5b0b48fe6cfdf2cbba8af
 +    manual.apply(board(MISS, T20))
 +    assert manual.only_removed() is False
 diff --git a/tests/test_tournament.py b/tests/test_tournament.py
-index b2103b543c93d984075d366b3d29087411b225c9..f5e158d78c8073e023c020ddf727105da47f6399 100644
+index b2103b54..f5e158d7 100644
 --- a/tests/test_tournament.py
 +++ b/tests/test_tournament.py
 @@ -1074,7 +1074,7 @@ def test_stored_settings_to_come_back_to_are_checked():
@@ -8114,7 +9892,7 @@ index b2103b543c93d984075d366b3d29087411b225c9..f5e158d78c8073e023c020ddf727105d
      tournament = TournamentDirector()
      tournament.restore({"practice": good})
 diff --git a/tests/test_training_undo.py b/tests/test_training_undo.py
-index a48f62d4bf632c9ceb75971dfb4dda2d85f71225..becf28fdcaa0f752fcb08b66cc4ac1e6678c1ad0 100644
+index a48f62d4..becf28fd 100644
 --- a/tests/test_training_undo.py
 +++ b/tests/test_training_undo.py
 @@ -7,7 +7,7 @@ from custom_components.homedarts.training import (
@@ -8188,7 +9966,7 @@ index a48f62d4bf632c9ceb75971dfb4dda2d85f71225..becf28fdcaa0f752fcb08b66cc4ac1e6
      visit(session, board(S20))
 diff --git a/tests/test_visit_by_hand.py b/tests/test_visit_by_hand.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..b2cc99e65402df3c9127fd590612f33fd00bbab2
+index 00000000..b2cc99e6
 --- /dev/null
 +++ b/tests/test_visit_by_hand.py
 @@ -0,0 +1,320 @@
