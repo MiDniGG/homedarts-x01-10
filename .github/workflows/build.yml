@@ -4,8 +4,10 @@ name: Build
 # Original am Tag klonen, patches/ einspielen, Tests laufen lassen,
 # custom_components/homedarts committen (HACS verlangt den Ordner im Repo)
 # und homedarts.zip als Release-Asset anhängen.
-# Passt ein Patch nicht mehr oder ein Test schlägt fehl, wird der Lauf rot
-# und GitHub schickt eine Mail.
+# Passt ein Patch nicht mehr oder ein Test schlägt fehl, wird nur ein Lauf rot,
+# den jemand angestoßen hat (Push, manuell). Der tägliche Lauf bleibt grün und
+# legt stattdessen ein Issue an - eins, nicht jeden Tag ein neues. Dieselbe
+# Version versucht er danach nicht noch einmal; der nächste Erfolg schließt es.
 
 on:
   schedule:
@@ -22,6 +24,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: build
@@ -30,11 +33,19 @@ concurrency:
 env:
   UPSTREAM: Dennis-Otto/homedarts-for-autodarts
   WORK: ${{ github.workspace }}/../work
+  ISSUE_TITLE: Patches passen nicht auf das neueste HomeDarts
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Ein roter täglicher Lauf hieße jeden Tag eine Mail.
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      known: ${{ steps.version.outputs.known }}
+      done: ${{ steps.done.outputs.done }}
     steps:
       - uses: actions/checkout@v7
 
@@ -52,6 +63,12 @@ jobs:
           if gh release view "v$version" > /dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "Release v$version gibt es schon, nichts zu tun."
+          elif [ "$GITHUB_EVENT_NAME" = schedule ] && gh issue list --state open --limit 100 \
+              --json title,body --jq '.[] | select(.title == env.ISSUE_TITLE) | .body' \
+              | grep -qF "\`v$version\`"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "known=true" >> "$GITHUB_OUTPUT"
+            echo "v$version ist schon gescheitert, siehe das offene Issue."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
             echo "Baue v$version aus $tag."
@@ -119,3 +136,41 @@ jobs:
             --target "$(git rev-parse HEAD)" \
             --title "HomeDarts $VERSION (bis 12 Spieler)" \
             --notes "HomeDarts for Autodarts [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG) mit den Änderungen dieses Forks (siehe README). Änderungen des Originals: https://github.com/$UPSTREAM/releases/tag/$TAG"
+
+      - name: Fertig
+        id: done
+        run: echo "done=true" >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.known != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Issue anlegen, ergänzen oder schließen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DONE: ${{ needs.build.outputs.done }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          number="$(gh issue list --state open --limit 100 --json number,title \
+            --jq '[.[] | select(.title == env.ISSUE_TITLE) | .number][0] // empty')"
+          if [ "$DONE" = true ]; then
+            if [ -n "$number" ]; then gh issue close "$number"; fi
+            exit 0
+          fi
+          # Ein angestoßener Lauf ist schon rot.
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then exit 0; fi
+          body="\`v${VERSION:-unbekannt}\` aus ${TAG:-unbekannt} ließ sich nicht bauen: $RUN
+
+          Die installierte Version läuft weiter. Patches anpassen und pushen, siehe README."
+          # Bearbeiten verschickt keine Mail, ein neues Issue genau eine.
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$ISSUE_TITLE" --body "$body"
+          fi

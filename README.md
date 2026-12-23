@@ -16,7 +16,7 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Scoreboard mit 9-12 Spielern | - | zwei Reihen, große Punkte |
 | Aufnahme über den Spielern | - | Schalter `visit_on_top` im Karten-Editor des Scoreboards und in den Einstellungen des HomeDarts-Dashboards |
 | Schalter in der Live-Ansicht | - | Einstellung „Schalter in der Live-Ansicht“ des HomeDarts-Dashboards, z. B. Strom des Boards |
-| Knopf „Pfeile sind raus“ | - | in der Anzeigetafel, solange das Board auf die Entnahme wartet (Schalter `takeout_button`) |
+| Knopf „Nächster Spieler“ / „Pfeile sind raus“ | - | in der Anzeigetafel während eines Spiels, beendet die Aufnahme immer, auch wenn kein Dart erkannt wurde (dann zweimal tippen); wartet das Board auf die Entnahme, setzt er es auch zurück (Schalter `takeout_button`, `homedarts.next_player` mit `darts_out`) |
 | Sprachausgabe über Home Assistant | - | Einstellung `caller_tts`, z. B. Piper, für Tablets ohne Browser-Stimme |
 | In-/Out-Modus pro Spieler | - | Plätze 1-4 je „Übungsspiel In-Modus/Out-Modus Spieler N“, Standard „Wie Spiel“ |
 | Out-Modus in der Spielerliste | - | Knopf „OUT / wie Spiel“ neben den Startpunkten, Tippen wechselt Straight, Double, Master |
@@ -25,7 +25,8 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Rückgängig über mehrere Aufnahmen | eine Aufnahme | Aufnahme für Aufnahme zurück, auch zu früheren Spielern; einzelnen Dart antippen und entfernen (`homedarts.remove_dart`) |
 | Dart nachtragen | nur mit „Übungsspiel manuelle Eingabe“ | „+“ im ersten leeren Dart der Aufnahme, `homedarts.throw_dart` ohne den Schalter |
 | Status beim Herausziehen | springt sofort zurück | „Bereit“ erst nach 1,5 s ohne Hand am Board, kein Flackern |
-| Fehlwurf beim Herausziehen | zählt | „Miss“ ohne Position bei Hand am Board oder bis 3 s nach dem Herausziehen (als erster Dart) wird verworfen |
+| Aufnahme mit nachgetragenen Darts | endet nur, wenn das Board Darts sah | volle Aufnahme endet mit dem Herausziehen oder dem nächsten Dart, nie mehr als 3 Darts |
+| Hand am Board | „Miss“ zählt | verworfen werden: „Miss“ ohne Position bei Hand am Board oder als erster Dart bis 3 s danach, jeder „Miss“ bis 1 s und jeder Dart bis 0,5 s nach der Hand sowie ein Dart, auf den in 0,7 s eine Hand folgt |
 | Reihenfolge mischen | - | Knopf in der Spielerliste, Modi wandern mit |
 | Ansicht „Kameras“ | - | Live-Bild je Kamera, Kalibrierung und Erkennungs-Schalter im HomeDarts-Dashboard |
 | Statusanzeige | „Bereit - wirf!“ | „Bereit“ (alle Sprachen) |
@@ -53,15 +54,16 @@ Bedienung, Karten und alles Weitere: [Dokumentation des Originals](https://denni
 
 ## Versionen
 
-Version = Version des Originals + Revision der Patches, z. B. `2.6.0.1`.
+Version = Version des Originals + Revision der Patches, z. B. `2.11.0.1`.
 Der Workflow [`build.yml`](.github/workflows/build.yml) prüft täglich, ob es ein
 neues Release des Originals gibt, spielt die Patches ein, lässt alle Tests des
 Originals laufen und veröffentlicht ein Release mit `homedarts.zip`.
-Passt ein Patch nicht mehr, schlägt der Lauf fehl.
+Passt ein Patch nicht mehr, legt der tägliche Lauf ein einziges Issue an und bleibt
+grün; nur angestoßene Läufe (Push, manuell) werden rot.
 
 Patch ändern: im Original-Klon (`upstream/`, Branch `x01-spieler`) committen,
-`git format-patch` nach `patches/`, `patches/REVISION` um 1 erhöhen, pushen.
-Lokal bauen: `scripts/build.sh v2.5.1 /tmp/homedarts-build`.
+`git format-patch` nach `patches/`, `patches/REVISION` um 1 erhöhen (neue Version
+des Originals: 1), pushen. Lokal bauen: `scripts/build.sh v2.11.0 /tmp/homedarts-build`.
 
 ## Lizenz
 
