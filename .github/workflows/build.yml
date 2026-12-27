@@ -47,7 +47,10 @@ jobs:
       known: ${{ steps.version.outputs.known }}
       done: ${{ steps.done.outputs.done }}
     steps:
+      # Volle Historie, damit auch ein Lauf auf einem Branch nach main pushen kann.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Release des Originals und eigene Version bestimmen
         id: version
