@@ -63,6 +63,7 @@ from .progress import Progress
 from .records import PersonalRecords
 from .report import REPORT_STORES, report_store
 from .runtime import AutodartsConfigEntry
+from .sayings import Settings
 from .storage import TrainingStore
 from .training import HISTORY_SIZE
 
@@ -424,6 +425,32 @@ def merge_stores(
 # -- restoring -------------------------------------------------------------------
 
 
+async def _async_guard(
+    hass: HomeAssistant, store: Store[dict[str, Any]], saved: dict[str, Any]
+) -> dict[str, Any]:
+    """The training store of a backup that replaces the one of the board: what the caller
+    may say stays as strict as it is here. Nobody restores a backup to take the lock for
+    children off, see sayings.Settings.guard."""
+
+    def read() -> Any:
+        with suppress(OSError, ValueError, KeyError, TypeError):
+            file = json.loads(Path(store.path).read_text(encoding="utf-8"))
+            return file["data"]["sayings"]
+        return None
+
+    ours, theirs = Settings(), Settings()
+    try:
+        ours.restore((await store.async_load() or {}).get("sayings"))
+    except UnsupportedStorageVersionError:
+        # A newer release wrote it, and the lock for children holds all the same.
+        ours.restore(await hass.async_add_executor_job(read))
+    theirs.restore(_part(saved, "data").get("sayings"))
+    theirs.guard(ours)
+    if saved["data"] is None and theirs == Settings():
+        return saved
+    return {**saved, "data": {**_part(saved, "data"), "sayings": theirs.stored()}}
+
+
 async def _async_write_stores(
     hass: HomeAssistant,
     entry: AutodartsConfigEntry,
@@ -454,6 +481,9 @@ async def _async_write_stores(
             }
             for name, store in zip(STORES, stores, strict=True)
         }
+    else:
+        training = await _async_guard(hass, stores[0], written["training"])
+        written = {**written, "training": training}
     # What the board holds now, so that the restore can be undone.
     try:
         keep = await hass.async_add_executor_job(backup_file, hass.config, file)

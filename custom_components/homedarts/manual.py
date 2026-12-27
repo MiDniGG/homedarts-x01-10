@@ -125,6 +125,9 @@ class ManualDarts:
         # Where each dart of the last visit came from: ("board", place),
         # ("extra", index) or ("hidden", place).
         self.sources: list[tuple[str, int]] = []
+        # A dart entered by hand for the next player of a bull-off, which follow_visit
+        # puts on the board once the visit before has ended.
+        self.beside: Extra | None = None
         self._board: list[dict[str, Any]] = []
         self._readings: list[dict[str, Any]] = []
         self._running = False
@@ -228,9 +231,35 @@ class ManualDarts:
             return 0
         return len(self._places(board))
 
-    def held(self, state: dict[str, Any]) -> dict[str, Any]:
-        """The board as it was before its new darts: only the hidden ones."""
-        places = set(self._places(segments(state) or []))
+    def reread(self, state: dict[str, Any]) -> None:
+        """A dart of an ended visit that the board reads as another bed now, such as one
+        put right in Autodarts, stays hidden. By its new bed, it would be a new dart, and
+        a dart of the visit in its old bed would be taken for it. More than one other bed
+        at once are other darts, and so is one that is alone on the board."""
+        board, before = segments(state) or [], self._board
+        if len(before) < 2 or len(board) < len(before):
+            return
+        changed = [
+            place
+            for place, dart in enumerate(before)
+            if _key(dart) != _key(board[place])
+        ]
+        if len(changed) != 1 or changed[0] in self._places(before):
+            return
+        (place,) = changed
+        beds = [_key(dart) for dart in self.hidden]
+        self.hidden[beds.index(_key(before[place]))] = board[place]
+        # The same state comes here again: it reads no other dart anew then.
+        before[place] = board[place]
+
+    def next_dart(self, state: dict[str, Any]) -> dict[str, Any]:
+        """The board with the first of its new darts alone."""
+        return self.held(state, len(self._readings) + 1)
+
+    def held(self, state: dict[str, Any], keep: int = 0) -> dict[str, Any]:
+        """The board as it was before its new darts: only the hidden ones, and as
+        many of the visit's as `keep` says."""
+        places = set(self._places(segments(state) or [])[keep:])
         throws = [
             throw
             for place, throw in enumerate(state.get("throws", []))
@@ -325,7 +354,7 @@ class ManualDarts:
             for place in range(len(self._readings))
         )
 
-    def lands(self, state: dict[str, Any], misses: str | None) -> bool:
+    def lands(self, state: dict[str, Any], misses: str | None = None) -> bool:
         """Whether the board shows a new dart that is no shadow of a hand."""
         board = segments(state)
         if board is None or not self._running_state(state):
@@ -379,10 +408,41 @@ class ManualDarts:
             self.extras, self.fixes = [], {}
             self.hidden = list(board)
             self.replayed = False
-        elif Counter(map(_key, visible)) - Counter(map(_key, self._readings)):
-            # New darts without an empty board in between: a missed takeout.
+        elif self.missed_takeout(state):
             self.extras, self.fixes = [], {}
             self.replayed = False
+        else:
+            self._fall_out(visible)
+
+    def missed_takeout(self, state: dict[str, Any]) -> bool:
+        """Whether the board shows the darts of the next visit without an empty board
+        in between: fewer darts, and not only those of the visit before."""
+        board = segments(state)
+        if board is None or is_takeout(state):
+            return False
+        visible = [board[place] for place in self._places(board)]
+        return len(visible) < len(self._readings) and bool(
+            Counter(map(_key, visible)) - Counter(map(_key, self._readings))
+        )
+
+    def _fall_out(self, visible: list[dict[str, Any]]) -> None:
+        """The darts behind one that fell out of the board move up, and keep their
+        corrections and the darts entered by hand between them."""
+        keys = list(map(_key, self._readings))
+        stay: list[int] = []
+        for key in map(_key, visible):
+            behind = stay[-1] + 1 if stay else 0
+            if key not in keys[behind:]:
+                # The board has put them into another order.
+                return
+            stay.append(keys.index(key, behind))
+        gone = [place for place in range(stay[-1]) if place not in stay]
+        moved = {place: index for index, place in enumerate(stay)}
+        self.fixes = {
+            moved[place]: fix for place, fix in self.fixes.items() if place in moved
+        }
+        for extra in self.extras:
+            extra.after -= sum(place < extra.after for place in gone)
 
     def _effective(
         self,
@@ -491,7 +551,8 @@ class ManualDarts:
 
     def end_visit(self) -> None:
         """The visit ends in Home Assistant; its darts on the board stay hidden."""
-        self.hidden = list(self._board)
+        # After a restart, they are known before the board has said anything.
+        self.hidden = [*self.hidden, *self._readings]
         self._readings = []
         self.extras, self.fixes = [], {}
         self.replayed = False

@@ -5,6 +5,7 @@
 import { escapeHtml, fill } from "./texts.js";
 import { boardSvg, fmt, NORM, numbersSvg, R } from "./board.js";
 import { UNDO_ICON } from "./styles.js";
+import { avatarHtml } from "./entities.js";
 import { BOARD_NUMBERS, modeAtBoard, over, upScore } from "./games.js";
 
 // Correcting and entering darts ---------------------------------------------------
@@ -84,8 +85,9 @@ function padBoardHtml(pad, ui) {
         : `<circle class="spot" ${at} r="${fmt(8 * size)}"/>`;
     })
     .join("");
+  const off = pad.disabled || pad.full;
   return (
-    `<svg class="pad-board${pad.disabled ? " disabled" : ""}"${pad.disabled ? "" : ` data-pad="spot"`}` +
+    `<svg class="pad-board${off ? " disabled" : ""}"${off ? "" : ` data-pad="spot"`}` +
     ` viewBox="${viewBoxText(view)}" role="img" aria-label="${escapeHtml(t("pad_spot"))}">` +
     `<g class="face">${boardSvg("classic")}</g><g class="numbers">${numbersSvg("classic")}</g>${pins}</svg>` +
     `<div class="pad-hint" aria-hidden="true">${escapeHtml(t("pad_spot_hint"))}</div>`
@@ -255,6 +257,8 @@ export function scoreAnswer(entry, points, answers = {}) {
 
 // What the score view does, and Cancel, after which the pad keeps the keys of a keyboard.
 export const SCORE_ACTIONS = ["score", "digit", "erase", "enter", "answer", "cancel"];
+// Those of them that enter one, which nothing does after a bust.
+export const SCORE_KEYS = ["digit", "erase", "enter", "answer"];
 
 // The score view of the keypad, in the pad's head the score typed so far with what it
 // leaves, or the question after it; below, the digits in four rows of three, as tall as
@@ -306,7 +310,7 @@ export function padHtml(pad, ui) {
   const button = (action, value, content, extra = "", off = false) =>
     `<button type="button" data-pad="${action}"${value === undefined ? "" : ` data-value="${escapeHtml(value)}"`}` +
     ` data-focus="${escapeHtml(`${action}:${value ?? ""}`)}"` +
-    `${(pad.disabled && action !== "cancel") || off ? " disabled" : ""}${extra}>${content}</button>`;
+    `${(pad.disabled && action !== "cancel") || off || (pad.full && ["bed", "multiplier"].includes(action)) || (pad.bust && SCORE_KEYS.includes(action)) ? " disabled" : ""}${extra}>${content}</button>`;
   const title = pad.dart
     ? fill(t("correct_title"), { dart: pad.dart })
     : pad.add
@@ -323,8 +327,8 @@ export function padHtml(pad, ui) {
       button(
         "multiplier",
         multiplier,
-        "SDT"[multiplier - 1],
-        ` class="multiplier" aria-pressed="${pad.multiplier === multiplier}" aria-label="${escapeHtml(t(name))}"`
+        `<span aria-hidden="true">${"SDT"[multiplier - 1]}</span><small>${escapeHtml(t(name))}</small>`,
+        ` class="multiplier" aria-pressed="${pad.multiplier === multiplier}"`
       )
     )
     .join("");
@@ -337,6 +341,11 @@ export function padHtml(pad, ui) {
     button("bed", "MISS", escapeHtml(t("miss")), ` class="miss"`),
   ].join("");
   const confirm = (action, key) => escapeHtml(t(pad.confirm === action ? "confirm" : key));
+  // The player whose turn it is next is named with the picture, where that is known.
+  const next = () =>
+    pad.up && pad.confirm !== "next"
+      ? `<span class="up">${avatarHtml(pad.up.picture)}${escapeHtml(fill(t("next_name"), { name: pad.up.name }))}</span>`
+      : confirm("next", pad.next ?? "next_player");
   const confirming = (action) => (pad.confirm === action ? " confirm" : "");
   // A dart the board saw twice, or a miss it read at the takeout, comes out with a second tap.
   const cancel = button("cancel", undefined, escapeHtml(t("pad_cancel")), ` class="secondary"`);
@@ -344,7 +353,7 @@ export function padHtml(pad, ui) {
     ? button("remove", undefined, confirm("remove", "remove_dart"), ` class="secondary${confirming("remove")}"`) + cancel
     : pad.add
       ? cancel
-      : button("next", undefined, confirm("next", "next_player"), ` class="secondary${confirming("next")}"`) +
+      : (pad.next === null ? "" : button("next", undefined, next(), ` class="secondary${pad.full ? " go" : ""}${confirming("next")}"`)) +
       (pad.undo === undefined
         ? ""
         : button(

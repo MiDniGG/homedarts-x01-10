@@ -7,7 +7,21 @@ import { hasOwn, lastOf } from "./older-browsers.js";
 import { documentation, escapeHtml, fill, TEXT } from "./texts.js";
 import { avatarHtml, cleanName, finite, LOBBY_LIMITS, named, nameKey } from "./entities.js";
 import { cueHtml } from "./styles.js";
-import { BULL_MODES, gameGroup, inModeOf, outModeOf, X01_MODES } from "./games.js";
+import { BOT_MOODS, botChange, botChoice, botPickerHtml, botRowHtml, botStart, closestLevel, lineupKey } from "./bot-picker.js";
+import { botTitle, gameGroup, X01_MODES } from "./games.js";
+import { evenTeams, longestWaiting, meanOf, nextPartners, shuffled } from "./lineup.js";
+import {
+  boardOptions,
+  mainOptionsHtml,
+  moreOptionsHtml,
+  optionChange,
+  pageOptions,
+  pageRules,
+  pageStartRules,
+  partyRules,
+  rulesToChoose,
+  toggleHtml,
+} from "./lobby-options.js";
 import {
   BEST_OF_LIMITS,
   bestOfLegs,
@@ -32,26 +46,46 @@ const PARTY_PLAYERS = 8;
 // PARTY_PLAYERS; every seat has a name of its own.
 const PLAYER_LIMIT = 12;
 
-// A game that ended opens the new game screen after this pause, so the result shows first.
-export const LOBBY_DELAY = 8000;
 // The longest time of a timer, almost 25 days: a browser runs a longer one at once.
 export const LONGEST_TIMER = 2 ** 31 - 1;
-const LOBBY_OPTIONS = ["bull_off", "bull_off_distance", "teams", "three_in_a_bed", "fair_start"];
-// The round limit of X01 in the steps the screen offers, 0 for none, up to 50.
-const ROUND_STEPS = [0, 5, 10, 15, 20, 30, 50];
+// What is on or off besides the rules of the game, which are those of lobby-options.js.
+const LOBBY_SWITCHES = ["teams", "third_place", "random_draw"];
+// The taps that change who plays with whom.
+export const LINEUP_DRAWS = ["shuffle", "partners", "even"];
 // Teams are two pairs of players; start scores of their own go in steps of 100.
 const TEAM_SIZE = 4;
-// The bot's level: its 3-dart average, set in steps of 10.
-const BOT_LEVELS = [20, 120];
-const BOT_STEP = 10;
-const BOT_DEFAULT = 60;
+// What stands for the bot among the seats of the players.
+export const BOT_SEAT = "bot";
 const START_STEP = 100;
 const START_LIMITS = [101, 1001];
 // A fair start score is rounded to this.
 const FAIR_STEP = 10;
+// Whether the players have start scores of their own to see and to set: once somebody asks for
+// them, and by themselves where they start from different ones already.
+const ownStarts = (choice) =>
+  gameGroup(choice.game) === "x01" &&
+  (choice.own_starts === true || choice.fair_start || choice.botStart > 0 || choice.starts.some(Boolean));
+
+// The start score that everybody plays from, by their seats, the bot's last: their own one, or as
+// partners the one of their team's first player. 0 is the game's.
+export function playedStarts(choice) {
+  const own = choice.players.map((_, seat) => choice.starts?.[seat] ?? 0);
+  if (botSeat(choice)) own.push(choice.botStart ?? 0);
+  return teamsPlay(choice) ? own.map((start, seat) => (seat < TEAM_SIZE ? own[seat % (TEAM_SIZE / 2)] : start)) : own;
+}
+
+// Everybody from the score of the game, and back to their own ones while the same players play.
+function toggledStarts(choice) {
+  const { players, starts, botStart, kept } = choice;
+  const who = players.join("\n");
+  if (!ownStarts(choice)) return { own_starts: true, ...(kept?.who === who && kept.own) };
+  const same = { own_starts: false, fair_start: false, starts: starts.map(() => 0), botStart: 0 };
+  return { ...same, kept: { who, own: { starts, botStart } } };
+}
+
 // The changes of a choice after which a fair start works out the scores again; other
 // changes leave them, with what − and + did to them.
-const LINEUP_ACTIONS = ["game", "mode", "add", "guest", "remove", "up", "down", "shuffle", "bot"];
+const LINEUP_ACTIONS = ["game", "mode", "add", "guest", "remove", "up", "down", ...LINEUP_DRAWS, "bot"];
 const FAIR_TOGGLES = ["fair_start", "teams"];
 
 // What a game asks of the players, and whether the X01 rules apply.
@@ -59,10 +93,10 @@ export function gameRules(game, limit = LOBBY_LIMITS.players) {
   const group = gameGroup(game);
   return {
     x01: group === "x01",
-    // Four players of X01 or a Cricket game may play as two teams, and the
-    // bot plays these games, too.
+    // Four players of X01 or a Cricket game may play as two teams; the bot plays every
+    // game but the training games.
     teams: group === "x01" || group === "cricket",
-    bot: group === "x01" || group === "cricket",
+    bot: group !== "training",
     minPlayers: game === "killer" ? 2 : 1,
     maxPlayers: group === "party" || group === "training" ? Math.max(PARTY_PLAYERS, limit) : group === "x01" || group === "cricket" ? limit : LOBBY_LIMITS.players,
   };
@@ -82,6 +116,9 @@ export function lobbyGames(options, offered) {
 const within = (value, max, fallback) =>
   Number.isInteger(value) ? Math.min(Math.max(value, 1), max) : fallback;
 
+// The start score of a player's own as the board has it, 0 for that of the game.
+const startAt = ({ starts }, index) => (Array.isArray(starts) && Number.isInteger(starts[index]) ? starts[index] : 0);
+
 // The choice the new game screen starts from: the game, the players and the
 // rules as the board has them now. A name twice becomes a guest.
 export function lobbyChoice(board, games) {
@@ -95,45 +132,39 @@ export function lobbyChoice(board, games) {
   // Players without any name need not be chosen: the game starts with one of them.
   const chosen = players.some(Boolean) ? players : [];
   const starts = Array.isArray(board.starts) ? board.starts : [];
-  // Partners play from the start score of the first player of their team.
-  const hasBot = Number.isInteger(board.bot) && board.bot > 0;
-  const seats = count + Number(hasBot);
-  const own = (index) => (board.teams === true && seats === TEAM_SIZE ? index % 2 : index);
-  const start = (index) => (Number.isInteger(starts[own(index)]) ? starts[own(index)] : 0);
   // The most players of X01 and the Cricket games, as the board has them.
   const most = Number.isInteger(board.max_players)
     ? Math.min(Math.max(board.max_players, LOBBY_LIMITS.players), PLAYER_LIMIT)
     : LOBBY_LIMITS.players;
-  // The bot takes the seat after the players, or the last one.
-  const botSeatIndex = Math.min(count, most - 1);
+  const hasBot = Number.isInteger(board.bot) && board.bot > 0 && count < gameRules(game, most).maxPlayers;
   return {
     game,
     max_players: most,
     players: chosen,
     // The start score of every player, 0 for the game's; set ones go back with the start.
-    starts: chosen.map((_, index) => start(index)),
+    starts: chosen.map((_, index) => startAt(board, index)),
     // The Out mode of every seat of its own, "game" for the game's.
     outs: chosen.map((_, index) => seatMode(board.outs?.[index])),
     // Whether a seat plays its own Out mode now: the start then sets every seat again.
     own_outs: (board.outs ?? []).some((mode) => seatMode(mode) !== "game"),
-    // The bot's, from the seat it takes after the players.
-    // Only the first four seats have a start score of their own.
-    botStart: hasBot && botSeatIndex < LOBBY_LIMITS.players ? start(botSeatIndex) : 0,
+    // The bot's, from the seat it takes after the players. Only the first four seats have a
+    // start score of their own.
+    botStart: hasBot && count < LOBBY_LIMITS.players ? startAt(board, count) : 0,
     handicap: starts.some((value) => Number.isInteger(value) && value > 0),
-    // Whether the start scores come from the players' averages.
-    fair_start: false,
     teams: board.teams === true,
     legs: within(board.legs, LOBBY_LIMITS.legs, 1),
     sets: within(board.sets, LOBBY_LIMITS.sets, 1),
-    in_mode: inModeOf(board),
-    out_mode: outModeOf(board),
-    bull_mode: board.bull_mode === "50_50" ? "50_50" : "25_50",
-    max_rounds: Number.isInteger(board.max_rounds) ? Math.min(Math.max(board.max_rounds, 0), lastOf(ROUND_STEPS)) : 0,
-    bull_off: board.bull_off === true,
-    bull_off_distance: board.bull_off_distance === true,
-    three_in_a_bed: board.three_in_a_bed !== false,
-    // The bot's level, where the board has a bot.
-    ...(Number.isInteger(board.bot) && board.bot >= BOT_LEVELS[0] ? { bot: Math.min(board.bot, BOT_LEVELS[1]) } : {}),
+    ...boardOptions(board),
+    // Whether the rules that few change show, and how often the players were drawn since the
+    // last other tap: every draw shows that something happened.
+    more: false,
+    drawn: 0,
+    // The row whose player is being moved, where a narrow screen shows the arrows of one only, and
+    // the names in the order in which somebody has put them by hand.
+    moving: null,
+    by_hand: null,
+    // Who the bot is, where the board has one.
+    ...botChoice(board),
     // A tournament instead of a match, with the settings of the next tournament.
     tournament: false,
     format: TOURNAMENT_FORMATS.includes(board.format) ? board.format : "round_robin",
@@ -153,18 +184,23 @@ export function lobbyChoice(board, games) {
   };
 }
 
-// Whether the bot plays the chosen game: in a match of X01 or a Cricket game.
-const botSeat = (choice) => Boolean(choice.bot) && !choice.tournament && gameRules(choice.game).bot;
-
 // The rules of the chosen game, with as many seats as the board gives X01 and Cricket.
 const choiceRules = (choice) => gameRules(choice.game, choice.max_players);
 
-// How many players a choice takes: up to four in a match, eight in a round robin and
-// 32 in the other tournaments; the bot takes a seat of its own.
+// How many players a choice takes: as many as the board allows in a match, eight in a round
+// robin and 32 in the other tournaments.
 const playerLimit = (choice) =>
   choice.tournament
     ? tournamentPlayers(choice.format)[1]
-    : choiceRules(choice).maxPlayers - Number(botSeat(choice));
+    : choiceRules(choice).maxPlayers;
+
+// Whether the bot would play the chosen game: every match, but no training game and no tournament.
+const botGame = (choice) => Boolean(choice.bot) && !choice.tournament && gameRules(choice.game).bot;
+
+// Whether the bot has a seat in it. The players come first: where they take them all, it sits
+// this game out and stays set for the next one.
+const botSeat = (choice) => botGame(choice) && choice.players.length < playerLimit(choice);
+const botRests = (choice) => botGame(choice) && !botSeat(choice);
 
 // Whether a choice is a match of two teams, the bot in one of them or not.
 const teamsPlay = (choice) =>
@@ -172,6 +208,22 @@ const teamsPlay = (choice) =>
   !choice.tournament &&
   gameRules(choice.game).teams &&
   seatedPlayers(choice).length + Number(botSeat(choice)) === TEAM_SIZE;
+
+// What both teams score with three darts on average, where whoever has no average yet counts as
+// much as the others do. Null without teams, and while nobody has one.
+function teamAverages(choice) {
+  const averages = seatAverages(choice);
+  const usual = meanOf(averages.slice(0, seatedPlayers(choice).length));
+  if (!teamsPlay(choice) || usual === null) return null;
+  return [0, 1].map((team) => meanOf(averages.map((average) => average || usual).filter((_, seat) => seat % 2 === team)));
+}
+
+// Everybody who plays, by their seats, which the bot takes the last of, as two teams.
+export function lobbyTeams(choice) {
+  if (!teamsPlay(choice)) return null;
+  const seats = [...seatedPlayers(choice).keys(), ...(botSeat(choice) ? [BOT_SEAT] : [])];
+  return [0, 1].map((team) => seats.filter((_, seat) => seat % 2 === team));
+}
 
 // The 3-dart averages of the players' last legs, which a fair start goes by.
 export function lobbyAverages(profiles) {
@@ -183,13 +235,27 @@ export function lobbyAverages(profiles) {
   );
 }
 
+// Who began the last games, the last one first: the one on the board, and the matches of the history,
+// of which the first may be that game.
+export function lobbyBegan(board, last) {
+  const listed = last?.attributes?.matches;
+  const matches = (Array.isArray(listed) ? listed : [])
+    .map((match) => (Array.isArray(match?.players) ? match.players.map((player) => String(player?.name ?? "")) : []))
+    .filter((names) => names.length);
+  const now = Array.from({ length: within(board.players, PLAYER_LIMIT, 1) }, (_, index) => String(board.names[index] ?? ""));
+  const same = matches.length > 0 && now.every((name, index) => nameKey(name) === nameKey(matches[0][index] ?? ""));
+  return [...(same ? [] : [now[0]]), ...matches.map(([first]) => first)];
+}
+
 // The players of a choice who get a seat, and their averages.
 const seatedPlayers = (choice) => choice.players.slice(0, playerLimit(choice));
 const averageOf = (choice, name) => choice.averages?.get(nameKey(name)) ?? null;
-const meanOf = (numbers) => {
-  const known = numbers.filter(Boolean);
-  return known.length ? known.reduce((sum, number) => sum + number, 0) / known.length : null;
-};
+// Those of everybody who plays, the bot's after them: one that adapts plays like the middle of
+// them, whoever they are.
+function seatAverages(choice) {
+  const averages = seatedPlayers(choice).map((name) => averageOf(choice, name));
+  return botSeat(choice) ? [...averages, choice.bot_adapts ? meanOf(averages) : choice.bot] : averages;
+}
 
 // Each player's start score in an X01 game, as the integration works it out in
 // fair_starts of rating.py, and the tests of both read the same cases: the strongest
@@ -213,9 +279,7 @@ function fairLineup(choice) {
   }
   const game = Number(choice.game);
   const seated = seatedPlayers(choice);
-  const averages = seated.map((name) => averageOf(choice, name));
-  const bot = botSeat(choice);
-  if (bot) averages.push(choice.bot);
+  const averages = seatAverages(choice);
   // Only the first four seats have a start score of their own: with more, the others
   // would start behind, so everyone plays the game's.
   if (averages.length > LOBBY_LIMITS.players) return { starts: choice.players.map(() => 0), botStart: 0 };
@@ -226,16 +290,21 @@ function fairLineup(choice) {
   }
   return {
     starts: choice.players.map((_, index) => (index < seated.length ? starts[index] : 0)),
-    botStart: bot ? lastOf(starts) : 0,
+    botStart: botSeat(choice) ? lastOf(starts) : 0,
   };
 }
 
 // The level at which the bot plays like the players of a choice: their average, in the
 // steps of the bot; none before they have one.
-export function botMatch(choice) {
-  const mean = meanOf(seatedPlayers(choice).map((name) => averageOf(choice, name)));
-  if (mean === null) return null;
-  return Math.min(Math.max(Math.round(mean / BOT_STEP) * BOT_STEP, BOT_LEVELS[0]), BOT_LEVELS[1]);
+export const botMatch = (choice) => closestLevel(meanOf(seatedPlayers(choice).map((name) => averageOf(choice, name))));
+
+// The seats of these players in the order in which they should begin with new partners: as somebody has
+// put them by hand, or by who has waited longest. A bull-off decides it itself.
+function beginQueue({ by_hand: order, bull_off: bull, began }, names) {
+  if (!order) return bull ? [] : longestWaiting(names, began);
+  // Who came later has no place in that order.
+  const place = (seat) => order.indexOf(names[seat]) + 1 || order.length + 1;
+  return [...names.keys()].sort((one, other) => place(one) - place(other));
 }
 
 // The Out mode of a seat of its own: one of X01, or "game" for the game's.
@@ -243,8 +312,8 @@ const SEAT_MODES = ["game", ...X01_MODES];
 const seatMode = (mode) => (SEAT_MODES.includes(mode) ? mode : "game");
 
 // The choice after a tap: a game, a player added, moved or removed, the format or a rule.
-export function lobbyChange(choice, action, value) {
-  const next = { ...choice, players: [...choice.players], starts: [...(choice.starts ?? [])] };
+export function lobbyChange(choice, action, value, random = Math.random) {
+  const next = { ...choice, players: [...choice.players], starts: [...(choice.starts ?? [])], darts: [...(choice.darts ?? [])] };
   next.outs = next.players.map((_, index) => seatMode(choice.outs?.[index]));
   const index = Number(value);
   const room = next.players.length < playerLimit(next);
@@ -255,15 +324,15 @@ export function lobbyChange(choice, action, value) {
     next.tournament = value === "tournament";
     // A tournament plays straight or double in and out: master comes closest to double.
     for (const rule of ["in_mode", "out_mode"]) if (next.tournament && next[rule] === "master") next[rule] = "double";
-    // The start scores stay with their players.
+    // The start scores and the darts stay with their players.
     const kept = next.players
-      .map((name, index) => [name, next.starts[index] ?? 0])
+      .map((name, index) => [name, next.starts[index] ?? 0, next.darts[index], next.outs[index]])
       .filter(([name]) => name || !next.tournament)
       .slice(0, playerLimit(next));
-    const outs = new Map(next.players.map((name, index) => [name, next.outs[index]]));
     next.players = kept.map(([name]) => name);
     next.starts = kept.map(([, start]) => start);
-    next.outs = next.players.map((name) => outs.get(name));
+    next.darts = kept.map(([, , dart]) => dart);
+    next.outs = kept.map(([, , , out]) => out);
   } else if (action === "now") {
     next.now = next.now === value ? null : value;
   } else if (action === "format" && TOURNAMENT_FORMATS.includes(value)) {
@@ -291,40 +360,47 @@ export function lobbyChange(choice, action, value) {
   } else if (action === "remove") {
     next.players.splice(index, 1);
     next.starts.splice(index, 1);
+    next.darts.splice(index, 1);
     next.outs.splice(index, 1);
   } else if (action === "up" || action === "down") {
     const other = action === "up" ? index - 1 : index + 1;
     if (other >= 0 && other < next.players.length) {
       [next.players[index], next.players[other]] = [next.players[other], next.players[index]];
       [next.starts[index], next.starts[other]] = [next.starts[other] ?? 0, next.starts[index] ?? 0];
+      [next.darts[index], next.darts[other]] = [next.darts[other], next.darts[index]];
       [next.outs[index], next.outs[other]] = [next.outs[other], next.outs[index]];
     }
-  } else if (action === "shuffle" && next.players.length > 1) {
-    // The seats at random, never as they were; the players take their start scores and
-    // Out modes along.
-    const order = next.players.map((_, seat) => seat);
-    while (order.every((seat, place) => seat === place)) {
-      for (let place = order.length - 1; place > 0; place -= 1) {
-        const other = Math.floor(Math.random() * (place + 1));
-        [order[place], order[other]] = [order[other], order[place]];
-      }
-    }
-    const { players, starts, outs } = next;
-    next.players = order.map((seat) => players[seat]);
-    next.starts = order.map((seat) => starts[seat]);
-    next.outs = order.map((seat) => outs[seat]);
+  } else if (action === "shuffle" || (LINEUP_DRAWS.includes(action) && teamsPlay(next))) {
+    const names = seatedPlayers(next);
+    const everybody = [...next.players.keys()];
+    const drawn = {
+      shuffle: () => shuffled(everybody.length, random),
+      partners: () => nextPartners(names, beginQueue(next, names)),
+      even: () => evenTeams(names, seatAverages(next)) ?? everybody,
+    }[action]();
+    // The bot has a seat, but no row among the players. Who has none keeps waiting behind them.
+    const order = [...drawn, ...everybody].filter((seat, place, seats) => seat < everybody.length && seats.indexOf(seat) === place);
+    next.players = order.map((seat) => choice.players[seat]);
+    // A start score, the dart and the Out mode stay with their player.
+    next.starts = order.map((seat) => choice.starts?.[seat] ?? 0);
+    next.darts = order.map((seat) => choice.darts?.[seat]);
+    next.outs = order.map((seat) => seatMode(choice.outs?.[seat]));
   } else if (action === "out" && index in next.players) {
     // The next Out mode of the player's own, back to the game's after master.
     next.outs[index] = SEAT_MODES[(SEAT_MODES.indexOf(next.outs[index]) + 1) % SEAT_MODES.length];
   } else if ((action === "lower" || action === "raise") && gameGroup(next.game) === "x01" && index in next.players) {
     // A start score of the player's own in steps of 100; the game's start is 0.
     const game = Number(next.game);
-    const shown = (next.starts[index] || game) + (action === "raise" ? START_STEP : -START_STEP);
-    const start = Math.min(Math.max(shown, START_LIMITS[0]), START_LIMITS[1]);
-    next.starts[index] = start === game ? 0 : start;
-    // Partners play from one score.
+    const shown = (playedStarts(next)[index] || game) + (action === "raise" ? START_STEP : -START_STEP);
+    const limited = Math.min(Math.max(shown, START_LIMITS[0]), START_LIMITS[1]);
+    const start = limited === game ? 0 : limited;
+    next.starts[index] = start;
+    // Partners play from one score, so it is that of both.
     const partner = (index + TEAM_SIZE / 2) % TEAM_SIZE;
-    if (teamsPlay(next) && partner in next.players) next.starts[partner] = next.starts[index];
+    if (teamsPlay(next) && index < TEAM_SIZE) {
+      if (partner in next.players) next.starts[partner] = start;
+      else next.botStart = start;
+    }
   } else if (action === "legs" || action === "sets") {
     next[action] = within(next[action] + index, LOBBY_LIMITS[action], next[action]);
   } else if (action === "best_of") {
@@ -333,37 +409,27 @@ export function lobbyChange(choice, action, value) {
     next.best_of = legs < BEST_OF_LIMITS[0] ? (index > 0 ? BEST_OF_LIMITS[0] : 0) : Math.min(legs, BEST_OF_LIMITS[1]);
   } else if (TABLE_POINTS.includes(action)) {
     Object.assign(next, pointsStep(next, action, index));
-  } else if ((action === "in_mode" || action === "out_mode") && X01_MODES.includes(value)) {
-    next[action] = next.tournament && value === "master" ? next[action] : value;
-  } else if (action === "bull_mode" && BULL_MODES.includes(value)) {
-    next.bull_mode = value;
-  } else if (action === "max_rounds") {
-    // The next step up or down; a limit of the board between steps goes to its neighbours.
-    const steps = index > 0 ? ROUND_STEPS.filter((step) => step > next.max_rounds) : ROUND_STEPS.filter((step) => step < next.max_rounds);
-    next.max_rounds = (index > 0 ? steps[0] : lastOf(steps)) ?? next.max_rounds;
-  } else if (action === "toggle" && [...LOBBY_OPTIONS, "third_place", "random_draw"].includes(value)) {
+  } else if (action === "more") {
+    next.more = !next.more;
+  } else if (action === "toggle" && LOBBY_SWITCHES.includes(value)) {
     next[value] = !next[value];
   } else if (action === "bot") {
-    // In, out, weaker, stronger or at the players' level; a new bot plays at a medium level.
-    const level = {
-      add: BOT_DEFAULT,
-      remove: 0,
-      lower: next.bot - BOT_STEP,
-      raise: next.bot + BOT_STEP,
-      match: botMatch(next) ?? next.bot,
-    }[value];
-    const seated = value === "add" ? room && !next.bot : Boolean(next.bot);
-    if (seated && level !== undefined) next.bot = level && Math.min(Math.max(level, BOT_LEVELS[0]), BOT_LEVELS[1]);
-  }
+    // In, out, or somebody else.
+    if (value === "add" ? room && !next.bot : next.bot) Object.assign(next, botChange(next, value, botMatch(next)));
+  } else if (action === "bot_mood") {
+    next.bot_mood = value;
+  } else if (action === "toggle" && value === "own_starts") {
+    Object.assign(next, toggledStarts(next));
+  } else Object.assign(next, optionChange(next, action, value));
+  next.drawn = LINEUP_DRAWS.includes(action) ? next.drawn + 1 : 0;
+  // The arrows go along with the player whom they move.
+  const goesAlong = Number.isInteger(next.moving) && { up: index - 1, down: index + 1 }[action];
+  next.moving = action === "handle" ? index : (goesAlong || goesAlong === 0) ? goesAlong : null;
+  if (["up", "down", "shuffle"].includes(action)) next.by_hand = action === "shuffle" ? null : [...next.players];
   const fairToggled = action === "toggle" && FAIR_TOGGLES.includes(value);
   // Off, a fair start leaves the game's start scores behind.
   if ((next.fair_start && (LINEUP_ACTIONS.includes(action) || fairToggled)) || (fairToggled && value === "fair_start")) {
     Object.assign(next, fairLineup(next));
-  }
-  // Partners play from one score, the one of the team's first player, so that is what shows.
-  if (teamsPlay(next)) {
-    next.starts = next.starts.map((_, seat) => next.starts[seat % (TEAM_SIZE / 2)]);
-    if (botSeat(next)) next.botStart = next.starts[seatedPlayers(next).length % (TEAM_SIZE / 2)];
   }
   return next;
 }
@@ -405,24 +471,47 @@ export function lobbySuggestions(profiles, names, links, chosen) {
   return [...all.filter((person) => person.home), ...all.filter((person) => !person.home)];
 }
 
+// The choice as the last game was played: players of a match who all play without a name are still
+// as many, and a bot that is set but didn't play is none.
+export function lastChoice(board, games, botPlayed = true) {
+  const choice = lobbyChoice(botPlayed ? board : { ...board, bot: null }, games);
+  const count = within(board.players, PLAYER_LIMIT, 1);
+  if (choice.players.length || count < 2) return choice;
+  return { ...choice, players: Array(count).fill(""), starts: Array.from({ length: count }, (_, index) => startAt(board, index)), outs: Array.from({ length: count }, (_, index) => seatMode(board.outs?.[index])) };
+}
+
+// The bot of the last game goes on in this one, by its name.
+const sameBot = (choice, { bot_name: name }) => (name ? { ...choice, bot_name: name, bot_named: lineupKey(choice) } : choice);
+
+// The seats in the order of a rematch, as _next_order of practice.py has them: everybody moves up by
+// one. Partners stay partners: beside a bot, which has the last seat, its two opponents change places,
+// and where partners have different start scores, whoever's their team plays from stays its first player.
+function nextOrder(choice) {
+  const seats = [...choice.players.keys()];
+  if (!teamsPlay(choice)) return [...seats.slice(1), ...seats.slice(0, 1)];
+  const same = choice.starts[0] === choice.starts[TEAM_SIZE / 2];
+  if (botSeat(choice)) return same ? [2, 1, 0] : seats;
+  return same ? [1, 2, 3, 0] : [1, 0, 3, 2];
+}
+
 // The game that has just ended once more, with its players and settings as the board still
 // has them. As between friends at a board, the next player in the order begins; the bot keeps
-// its seat after the players. Null where the screen doesn't offer the game any more.
-export function rematchChoice(board, games) {
+// its seat after the players, and its name, and one that is set but didn't play stays out again.
+// Null where the screen doesn't offer the game any more.
+export function rematchChoice(board, games, botPlayed = true) {
   if (!games.includes(board.game)) return null;
-  const choice = lobbyChoice(board, games);
-  // Players of a match who all play without a name are still as many.
-  const count = within(board.players, PARTY_PLAYERS, 1);
-  const players = choice.players.length || count < 2 ? choice.players : Array(count).fill("");
-  const next = (seats) => (seats.length > 1 ? [...seats.slice(1), seats[0]] : seats);
-  return { ...choice, players: next(players), starts: next(choice.starts) };
+  const choice = lastChoice(board, games, botPlayed);
+  const order = nextOrder(choice);
+  const next = (list) => order.map((seat) => list[seat]);
+  return sameBot({ ...choice, players: next(choice.players), starts: next(choice.starts), outs: next(choice.outs) }, board);
 }
 
 // "Rematch" for a match, "Play again" for a game of one player; and who begins, where not the
 // bull-off decides it.
 export function rematchHtml(choice, ui, starting = false) {
   const { t } = ui;
-  const match = choice.players.length + Number(botSeat(choice)) > 1;
+  // Nobody chosen is one player without a name.
+  const match = Math.max(choice.players.length, 1) + Number(botSeat(choice)) > 1;
   const first = match && !choice.bull_off ? choice.players[0] : "";
   return (
     `<button type="button" class="rematch" data-lobby="again" data-focus="again"${starting ? ' disabled aria-busy="true"' : ""}>` +
@@ -431,14 +520,82 @@ export function rematchHtml(choice, ui, starting = false) {
   );
 }
 
+// The seats of the players in a match: players beyond them sit out.
+export const seatsFor = (choice) => choiceRules(choice).maxPlayers;
+
+// A game to choose from, as a page of a skin gets it: how many can play it, with whom, and the
+// rules that it can be played by, as `choice` has them.
+export function pageGame(id, name, choice, { board, t }) {
+  const rules = gameRules(id, choice.max_players);
+  const { minPlayers, maxPlayers, teams, bot } = rules;
+  const options = pageOptions({ ...choice, game: id }, rules, { board, t });
+  return { id, name, group: gameGroup(id), minPlayers, maxPlayers, teams, bot, options };
+}
+
+// Everybody's own start score for a page, the bot's after the players'.
+const pageStarts = ({ bot, starts, botStart }) => (bot > 0 ? [...starts, botStart] : starts);
+
+// The players of a page in another order, and who plays with whom as two teams where they are four
+// with the bot: what both score on average, and who has no average yet, which makes even teams a guess.
+export function pageLineup(draw, { players, bot, starts } = {}, { averages = new Map(), began = [] } = {}, random = Math.random) {
+  const seated = { ...pageChoice({ game: "501", players, bot, starts, teams: true }), drawn: 0, averages, began };
+  const choice = LINEUP_DRAWS.includes(draw) ? lobbyChange(seated, draw, undefined, random) : seated;
+  const strengths = seatAverages(choice);
+  return {
+    players: choice.players,
+    starts: pageStarts(choice),
+    // The bot is null, as "" is a player without a name.
+    pairs: lobbyTeams(choice)?.map((team) => team.map((seat) => (seat === BOT_SEAT ? null : choice.players[seat]))) ?? null,
+    averages: teamAverages(choice),
+    unknown: seatedPlayers(choice).filter((_, seat) => !strengths[seat]),
+  };
+}
+
+// A choice in the words of a page, which can start it again as it is.
+export const pageStart = ({ game, players, legs, sets, teams, bot = 0, starts, botStart, ...rules }) => ({
+  ...{ game, players, legs, sets, teams, starts: pageStarts({ bot, starts, botStart }) },
+  ...(bot > 0 && rules.bot_adapts ? { bot: "adaptive", botMood: rules.bot_mood } : { bot }),
+  ...pageStartRules(rules),
+});
+
+// The bot of a page: one that adapts to its players, as in the mood of the last game, one with a
+// level of its own, or none.
+const pageBot = (bot) => (bot === "adaptive" ? botChange({ bot: 0 }, bot, null) : { bot: Number(bot) || 0, bot_adapts: false });
+
+// What a page of a skin starts, as the choice has it. A page can say anything: what is no list of
+// names or numbers counts as left out.
+export function pageChoice({ game, players, legs, sets, teams, bot, botMood, starts, ...rules }) {
+  const names = (Array.isArray(players) ? players : []).map((name) => cleanName(String(name ?? "")));
+  // One for each player and the bot's after them; 0 is that of the game.
+  const own = Array.isArray(starts) ? starts : [];
+  const scores = [...names, null].map((_, seat) => Math.max(Math.trunc(Number(own[seat])) || 0, 0));
+  return {
+    ...pageRules(rules),
+    ...{ game: String(game), players: names, starts: scores.slice(0, names.length), botStart: scores[names.length] },
+    ...{ legs: within(legs, LOBBY_LIMITS.legs, 1), sets: within(sets, LOBBY_LIMITS.sets, 1), ...pageBot(bot) },
+    ...(BOT_MOODS.includes(botMood) && { bot_mood: botMood }),
+    ...{ teams: teams === true, fair_start: false, tournament: false },
+  };
+}
+
+// Who plays which game, in any order.
+const lineup = ({ game, players, bot, bot_adapts: adapts }) => JSON.stringify([game, players.map(nameKey).sort(), adapts || bot]);
+
+// The choice of a page on this board. The game that has just ended with the same ones once more is a
+// rematch, wherever somebody starts it: the bot keeps its name.
+export function pageMatch(start, board, games) {
+  const choice = { ...lobbyChoice(board, games), ...pageChoice(start), auto: false };
+  return lineup(choice) === lineup(lastChoice(board, games)) ? sameBot(choice, board) : choice;
+}
+
 // Whether a suggestion fits what is typed into the name field: any part of the name,
 // regardless of case; an empty field fits everybody.
 export const lobbyMatches = (name, draft) => nameKey(name).includes(nameKey(draft).trim());
 
 // The start_game action for a choice; rules the game or the board does not have stay out.
-export function startGameData(choice, { entry = null, distance = false, bed = false } = {}) {
+export function startGameData(choice, { entry = null, distance = false, bed = false, party } = {}) {
   const rules = choiceRules(choice);
-  const players = choice.players.slice(0, rules.maxPlayers - Number(botSeat(choice)));
+  const players = choice.players.slice(0, seatsFor(choice));
   const data = { game: choice.game, players: players.length ? players : [""] };
   if (entry) data.config_entry_id = entry;
   // Nobody chosen is one player without a name, who may play the bot.
@@ -454,23 +611,24 @@ export function startGameData(choice, { entry = null, distance = false, bed = fa
       max_rounds: choice.max_rounds,
     });
   }
+  if (choice.game === "gotcha") data.out_mode = choice.out_mode;
   const bot = botSeat(choice);
+  Object.assign(data, partyRules(choice, rules, bot, party));
   // Start scores go with the start once any is set, so the game's start comes back, too:
-  // one per player, the bot's after them, or one per team, from its first player.
+  // one per player and the bot's after them. A team plays from that of its first player.
   const starts = players.map((_, index) => choice.starts?.[index] ?? 0);
   if (bot && choice.botStart) starts.push(choice.botStart);
-  if (rules.x01 && (choice.handicap || starts.some(Boolean))) {
-    // Only the first four seats have a start score of their own.
-    data.start_scores = teamsPlay(choice) ? starts.slice(0, TEAM_SIZE / 2) : starts.slice(0, LOBBY_LIMITS.players);
-  }
+  // Only the first four seats have a start score of their own.
+  if (rules.x01 && (choice.handicap || starts.some(Boolean))) data.start_scores = starts.slice(0, LOBBY_LIMITS.players);
   // Each of the first four seats plays its own Out mode, or the game's; the bot's follows
   // the game. They go with the start once any is set, so the game's comes back, too.
   const outs = players.slice(0, LOBBY_LIMITS.players).map((_, index) => seatMode(choice.outs?.[index]));
   if (rules.x01 && !choice.tournament && (choice.own_outs || outs.some((mode) => mode !== "game"))) {
     data.out_modes = outs;
   }
-  // The bot plays its games once chosen, and leaves them with level 0.
-  if (rules.bot && "bot" in choice) data.bot_level = bot ? choice.bot : 0;
+  // The bot plays its games once chosen, also after one that it sits out, and leaves them
+  // with level 0.
+  if (rules.bot && "bot" in choice) Object.assign(data, botStart(choice, botGame(choice)));
   if (rules.teams && players.length + Number(bot) === TEAM_SIZE) data.teams = choice.teams === true;
   if (bed && choice.game === "wild_mouse") data.three_in_a_bed = choice.three_in_a_bed !== false;
   return data;
@@ -536,7 +694,7 @@ function lobbyNowHtml(choice, ui, button, text) {
       : "",
   };
   return (
-    `<div class="lobby-now" role="group" aria-label="${text("lobby_now")}"><div class="section-label">${text("lobby_now")}</div>` +
+    `<div class="lobby-now" data-part="now" role="group" aria-label="${text("lobby_now")}"><div class="section-label">${text("lobby_now")}</div>` +
     `<p class="now-title"><b>${escapeHtml(now.title)}</b>${now.meta ? ` <span class="muted">${escapeHtml(now.meta)}</span>` : ""}</p>` +
     `<div class="now-actions">` +
     (now.leavers.length ? fold("leave", "tournament_leave") : "") +
@@ -544,14 +702,63 @@ function lobbyNowHtml(choice, ui, button, text) {
     button(
       "end",
       undefined,
-      text(ui.confirm === "end" ? "confirm" : now.tournament ? "tournament_stop" : "lobby_end"),
+      text(
+        ui.confirm === "end"
+          ? now.tournament
+            ? "confirm_tournament"
+            : "confirm_end"
+          : now.tournament
+            ? "tournament_stop"
+            : "lobby_end"
+      ),
       ` class="secondary${ui.confirm === "end" ? " confirm" : ""}"`
     ) +
     `</div>${opened[choice.now] ? `<div class="now-opened">${opened[choice.now]}</div>` : ""}</div>`
   );
 }
 
-// The new game screen: the games by group, the players, the format, the rules and the start.
+// Who plays with whom and who begins, and the buttons that change it: the draw of a tournament is
+// its own. Teams say how even they are, and why that is only a guess.
+function lineupHtml(choice, ui, button, text) {
+  if (choice.tournament || choice.players.length < 2) return "";
+  const teams = teamsPlay(choice);
+  const names = seatedPlayers(choice);
+  const averages = teamAverages(choice);
+  const unknown = names.map((name, seat) => (averageOf(choice, name) ? "" : lobbyPlayerName(choice, seat, ui.t))).filter(Boolean);
+  const [first, second] = (averages ?? []).map((average) => ui.format(average, 1));
+  const even = averages
+    ? [
+        text("lobby_teams_averages", { first, second }),
+        unknown.length ? text("lobby_teams_unknown", { names: unknown.join(", ") }) : "",
+      ]
+    : [text("lobby_teams_no_averages")];
+  const begins = escapeHtml(whoBegins(choice, ui));
+  const four = names.length + Number(botSeat(choice)) === TEAM_SIZE;
+  const draw = (action, words) => button(action, undefined, text(words), ' class="draw"');
+  return (
+    (teams
+      ? `<div class="lobby-teams"><p class="against">${escapeHtml(teamsText(choice, ui))}</p>` +
+        `<p class="about">${[begins && `${begins}.`, ...even].filter(Boolean).join(" ")}</p></div>`
+      : begins && `<div class="lobby-teams"><p class="against">${begins}</p></div>`) +
+    `<div class="lineup">${draw("shuffle", "lobby_shuffle")}` +
+    (four && ui.teams && gameRules(choice.game).teams
+      ? button("toggle", "teams", text("lobby_teams"), ` class="draw" aria-pressed="${choice.teams}"`)
+      : "") +
+    (teams && names.some(Boolean) ? draw("partners", "lobby_partners") : "") +
+    `${averages ? draw("even", "lobby_even") : ""}</div>`
+  );
+}
+
+// What the legs and sets of a match mean, for somebody who doesn't know the words.
+function formatAbout({ legs, sets }) {
+  if (legs === 1 && sets === 1) return ["lobby_about_one"];
+  return sets === 1 || legs === 1
+    ? ["lobby_about_legs", { count: Math.max(legs, sets) }]
+    : ["lobby_about_sets", { legs, sets }];
+}
+
+// The new game screen: the games by group, the players, the format, the rules and the start. The
+// card draws those of its parts anew that a tap has changed.
 export function lobbyHtml(choice, ui) {
   const { t } = ui;
   const rules = choiceRules(choice);
@@ -561,11 +768,16 @@ export function lobbyHtml(choice, ui) {
     `<button type="button" data-lobby="${action}"${value === undefined ? "" : ` data-value="${escapeHtml(value)}"`}` +
     ` data-focus="${escapeHtml(`${action}:${value ?? ""}`)}"${extra}>${content}</button>`;
   const block = (label, content, kind) =>
-    `<div class="lobby-block ${kind}"><div class="section-label">${text(label)}</div>${content}</div>`;
+    `<div class="lobby-block ${kind}" data-part="${kind}"><div class="section-label">${text(label)}</div>${content}</div>`;
+  const bot = botSeat(choice);
+  // Nobody chosen is one player without a name, who may play the bot.
+  const match = choice.tournament || (!rules.drill && Math.max(choice.players.length, 1) + Number(bot) > 1);
+  const options = rulesToChoose(choice, rules, { match, bot, distance: ui.distance, bed: ui.bed, party: ui.party });
+  const main = mainOptionsHtml(options, choice, { t, button });
   // A tournament plays X01 and Cricket, as far as the board offers them.
   const offered = choice.tournament ? ui.tournamentGames : ui.games;
   const modes = ui.tournamentGames.length
-    ? `<div class="lobby-mode" role="group" aria-label="${text("tournament_mode")}">${["match", "tournament"]
+    ? `<div class="lobby-mode" data-part="mode" role="group" aria-label="${text("tournament_mode")}">${["match", "tournament"]
         .map((mode) =>
           button(
             "mode",
@@ -580,33 +792,33 @@ export function lobbyHtml(choice, ui) {
   const games = offered
     .map(
       ({ group, games: list }) =>
-        `<div class="lobby-group ${group}"><div class="section-label">${text(`lobby_group_${group}`)}</div>` +
+        `<div class="lobby-group ${group}" data-part="${group}"><div class="section-label">${text(`lobby_group_${group}`)}</div>` +
         `<div class="game-grid">${list
           .map((game) =>
-            button("game", game, escapeHtml(ui.name(game)), ` class="game" aria-pressed="${game === choice.game}"`)
+            button("game", game, `${ui.picture(game)}<span>${escapeHtml(ui.name(game))}</span>`, ` class="game" aria-pressed="${game === choice.game}"`)
           )
-          .join("")}</div>${list.includes(choice.game) ? lobbyRulesHtml(choice.game, ui) : ""}</div>`
+          .join("")}</div>${list.includes(choice.game) ? lobbyRulesHtml(choice.game, ui) + main : ""}</div>`
     )
     .join("");
   const shown = (name, index) => name || `${t("score_player")} ${index + 1}`;
   const last = choice.players.length - 1;
-  // In X01, every player can start from a score of their own.
+  // In X01, every player can start from a score of their own, below their name.
+  const starts = playedStarts(choice);
   const startHtml = (index, who) => {
     // In a match, only the first four seats have a start score of their own.
-    if (!rules.x01 || (!choice.tournament && index >= LOBBY_LIMITS.players)) return "";
-    const start = choice.starts?.[index] || Number(choice.game);
+    if (!ownStarts(choice) || (!choice.tournament && index >= LOBBY_LIMITS.players)) return "";
+    const start = starts[index] || Number(choice.game);
     return (
-      `<span class="lobby-start${choice.starts?.[index] ? " own" : ""}">` +
+      `<span class="lobby-start${starts[index] ? " own" : ""}"><span class="lobby-from">${text("lobby_from")}</span>` +
       button("lower", index, "−", ` aria-label="${text("lobby_start_lower", who)}"${start <= START_LIMITS[0] ? " disabled" : ""}`) +
       `<b>${start}</b>` +
       button("raise", index, "+", ` aria-label="${text("lobby_start_raise", who)}"${start >= START_LIMITS[1] ? " disabled" : ""}`) +
-      `</span>` +
-      outHtml(index, who)
+      `</span>`
     );
   };
   // In a match, each of the first four players can play an Out mode of their own.
   const outHtml = (index, who) => {
-    if (choice.tournament) return "";
+    if (!rules.x01 || choice.tournament || index >= LOBBY_LIMITS.players) return "";
     const mode = seatMode(choice.outs?.[index]);
     const label = mode === "game" ? t("lobby_out_game") : `${t("lobby_out_mode")} ${t(`lobby_${mode}`)}`;
     // Two short lines keep the button narrow: "Out" above the mode, or above "as game".
@@ -618,37 +830,33 @@ export function lobbyHtml(choice, ui) {
       ` class="lobby-out${mode === "game" ? "" : " own"}" aria-label="${text("lobby_out_change", { ...who, mode: label })}"`
     );
   };
-  const bot = botSeat(choice);
-  const seats = choice.tournament ? tournamentPlayers(choice.format)[1] : rules.maxPlayers - Number(bot);
-  // The bot sits after the players, at its level, with the start score of a fair start
-  // and the level of the players, where these have an average.
-  const level = bot ? botMatch(choice) : null;
-  const botRow = bot
-    ? `<li class="lobby-player bot"><span class="bot-icon" aria-hidden="true">🤖</span>` +
-      `<span class="who">${text("bot")}</span>` +
-      (rules.x01 && choice.botStart
-        ? `<span class="lobby-from">${text("lobby_bot_start", { start: choice.botStart })}</span>`
+  const ownHtml = (index, who) => {
+    const own = startHtml(index, who) + outHtml(index, who);
+    return own && `<span class="lobby-own">${own}</span>`;
+  };
+  const seats = choice.tournament ? tournamentPlayers(choice.format)[1] : rules.maxPlayers;
+  // The bot sits after the players, with who it is and the start score of a fair start; it
+  // shows as resting where they leave it no seat.
+  const botRow = botGame(choice)
+    ? `<li class="lobby-player bot${bot ? "" : " resting"}"><span class="lobby-row">${botRowHtml(choice, { button, text, t })}` +
+      (rules.x01 && bot && lastOf(starts)
+        ? `<span class="lobby-from">${text("lobby_bot_start", { start: lastOf(starts) })}</span>`
         : "") +
-      `<span class="lobby-start own">` +
-      button("bot", "lower", "−", ` aria-label="${text("lobby_bot_lower")}"${choice.bot <= BOT_LEVELS[0] ? " disabled" : ""}`) +
-      `<b>${choice.bot}</b>` +
-      button("bot", "raise", "+", ` aria-label="${text("lobby_bot_raise")}"${choice.bot >= BOT_LEVELS[1] ? " disabled" : ""}`) +
-      `</span>` +
-      (level === null || level === choice.bot
-        ? ""
-        : button("bot", "match", text("lobby_bot_match", { level }), ' class="bot-match"')) +
-      `${button("bot", "remove", "✕", ` aria-label="${text("lobby_bot_remove")}"`)}</li>`
+      `${button("bot", "remove", "✕", ` aria-label="${text("lobby_bot_remove")}"`)}</span></li>`
     : "";
   const players = choice.players
     .map((name, index) => {
       const who = { name: shown(name, index) };
       return (
-        `<li class="lobby-player${index >= seats ? " resting" : ""}">${avatarHtml(ui.avatar(name))}` +
-        `<span class="who">${escapeHtml(who.name)}</span>${startHtml(index, who)}<span class="lobby-moves">` +
-        button("up", index, "▲", ` aria-label="${text("lobby_move_up", who)}"${index === 0 ? " disabled" : ""}`) +
-        button("down", index, "▼", ` aria-label="${text("lobby_move_down", who)}"${index === last ? " disabled" : ""}`) +
+        `<li class="lobby-player${index >= seats ? " resting" : ""}${choice.moving === index ? " moving" : ""}">` +
+        `<span class="lobby-row">${avatarHtml(ui.avatar(name))}${ui.dart(index, who.name)}` +
+        `<span class="who">${escapeHtml(who.name)}</span><span class="lobby-moves">` +
+        // Where a row has no room for the arrows, a handle opens those of one player.
+        (last ? button("handle", index, "⇅", ` class="handle" aria-label="${text("lobby_move", who)}"`) : "") +
+        button("up", index, "▲", ` class="move" aria-label="${text("lobby_move_up", who)}"${index === 0 ? " disabled" : ""}`) +
+        button("down", index, "▼", ` class="move" aria-label="${text("lobby_move_down", who)}"${index === last ? " disabled" : ""}`) +
         button("remove", index, "✕", ` aria-label="${text("lobby_remove", who)}"`) +
-        `</span></li>`
+        `</span></span>${ownHtml(index, who)}</li>`
       );
     })
     .join("");
@@ -678,7 +886,6 @@ export function lobbyHtml(choice, ui) {
     ` placeholder="${full ? text("lobby_full", { count: playerLimit(choice) }) : text("lobby_name")}"` +
     ` aria-label="${text("lobby_new_player")}"${full}>` +
     `${button("add-name", undefined, text("lobby_add"), full)}</div>`;
-  const match = choice.tournament || choice.players.length + Number(bot) > 1;
   const stepper = (key, label, { shown = choice[key], lowest = choice[key] <= 1, highest = choice[key] >= LOBBY_LIMITS[key] } = {}) => {
     const name = { name: t(label) };
     return (
@@ -723,49 +930,14 @@ export function lobbyHtml(choice, ui) {
           })
         ).join("")
       : "";
-  // The In and Out mode, the bull mode and the round limit of X01; a tournament plays
-  // straight or double in and out, the bull 25/50 and no round limit.
-  const choices = (key, values, label) =>
-    `<div class="choice" role="group" aria-label="${text(label)}"><span class="stepper-label">${text(label)}</span>` +
-    `<span class="choice-options">${values
-      .map(([value, name]) => button(key, value, name, ` class="option" aria-pressed="${choice[key] === value}"`))
-      .join("")}</span></div>`;
-  const x01Modes = X01_MODES.filter((mode) => !choice.tournament || mode !== "master").map((mode) => [
-    mode,
-    text(`lobby_${mode}`),
-  ]);
-  const limit = { name: t("lobby_max_rounds") };
-  const x01 = rules.x01
-    ? choices("in_mode", x01Modes, "lobby_in_mode") +
-      choices("out_mode", x01Modes, "lobby_out_mode") +
-      (choice.tournament
-        ? ""
-        : choices("bull_mode", BULL_MODES.map((mode) => [mode, mode.replace("_", "/")]), "lobby_bull_mode") +
-          `<div class="stepper rounds"><span class="stepper-label">${text("lobby_max_rounds")}</span>` +
-          `<span class="stepper-controls">` +
-          button("max_rounds", -1, "−", ` aria-label="${text("lobby_decrease", limit)}"${choice.max_rounds ? "" : " disabled"}`) +
-          `<b class="stepper-value">${choice.max_rounds || text("lobby_no_limit")}</b>` +
-          button(
-            "max_rounds",
-            1,
-            "+",
-            ` aria-label="${text("lobby_increase", limit)}"${choice.max_rounds >= lastOf(ROUND_STEPS) ? " disabled" : ""}`
-          ) +
-          `</span></div>`)
-    : "";
-  const options = [
-    ...(match ? ["bull_off"] : []),
-    ...(match && ui.distance && choice.bull_off ? ["bull_off_distance"] : []),
-    ...(!choice.tournament && rules.teams && ui.teams && choice.players.length + Number(bot) === TEAM_SIZE
-      ? ["teams"]
-      : []),
-    ...(!choice.tournament && ui.bed && choice.game === "wild_mouse" ? ["three_in_a_bed"] : []),
-    ...(rules.x01 ? ["fair_start"] : []),
-    ...(choice.tournament && THIRD_PLACE_FORMATS.includes(choice.format) && knockoutPlayers(choice) >= THIRD_PLACE_PLAYERS
-      ? ["third_place"]
-      : []),
-    ...(choice.tournament ? ["random_draw"] : []),
-  ];
+  // How a tournament is drawn, and whether its third place is played for.
+  const draws = [
+    ...(THIRD_PLACE_FORMATS.includes(choice.format) && knockoutPlayers(choice) >= THIRD_PLACE_PLAYERS ? ["third_place"] : []),
+    "random_draw",
+  ]
+    .map((key) => toggleHtml(key, choice[key], t(key), t(`about_${key}`), button))
+    .join("");
+  const more = moreOptionsHtml(options, { ...choice, own_starts: ownStarts(choice) }, { t, button });
   const formats = choice.tournament
     ? `<div class="formats">${TOURNAMENT_FORMATS.map((format) =>
         button("format", format, text(`tournament_${format}`), ` class="option" aria-pressed="${choice.format === format}"`)
@@ -783,7 +955,7 @@ export function lobbyHtml(choice, ui) {
       .map((hint) => `<span class="lobby-hint">${escapeHtml(hint)}</span>`)
       .join("");
   // Where the players are below the games, the start bar says who plays, and a tap goes there.
-  const names = [...choice.players.map(shown), ...(bot ? [t("bot")] : [])];
+  const names = [...choice.players.map(shown), ...(bot ? [botTitle(t, choice.bot_name)] : [])];
   const who = button(
     "who",
     undefined,
@@ -793,14 +965,14 @@ export function lobbyHtml(choice, ui) {
     ' class="lobby-who"'
   );
   const actions =
-    `<div class="lobby-actions">${hints}` +
+    `<div class="lobby-actions" data-part="actions">${hints}` +
     who +
     button("close", undefined, text("lobby_close"), ' class="secondary"') +
     button(
       "start",
       undefined,
       ui.confirm === "start"
-        ? text("confirm")
+        ? text("confirm_tournament")
         : choice.tournament
           ? text("tournament_start")
           : text("lobby_start", { game: ui.name(choice.game) }),
@@ -813,42 +985,55 @@ export function lobbyHtml(choice, ui) {
     `<div class="lobby-setup">${block(
       "lobby_players",
       (players || botRow
-        ? `<ol class="lobby-players">${players}${botRow}</ol>`
+        ? `<ol class="lobby-players${teamsPlay(choice) ? " paired" : ""}${choice.drawn ? " drawn" : ""}" data-drawn="${choice.drawn}">${players}${botRow}</ol>`
         : `<p class="lobby-nobody muted">${text("lobby_nobody")}</p>`) +
-        // Before a match, who throws first can be left to chance.
-        (!choice.tournament && choice.players.length > 1
-          ? button("shuffle", undefined, `<span aria-hidden="true">🔀</span> ${text("lobby_shuffle")}`, ' class="lobby-shuffle"')
-          : "") +
-        `<div class="suggestions">${suggestions}</div>${entry}`,
+        lineupHtml(choice, ui, button, text) +
+        `<div class="suggestions">${suggestions}</div>${entry}` +
+        (bot
+          ? botPickerHtml(choice, {
+              button,
+              text,
+              match: botMatch(choice),
+              straight: rules.x01 ? choice.out_mode === "straight" : null,
+            })
+          : ""),
       "players-block"
     )}` +
     (match
       ? block(
           "lobby_format",
-          `${formats}<div class="steppers">${bestOf}${legsAndSets}${groupSteppers}${pointSteppers}</div>`,
+          `${formats}<div class="steppers">${bestOf}${legsAndSets}${groupSteppers}${pointSteppers}</div>` +
+            (choice.tournament ? draws : `<p class="about">${text(...formatAbout(choice))}</p>`),
           "format"
         )
       : "") +
-    (options.length || x01
-      ? block(
-          "lobby_options",
-          x01 +
-            options
-              .map((option) =>
-                button("toggle", option, text(option), ` class="option" aria-pressed="${choice[option]}"`)
-              )
-              .join(""),
-          "options"
-        )
-      : "") +
+    (more && `<div class="lobby-block options" data-part="options" role="group" aria-label="${text("lobby_options")}">${more}</div>`) +
     `</div>${actions}</section>`
   );
 }
 
+// A player without a name is called by the seat.
+const lobbyPlayerName = (choice, seat, t) => choice.players[seat] || `${t("score_player")} ${seat + 1}`;
+
+// "Alex + Kim against Sam + Lea", or the players in their order without teams, after a draw.
+export function teamsText(choice, { t }) {
+  const name = (seat) => (seat === BOT_SEAT ? botTitle(t, choice.bot_name) : lobbyPlayerName(choice, seat, t));
+  const teams = lobbyTeams(choice);
+  if (!teams) return choice.players.map((_, seat) => name(seat)).join(", ");
+  const [first, second] = teams.map((team) => team.map(name).join(" + "));
+  return fill(t("lobby_against"), { first, second });
+}
+
+// Who begins once the players were drawn, unless the bull-off decides it.
+export const whoBegins = (choice, { t }) =>
+  choice.drawn && !choice.bull_off ? fill(t("rematch_first"), { name: lobbyPlayerName(choice, 0, t) }) : "";
+
 // Whether the start waits for players: a tournament needs the players of its format,
-// Killer two; nobody chosen is one player without a name.
+// Killer two, of whom one may be the bot; nobody chosen is one player without a name.
 const lobbyBlocked = (choice) => {
-  if (!choice.tournament) return Math.max(choice.players.length, 1) < gameRules(choice.game).minPlayers;
+  if (!choice.tournament) {
+    return Math.max(choice.players.length, 1) + Number(botSeat(choice)) < gameRules(choice.game).minPlayers;
+  }
   const [fewest, most] = tournamentPlayers(choice.format);
   return choice.players.length < fewest || choice.players.length > most;
 };
@@ -866,19 +1051,21 @@ export function lobbyHints(choice, ui) {
   const { t } = ui;
   const hints = [];
   const rules = choiceRules(choice);
-  // The seats of a match: the bot takes one; players beyond them sit out.
-  const seats = rules.maxPlayers - Number(botSeat(choice));
+  // The seats of a match: players beyond them sit out, and so does the bot once they take all.
+  const seats = rules.maxPlayers;
   const limit = playerLimit(choice);
+  const rests = botRests(choice);
   if (lobbyBlocked(choice)) {
     const [min, max] = tournamentPlayers(choice.format);
     hints.push(choice.tournament ? fill(t("tournament_needs_players"), { min, max }) : t("needs_players"));
   }
   else if (!choice.tournament && choice.players.length > seats) {
     hints.push(fill(t("lobby_resting"), { game: ui.name(choice.game), count: seats }));
-  } else if (choice.players.length >= limit && ui.suggestions.length) {
+  } else if (choice.players.length >= limit && ui.suggestions.length && !rests) {
     // A full game takes no more of the suggestions, which fade.
     hints.push(fill(t("lobby_full"), { count: limit }));
   }
+  if (rests) hints.push(fill(t("lobby_bot_rests"), { count: seats }));
   // A fair start can only say so much about a player who has no X01 legs yet.
   if (rules.x01 && choice.fair_start && seatedPlayers(choice).some((name) => !averageOf(choice, name))) {
     hints.push(t("lobby_fair_unknown"));

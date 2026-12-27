@@ -4,6 +4,8 @@ A film is a file of homedarts/films in the media folder, named after its moment,
 sounds of a voice pack are after what they say: 180.mp4, match_won.webm, bust.gif. The
 moments are those that the games tell, see facts.py, and the points of a visit:
 
+- A trick has its own name, as three_doubles, and trick is one for all of them, see
+  tricks.py.
 - 180 is a visit of exactly 180 points, 100+ one of 100 points or more, and checkout_170
   or checkout_100+ a leg won with such a finish.
 - With the name of a player behind it, as match_won-alex.mp4, a film is for that player.
@@ -29,6 +31,7 @@ from homeassistant.core import HomeAssistant
 from .facts import ORDER
 from .highlights import media_folder, signed
 from .profiles import clean_name
+from .tricks import TRICKS
 
 # The folder of the films inside the media directory.
 FILMS = Path("homedarts", "films")
@@ -80,6 +83,7 @@ MOMENTS = {
     "busted": "bust",
     "gameshot": "leg_won",
     "matchshot": "match_won",
+    **{name: name for name in TRICKS},
 }
 # What stands between the words of a name.
 _BETWEEN = re.compile(r"[\s_-]+")

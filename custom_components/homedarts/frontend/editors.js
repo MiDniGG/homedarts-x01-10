@@ -20,10 +20,16 @@ import { OVERLAY_LAYOUTS, OVERLAY_MODES } from "./page.js";
 import { gameName, KNOWN_GAMES } from "./games.js";
 import { profileNames } from "./players.js";
 import { DART_CALLS } from "./caller.js";
-import { MOMENT_KINDS, MOMENT_LEVELS, momentsOf } from "./showtime.js";
+import { CHOSEN_FIELD_TYPE } from "./chosen-note.js";
+import { SAYINGS_FIELD_TYPE } from "./sayings-picker.js";
+import { SPEAKER_FIELD_TYPE } from "./speaker-picker.js";
+import { VOICE_FIELD_TYPE } from "./voice-picker.js";
+import { MOMENT_KINDS, MOMENT_LEVELS, momentsOf, TRICK_LEVELS } from "./showtime.js";
 
 const deviceField = { name: "device_id", selector: { device: { filter: { integration: "homedarts" } } } };
 const titleField = { name: "title", selector: { text: {} } };
+// What the scoreboard's page "Sound & show" says instead of these settings, where it does.
+const chosenField = { name: "chosen", type: CHOSEN_FIELD_TYPE, context: { device: "device_id" } };
 const toggles = (names, defaults) => ({
   type: "grid",
   name: "",
@@ -50,9 +56,17 @@ const colorField = (name, defaultColor) => ({
   selector: { ui_color: defaultColor ? { default_color: defaultColor } : {} },
 });
 const accentField = colorField("accent_color", "primary");
-// The voice pack of the caller, a folder of the media folder.
-const voiceField = { name: "caller_voice", selector: { text: {} } };
-const ttsField = { name: "caller_tts", selector: { entity: { filter: { domain: "tts" } } } };
+// The voice of the caller: the browser's, a voice pack, or one to record.
+const voiceField = { name: "caller_voice", type: VOICE_FIELD_TYPE };
+// What the caller has to say besides the numbers: the board keeps it, the form nothing.
+const sayingsField = { name: "caller_sayings", type: SAYINGS_FIELD_TYPE, context: { device: "device_id", pack: "caller_voice" } };
+// The speakers that the caller speaks from: the board keeps them, the form nothing.
+const speakerField = { name: "caller_speaker", type: SPEAKER_FIELD_TYPE, context: { device: "device_id", pack: "caller_voice" } };
+const volumeField = {
+  name: "caller_volume",
+  selector: { number: { min: 0, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } },
+  default: SCOREBOARD_DEFAULTS.caller_volume,
+};
 // Every dart called by its points or its bed, for players who cannot see the board well.
 const dartCallsField = () => dropdown("call_darts", "call_darts", DART_CALLS);
 // Where the overlay of a stream lies in the picture, and the colour that a chroma key takes out.
@@ -78,18 +92,21 @@ const FORM_HELPERS = {
   player: "player_helper",
   accent_color: "color_helper",
   highlight_color: "highlight_color_helper",
+  caller: "caller_helper",
   caller_options: "caller_options_helper",
   caller_voice: "caller_voice_helper",
-  caller_tts: "caller_tts_helper",
+  caller_volume: "caller_volume_helper",
   caller_pack_only: "caller_pack_only_helper",
   takeout_button: "takeout_button_helper",
   call_darts: "call_darts_helper",
   lobby_section: "lobby_section_helper",
   lobby_games: "lobby_games_helper",
+  lobby_after: "lobby_after_helper",
   moments_section: "moments_section_helper",
   moments: "moments_helper",
   moment_rules: "moment_rules_helper",
   replay: "replay_helper",
+  tricks: "tricks_helper",
   ...Object.fromEntries(MOMENT_KINDS.map((kind) => [kind, `moments_${kind}_helper`])),
   idle_section: "idle_section_helper",
   idle_panels: "idle_panels_helper",
@@ -126,7 +143,8 @@ const formFields = (schema) => schema.flatMap((field) => (field.schema ? formFie
 // The editor form of a card: its fields in the page language, labels and help,
 // and a check that sends options the form cannot show to the code editor.
 export function cardForm(schema, defaults) {
-  const fields = formFields(schema);
+  // The voice, the sayings and the speakers have elements of their own instead of a selector.
+  const fields = formFields(schema).filter((field) => field.selector);
   const options = new Map(
     fields
       .filter((field) => field.selector.select && !field.selector.select.custom_value)
@@ -144,7 +162,7 @@ export function cardForm(schema, defaults) {
     computeHelper: (field) => {
       if (field.helper) return pageText(field.helper);
       const helper = FORM_HELPERS[field.name] && pageText(FORM_HELPERS[field.name]);
-      return field.name === "moments" ? `${standardHint("moments")}. ${helper}` : (helper ?? standardHint(field.name));
+      return ["moments", "tricks"].includes(field.name) ? `${standardHint(field.name)}. ${helper}` : (helper ?? standardHint(field.name));
     },
     assertConfig: (config) => {
       if (standing.moments) standing.moments = momentsOf({ ...config, moments: undefined });
@@ -248,6 +266,7 @@ export const FORMS = {
   scoreboard: () => [
     deviceField,
     titleField,
+    chosenField,
     toggles(
       [
         "full_height",
@@ -258,6 +277,7 @@ export const FORMS = {
         "show_summary",
         "fullscreen_button",
         "keep_awake",
+        "sound_button",
       ],
       SCOREBOARD_DEFAULTS
     ),
@@ -269,13 +289,15 @@ export const FORMS = {
       flatten: true,
       schema: [
         toggles(
-          ["call_scores", "call_checkouts", "call_results", "call_sounds", "call_route", "call_target"],
+          ["call_scores", "call_checkouts", "call_results", "call_match", "call_sounds", "call_sayings", "call_show", "call_route", "call_target"],
           SCOREBOARD_DEFAULTS
         ),
         dartCallsField(),
         voiceField,
-        ttsField,
         toggles(["caller_pack_only"], SCOREBOARD_DEFAULTS),
+        volumeField,
+        sayingsField,
+        speakerField,
       ],
     },
     {
@@ -285,6 +307,7 @@ export const FORMS = {
       schema: [
         toggles(["lobby"], SCOREBOARD_DEFAULTS),
         { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(pageHass) } } },
+        secondsField("lobby_after", 0, 600),
       ],
     },
     {
@@ -320,7 +343,8 @@ export const FORMS = {
       schema: [
         dropdown("moments", "moments", MOMENT_LEVELS),
         momentRules(pageText),
-        toggles(["moments_screen", "moments_sound", "tension", "replay", "show_only"], SCOREBOARD_DEFAULTS),
+        dropdown("tricks", "tricks", TRICK_LEVELS),
+        toggles(["teasing", "moments_screen", "moments_sound", "tension", "replay", "show_only"], SCOREBOARD_DEFAULTS),
       ],
     },
     // The overlay of a stream is for a browser source of OBS, not for the screen at the board.
@@ -343,7 +367,7 @@ export const FORMS = {
     deviceField,
     titleField,
     toggles(
-      ["show_head_to_head", "show_matches", "show_badges", "show_locked", "show_trends", "show_spread", "export"],
+      ["show_evening", "show_head_to_head", "show_matches", "show_badges", "show_locked", "show_trends", "show_spread", "export"],
       PLAYERS_DEFAULTS
     ),
     {
@@ -371,25 +395,29 @@ export const FORMS = {
   doubles: () => [deviceField, titleField, playerField(), dropdown("heatmap_palette", "palette", HEAT_PALETTES), accentField],
 };
 
-// The dashboard's settings: the board, the title and, in a section of its own, what
+// The dashboard's settings: the board, the title, the theme and, in a section of its own, what
 // the scoreboard view offers, in the page language.
 export const strategyForm = (hass) => [
   deviceField,
   titleField,
+  { name: "theme", selector: { theme: {} } },
   { name: "live_entities", selector: { entity: { multiple: true } } },
+  chosenField,
   {
     type: "expandable",
     name: "scoreboard",
     schema: [
       toggles(
-        ["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top", "takeout_button"],
+        ["caller", "keypad", "corrections", "idle", "fullscreen_button", "keep_awake", "visit_on_top", "takeout_button", "sound_button"],
         SCOREBOARD_DEFAULTS
       ),
       voiceField,
-      ttsField,
       toggles(["caller_pack_only"], SCOREBOARD_DEFAULTS),
+      volumeField,
+      speakerField,
       dartCallsField(),
-      toggles(["call_route", "call_target"], SCOREBOARD_DEFAULTS),
+      toggles(["call_match", "call_sayings", "call_show", "call_route", "call_target"], SCOREBOARD_DEFAULTS),
+      sayingsField,
       { name: "lobby_games", selector: { select: { multiple: true, mode: "dropdown", options: gameOptions(hass) } } },
       {
         name: "idle_panels",
@@ -411,7 +439,13 @@ export const strategyForm = (hass) => [
         },
       },
       momentRules((key) => translate(hass, key)),
-      toggles(["moments_screen", "moments_sound", "tension", "replay"], SCOREBOARD_DEFAULTS),
+      {
+        name: "tricks",
+        selector: {
+          select: { mode: "dropdown", options: TRICK_LEVELS.map((value) => ({ value, label: translate(hass, `tricks_${value}`) })) },
+        },
+      },
+      toggles(["teasing", "moments_screen", "moments_sound", "tension", "replay"], SCOREBOARD_DEFAULTS),
     ],
   },
   {
@@ -450,6 +484,7 @@ export const strategyForm = (hass) => [
 // Labels and help of the dashboard's settings that differ from those of the cards.
 export const STRATEGY_LABELS = {
   ...FORM_LABELS,
+  theme: "strategy_theme",
   live_entities: "strategy_live_entities",
   scoreboard: "strategy_scoreboard",
   overlay_view: "strategy_overlay",
@@ -457,6 +492,7 @@ export const STRATEGY_LABELS = {
 export const STRATEGY_HELPERS = {
   ...FORM_HELPERS,
   device_id: "strategy_device_helper",
+  theme: "strategy_theme_helper",
   live_entities: "strategy_live_entities_helper",
   scoreboard: "strategy_scoreboard_helper",
   overlay_view: "strategy_overlay_helper",

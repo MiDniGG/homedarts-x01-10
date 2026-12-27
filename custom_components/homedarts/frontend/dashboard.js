@@ -1,7 +1,8 @@
 /*
  * The dashboard strategy "custom:homedarts": a complete dashboard with live, scoreboard,
- * training, players and board views for every board. Home Assistant offers no form for a
- * strategy, so it brings its own editor element.
+ * training, players and board views for every board, and "custom:homedarts-dashboard", the same
+ * for a dashboard that is added now. Home Assistant offers no form for a strategy, so it brings
+ * its own editor element.
  */
 
 import { language, translate } from "./texts.js";
@@ -14,6 +15,7 @@ import {
   homedartsDevices,
   knownDevice,
   LEADERBOARD_TYPE,
+  NEW_STRATEGY_ELEMENT,
   PLAYERS_TYPE,
   SCOREBOARD_TYPE,
   STATUS_TYPE,
@@ -61,11 +63,18 @@ const SINGLE_GAME_KEYS = [
   "select.practice_golf_holes",
   "number.practice_count_up_rounds",
   "switch.practice_bermuda_halve_on_miss",
+  "switch.practice_last_round",
   "select.practice_round_the_world_order",
   "number.practice_gotcha_target",
 ];
 
-const BOT_KEYS = ["number.practice_bot_level", "number.practice_bot_delay", "switch.practice_manual_entry"];
+const BOT_KEYS = [
+  "select.practice_bot",
+  "select.practice_bot_mood",
+  "number.practice_bot_level",
+  "number.practice_bot_delay",
+  "switch.practice_manual_entry",
+];
 
 // The settings of the next tournament and its buttons; the sensor gets a tile. A row that
 // only some formats have shows with those.
@@ -256,6 +265,10 @@ function gamesDashboardView(board) {
 const STRATEGY_SCOREBOARD = [
   "caller",
   "caller_voice",
+  "caller_volume",
+  "call_match",
+  "call_sayings",
+  "call_show",
   "call_darts",
   "call_route",
   "call_target",
@@ -263,6 +276,8 @@ const STRATEGY_SCOREBOARD = [
   "moment_rules",
   "moments_screen",
   "moments_sound",
+  "tricks",
+  "teasing",
   "tension",
   "replay",
   "keypad",
@@ -271,12 +286,16 @@ const STRATEGY_SCOREBOARD = [
   "lobby_games",
   "idle_panels",
   "fullscreen_button",
+  "sound_button",
   "keep_awake",
   "visit_on_top",
-  "caller_tts",
   "caller_pack_only",
   "takeout_button",
 ];
+
+// What the scoreboard of a dashboard that is added now has from the start: the button of the
+// caller, who is silent until somebody taps it.
+const NEW_SCOREBOARD = { caller: true };
 
 // The look of the scoreboard, and the settings that each look has under a key of its own.
 const LOOK_OPTION = /^skin(?:_[a-z][a-z0-9-]*)?$/;
@@ -329,8 +348,8 @@ function overlayDashboardView(board, options = {}) {
 // The second screen: nothing but the big moments, for a TV beside the tablet at the board. A
 // view that the tabs leave out as well, at the address of the dashboard with /show at its end.
 // Whoever keeps the tablet calm wants them there, so of its settings only these count.
-function showDashboardView(board, { moment_rules: rules, moments_sound: sound, tension, replay } = {}) {
-  const wanted = { moment_rules: rules, moments_sound: sound, tension, replay };
+function showDashboardView(board, { moment_rules: rules, moments_sound: sound, tricks, teasing, tension, replay } = {}) {
+  const wanted = { moment_rules: rules, moments_sound: sound, tricks, teasing, tension, replay };
   const own = Object.fromEntries(Object.entries(wanted).filter(([, value]) => value !== undefined));
   return {
     title: `${board.t("view_show")}${board.suffix}`,
@@ -522,8 +541,9 @@ export async function boardControls(hass, config) {
 }
 
 // A complete dashboard for every board: live play, the scoreboard, training, players and
-// maintenance; `controls` holds the power and the light of each board by device.
-export function dashboardStrategy(hass, config = {}, controls = {}) {
+// maintenance; `controls` holds the power and the light of each board by device, `starts` what the
+// scoreboard has where the settings say nothing.
+export function dashboardStrategy(hass, config = {}, controls = {}, starts = {}) {
   const t = (key) => translate(hass, key);
   const title = config.title || "HomeDarts";
   const devices = strategyDevices(hass, config);
@@ -531,24 +551,29 @@ export function dashboardStrategy(hass, config = {}, controls = {}) {
     const content = t(config.device_id ? "strategy_board_missing" : "strategy_no_board");
     return { title, views: [{ title: "HomeDarts", cards: [{ type: "markdown", content }] }] };
   }
-  const options = scoreboardOptions(config);
+  const chosen = scoreboardOptions(config);
+  const options = { ...starts, ...chosen };
+  // The button says once what it is for where nobody has chosen it.
+  const tip = starts.caller && chosen.caller === undefined ? { caller_tip: true } : {};
   const overlay = overlayOptions(config);
+  const theme = config.theme && typeof config.theme === "string" ? { theme: config.theme } : {};
   const live = Array.isArray(config.live_entities)
     ? config.live_entities.filter((entity) => typeof entity === "string" && entity.includes("."))
     : [];
   const views = devices.flatMap((deviceId, number) => {
     const board = boardContext(hass, t, deviceId, number, devices.length, controls[deviceId]);
-    return [
+    const tabs = [
       liveDashboardView(board, live),
-      scoreboardDashboardView(board, options),
+      scoreboardDashboardView(board, { ...options, ...tip }),
       trainingDashboardView(board),
       playersDashboardView(board),
       gamesDashboardView(board),
       boardDashboardView(board),
       camerasDashboardView(board),
-      overlayDashboardView(board, overlay),
-      showDashboardView(board, options),
     ].filter(Boolean);
+    // The theme dresses the views with a tab; the overlay and the second screen have looks
+    // of their own.
+    return [...tabs.map((view) => ({ ...view, ...theme })), overlayDashboardView(board, overlay), showDashboardView(board, options)];
   });
   return { title, views };
 }
@@ -594,7 +619,7 @@ export function strategyElements(Base) {
         form.addEventListener("value-changed", (event) => {
           event.stopPropagation();
           const config = { ...event.detail.value };
-          for (const key of ["device_id", "title", "live_entities"]) if (!config[key]?.length) delete config[key];
+          for (const key of ["device_id", "title", "theme", "live_entities"]) if (!config[key]?.length) delete config[key];
           // Scoreboard options left empty follow the card's defaults.
           const scoreboard = scoreboardOptions(config);
           if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
@@ -609,7 +634,8 @@ export function strategyElements(Base) {
         this._form = form;
       }
       this._form.hass = this._hass;
-      this._form.data = this._config;
+      const { starts } = this;
+      this._form.data = starts ? { ...this._config, scoreboard: { ...starts, ...this._config.scoreboard } } : this._config;
     }
   }
 
@@ -624,5 +650,19 @@ export function strategyElements(Base) {
     }
   }
 
-  return { [STRATEGY_ELEMENT]: AutodartsDashboardStrategy, [STRATEGY_EDITOR_TYPE]: AutodartsStrategyEditor };
+  class NewDashboardStrategy extends AutodartsDashboardStrategy {
+    static async generate(config, hass) {
+      return dashboardStrategy(hass, config, await boardControls(hass, config), NEW_SCOREBOARD);
+    }
+
+    static async getConfigElement() {
+      return Object.assign(await super.getConfigElement(), { starts: NEW_SCOREBOARD });
+    }
+  }
+
+  return {
+    [STRATEGY_ELEMENT]: AutodartsDashboardStrategy,
+    [NEW_STRATEGY_ELEMENT]: NewDashboardStrategy,
+    [STRATEGY_EDITOR_TYPE]: AutodartsStrategyEditor,
+  };
 }

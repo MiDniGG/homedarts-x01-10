@@ -149,13 +149,13 @@ def left(practice: PracticeGame, seat: int) -> int | None:
 
 
 async def name(hass: HomeAssistant, practice: PracticeGame, seat: int) -> str:
-    """A player's name as the voice says it: the bot, and a player without a name
-    by the number of their seat."""
+    """A player's name as the voice says it: the first name of the bot, and a player
+    without a name by the number that the scoreboard calls them."""
     if seat == practice.bot_seat:
-        return await spoken(hass, "voice_bot")
+        return practice.bot_name or await spoken(hass, "voice_bot")
     if seat < len(practice.names) and practice.names[seat]:
         return practice.names[seat]
-    return await spoken(hass, "voice_player", number=str(seat + 1))
+    return await spoken(hass, "voice_player", number=str(practice.number_of(seat)))
 
 
 async def bed(hass: HomeAssistant, key: str) -> str:

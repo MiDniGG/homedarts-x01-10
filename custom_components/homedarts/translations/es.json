@@ -9,8 +9,15 @@
           "takeover": "Transferir las dianas de la integración Autodarts",
           "discover": "Buscar dianas en esta red",
           "local": "Introducir la dirección de la diana",
-          "manual": "Diana sin Autodarts: introduce tú cada dardo",
-          "bluetooth_board": "Diana por Bluetooth (experimental)"
+          "manual": "Diana sin Autodarts",
+          "bluetooth_board": "Diana por Bluetooth"
+        },
+        "menu_option_descriptions": {
+          "takeover": "Conservan su historial, sus estadísticas y sus paneles.",
+          "discover": "Pregunta al servicio de búsqueda de Autodarts qué dianas hay en tu casa.",
+          "local": "La dirección IP del PC en el que se ejecuta Board Manager.",
+          "manual": "Introduces tú cada dardo.",
+          "bluetooth_board": "Experimental: la diana comunica sus dardos ella misma, sin Autodarts."
         }
       },
       "reconfigure": {
@@ -93,8 +100,8 @@
       }
     },
     "error": {
-      "invalid_host": "Introduce solo una dirección IP o un nombre de host.",
-      "cannot_connect_local": "No se puede acceder al Board Manager local o su respuesta no es válida.",
+      "invalid_host": "Introduce solo una dirección IP o un nombre de host, por ejemplo 192.168.1.50.",
+      "cannot_connect_local": "Ningún Board Manager responde en esta dirección. ¿Está encendido el PC de la diana y en marcha Board Manager? La dirección es correcta si tu navegador la abre con el puerto al final, por ejemplo 192.168.1.50:3180.",
       "board_not_configured": "No hay ningún ID de diana configurado en Board Manager. Termina primero allí la configuración de la diana.",
       "no_boards_found": "No se ha encontrado automáticamente ninguna diana nueva. Introduce la dirección de la diana.",
       "discovery_failed": "La búsqueda de dianas no está disponible ahora mismo. Introduce la dirección de la diana.",
@@ -115,7 +122,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "La diana está configurada. Para un panel listo con el marcador, el entrenamiento y las estadísticas, abre [Configuración → Paneles de control](/config/lovelace/dashboards), selecciona **Añadir panel de control** y elige **HomeDarts**."
+      "default": "La diana está configurada. Ahora viene el panel con el marcador, el entrenamiento y las estadísticas: abre [Configuración → Paneles de control](/config/lovelace/dashboards), selecciona **Añadir panel de control** y, al final del todo, **HomeDarts**. Después lo encuentras en la barra lateral."
     }
   },
   "options": {
@@ -489,6 +496,9 @@
       },
       "practice_bermuda_halve_on_miss": {
         "name": "Mitad sin acierto de la partida Bermuda"
+      },
+      "practice_last_round": {
+        "name": "Última ronda de la partida"
       }
     },
     "select": {
@@ -589,6 +599,27 @@
           "friday": "Viernes",
           "saturday": "Sábado",
           "sunday": "Domingo"
+        }
+      },
+      "practice_bot": {
+        "name": "Bot de la partida",
+        "state": {
+          "off": "Sin bot",
+          "adaptive": "Se adapta a ti",
+          "first_time": "La primera vez de su vida",
+          "beginner": "Principiante",
+          "pub": "Jugador de bar",
+          "club": "Jugador de club",
+          "pro": "Profesional",
+          "level": "Nivel propio"
+        }
+      },
+      "practice_bot_mood": {
+        "name": "Humor del bot de la partida",
+        "state": {
+          "kind": "Déjame ganar más a menudo",
+          "even": "De igual a igual",
+          "tough": "Rétame"
         }
       },
       "practice_golf_holes": {
@@ -770,6 +801,7 @@
               "plan_finished": "Plan de entrenamiento terminado",
               "checkout_attempt": "Intento de cierre",
               "personal_best": "Récord personal",
+              "trick": "Truco",
               "daily_goal_reached": "Objetivo diario alcanzado",
               "bull_off_won": "Bull-off ganado",
               "tournament_started": "Torneo iniciado",
@@ -979,11 +1011,98 @@
     "voice_pack_any_double": {
       "message": "Cualquier doble"
     },
+    "voice_pack_mark": {
+      "message": "Una marca"
+    },
+    "voice_pack_marks": {
+      "message": "{count} marcas"
+    },
+    "voice_pack_run": {
+      "message": "Una carrera"
+    },
+    "voice_pack_runs": {
+      "message": "{count} carreras"
+    },
+    "voice_pack_shown": {
+      "message": "El {number} está en juego"
+    },
+    "voice_pack_draw": {
+      "message": "¡Game shot, y el leg! El partido termina en empate."
+    },
+    "voice_pack_tie": {
+      "message": "El leg termina en empate. Se juega otra vez."
+    },
+    "voice_pack_limit_leg": {
+      "message": "¡Límite de rondas, y el leg!"
+    },
+    "voice_pack_limit_match": {
+      "message": "¡Límite de rondas, y el partido!"
+    },
+    "voice_pack_leave": {
+      "message": "Déjate"
+    },
+    "voice_pack_numbers": {
+      "message": "Los números"
+    },
+    "voice_pack_and_bull": {
+      "message": "y el bull"
+    },
+    "voice_pack_any_treble": {
+      "message": "Cualquier triple"
+    },
+    "voice_pack_next": {
+      "message": "Siguiente partido"
+    },
+    "voice_pack_against": {
+      "message": "contra"
+    },
+    "voice_pack_wins": {
+      "message": "¡gana el torneo!"
+    },
+    "voice_pack_on": {
+      "message": "Locutor activado"
+    },
+    "voice_pack_bot": {
+      "message": "Bot"
+    },
+    "voice_pack_ordinals": {
+      "message": "primer, segundo, tercer, cuarto, quinto, sexto, séptimo, octavo, noveno, décimo, undécimo"
+    },
+    "voice_pack_leg_number": {
+      "message": "¡Game shot, y el {number} leg!"
+    },
+    "voice_pack_set": {
+      "message": "¡Game shot, y el set!"
+    },
+    "voice_pack_game_on": {
+      "message": "¡Game on!"
+    },
+    "voice_pack_first": {
+      "message": "empieza."
+    },
+    "voice_pack_leads": {
+      "message": "gana"
+    },
+    "voice_pack_to": {
+      "message": "a"
+    },
+    "voice_pack_zero": {
+      "message": "cero"
+    },
+    "voice_pack_level": {
+      "message": "{legs} legs para cada uno."
+    },
+    "voice_pack_level_one": {
+      "message": "Un leg para cada uno."
+    },
     "voice_pack_name": {
       "message": "El paquete de voz {pack} no tiene un nombre de carpeta válido: hasta 64 letras, cifras, espacios, puntos, guiones y guiones bajos que empiecen y terminen con una letra o una cifra."
     },
     "voice_pack_engine_missing": {
-      "message": "El motor de texto a voz {engine} no existe."
+      "message": "El motor de texto a voz {engine} no existe o no responde ahora."
+    },
+    "voice_pack_other_engine": {
+      "message": "{engine} es ahora otro motor de texto a voz que el que alguien eligió para esta voz. Vuelve a grabar la voz para usarlo."
     },
     "voice_pack_busy": {
       "message": "Ya se está generando un paquete de voz. Inténtalo de nuevo cuando termine."
@@ -1002,6 +1121,138 @@
     },
     "voice_pack_failed": {
       "message": "No se ha podido generar el paquete de voz {pack}: {error}"
+    },
+    "voice_pack_gone": {
+      "message": "No hay ningún paquete de voz {pack} en homedarts/voices de la carpeta multimedia."
+    },
+    "voice_pack_over": {
+      "message": "El paquete de voz {pack} eliminado ya no está: alguien lo ha recuperado o quitado para siempre entretanto."
+    },
+    "voice_pack_speaks": {
+      "message": "El paquete de voz {pack} se está grabando. Para antes la grabación o espera a que termine."
+    },
+    "voice_pack_link": {
+      "message": "El paquete de voz {pack} es un enlace a una carpeta de otro sitio, así que se queda. Quita tú el enlace si ya no lo quieres."
+    },
+    "voice_pack_taken": {
+      "message": "Ya hay un paquete de voz {pack} nuevo. Elimina primero ese y este podrá volver."
+    },
+    "voice_pack_stuck": {
+      "message": "La carpeta del paquete de voz {pack} se queda como está, porque no se puede mover ni eliminar: {error}"
+    },
+    "voice_shared_address": {
+      "message": "Esta no es la dirección de una voz en GitHub. Se parece a propietario/repositorio o a github.com/propietario/repositorio."
+    },
+    "voice_shared_elsewhere": {
+      "message": "GitHub lleva a otro servidor ({host}), del que HomeDarts no carga nada."
+    },
+    "voice_shared_unreachable": {
+      "message": "Home Assistant no puede llegar a GitHub, de donde carga la voz. Tiene que llegar a github.com y githubusercontent.com por sí mismo, sin proxy."
+    },
+    "voice_shared_wait": {
+      "message": "GitHub está frenando las peticiones ahora mismo. Inténtalo más tarde."
+    },
+    "voice_shared_status": {
+      "message": "GitHub no puede dar la voz ahora mismo (HTTP {status}). Inténtalo más tarde."
+    },
+    "voice_shared_missing": {
+      "message": "No hay ninguna voz en {source}: su versión en GitHub no tiene el archivo {file}."
+    },
+    "voice_shared_large": {
+      "message": "El archivo {file} es más grande de lo que puede ser una voz, así que HomeDarts ha dejado de cargarlo."
+    },
+    "voice_shared_broken": {
+      "message": "Algo en esta voz no está bien, así que no se ha guardado nada de ella. Díselo a quien la comparte: el registro de Home Assistant dice qué es."
+    },
+    "voice_shared_paid": {
+      "message": "Esta voz trae sonidos de un motor cuyas condiciones no permiten a nadie pasarlos a otros, así que HomeDarts no la carga."
+    },
+    "voice_shared_endless": {
+      "message": "Descomprimir esta voz tarda demasiado, así que HomeDarts ha parado. No se ha guardado nada de ella."
+    },
+    "voice_shared_changed": {
+      "message": "Esta voz ha cambiado desde que HomeDarts la comprobó, así que HomeDarts no la carga."
+    },
+    "voice_shared_busy": {
+      "message": "Se está cargando otra voz. Inténtalo de nuevo cuando esté."
+    },
+    "voice_shared_disk": {
+      "message": "Home Assistant no puede guardar la voz. Su registro dice por qué."
+    },
+    "voice_shared_room": {
+      "message": "No hay sitio para esta voz: necesita {needed} MB, y hay {free} MB libres."
+    },
+    "voice_shared_full": {
+      "message": "El disco de Home Assistant está lleno, así que no hay sitio para la voz."
+    },
+    "voice_shared_link": {
+      "message": "El paquete de voz {pack} es un enlace a una carpeta de otro sitio, así que HomeDarts no cambia nada en él."
+    },
+    "voice_shared_engine": {
+      "message": "Ningún motor de voz de aquí tiene la voz {voice}, así que esta no puede seguir."
+    },
+    "voice_share_theirs": {
+      "message": "Esta voz es de otra persona. Pasa mejor su dirección: {page}"
+    },
+    "voice_share_licence": {
+      "message": "Estas grabaciones son archivos tuyos, así que necesitan una licencia tuya."
+    },
+    "voice_share_unknown": {
+      "message": "HomeDarts no sabe qué ha hablado {pack}. Graba la voz otra vez para compartirla."
+    },
+    "voice_share_leaves": {
+      "message": "Esta voz se queda aquí: ElevenLabs la desactiva el 31 de diciembre de 2026, y después nadie podría grabarla."
+    },
+    "voice_share_private": {
+      "message": "Esta voz no la tiene todo el mundo, o HomeDarts no puede saberlo. Solo su nombre ya puede decir de quién es, así que se queda aquí."
+    },
+    "voice_share_letters": {
+      "message": "El nombre de la voz o el tuyo tiene caracteres que nadie ve. Escribe los dos de nuevo."
+    },
+    "voice_share_empty": {
+      "message": "Aquí no hay nada que compartir: un sonido necesita el nombre de una frase y tiene que ser MP3 o WAV."
+    },
+    "voice_share_large": {
+      "message": "Esta voz es más grande de lo que puede ser: como mucho 100 MB en un archivo y 250 MB descomprimida. Ayudan sonidos más pequeños, como MP3 en lugar de WAV."
+    },
+    "voice_pack_limit": {
+      "message": "Se ha alcanzado el límite de {limit} caracteres de este mes. Lo grabado se queda, y el resto espera a que vuelvas a grabar, el mes que viene o con un límite más alto."
+    },
+    "voice_pack_limit_later": {
+      "message": "Se ha alcanzado el límite de {limit} caracteres de este mes. Lo grabado se queda, y el resto llega solo el mes que viene."
+    },
+    "voice_sample_limit": {
+      "message": "Este motor puede decir {limit} caracteres este mes, y ya no cabe otra muestra. Lo que ya has oído se repite sin coste."
+    },
+    "voice_pack_no_limit": {
+      "message": "Esta voz puede costar dinero. Pon primero un límite para el mes, y HomeDarts nunca grabará más de lo que quieres."
+    },
+    "voice_pack_no_credits": {
+      "message": "ElevenLabs no tiene créditos para la siguiente frase. Lo grabado se queda, y el resto espera a que vuelvas a grabar."
+    },
+    "voice_pack_no_credits_later": {
+      "message": "ElevenLabs no tiene créditos para la siguiente frase. Lo grabado se queda, y el resto llega solo en cuanto tu cuenta vuelva a tener créditos."
+    },
+    "voice_pack_stopped": {
+      "message": "Has parado la grabación. Lo grabado se queda, y el resto espera a que vuelvas a grabar."
+    },
+    "voice_pack_stopped_later": {
+      "message": "Has parado la grabación. Lo grabado se queda, y el resto llega solo mientras nadie juega."
+    },
+    "voice_pack_key": {
+      "message": "ElevenLabs ya no acepta la clave que tiene Home Assistant. Introduce una nueva en Ajustes, Dispositivos y servicios, ElevenLabs."
+    },
+    "voice_gone": {
+      "message": "ElevenLabs ya no tiene esta voz. Elige otra. Lo grabado se queda y sigue hablando."
+    },
+    "voice_denied": {
+      "message": "ElevenLabs no deja que tu cuenta use esta voz. Las voces de su biblioteca necesitan allí un plan de pago. Elige otra. Lo grabado se queda y sigue hablando."
+    },
+    "voice_over": {
+      "message": "ElevenLabs apagó sus voces predeterminadas el 31 de diciembre de 2026, y esta es una de ellas. Elige otra. Lo grabado se queda y sigue hablando."
+    },
+    "voice_pack_not_counted": {
+      "message": "Home Assistant no ha podido anotar lo que cuesta la siguiente locución, así que no se graba nada más. Mira si el almacenamiento está lleno."
     },
     "unknown_person": {
       "message": "No hay ninguna persona {person} en Home Assistant."
@@ -1127,10 +1378,7 @@
       "message": "No hay ninguna tirada que deshacer. Deshacer recupera la última tirada completada mientras no haya ningún dardo en la diana y ni la partida ni la sesión de entrenamiento hayan cambiado desde entonces."
     },
     "invalid_bot_level": {
-      "message": "El nivel del bot es 0 (sin bot) o una media de 3 dardos de 20 a 120."
-    },
-    "bot_seat": {
-      "message": "Con el bot queda un puesto menos para los jugadores: el bot ocupa el último puesto."
+      "message": "El nivel del bot es 0 (sin bot) o una media de 3 dardos de 5 a 120."
     },
     "too_many_players": {
       "message": "Este juego admite como máximo {count} jugadores; los juegos de fiesta, hasta ocho."
@@ -1149,9 +1397,6 @@
     },
     "too_many_start_scores": {
       "message": "Las puntuaciones iniciales tienen {scores} valores, pero solo juegan {players} jugadores. Indica como máximo una puntuación inicial por jugador, en orden de lanzamiento."
-    },
-    "team_start_scores": {
-      "message": "Los equipos juegan con las puntuaciones iniciales de los jugadores 1 y 2, una por equipo. Indica como máximo dos puntuaciones iniciales."
     },
     "unwinnable_start": {
       "message": "Una puntuación inicial de 3 no se puede cerrar con entrada y salida double o master, salvo que ambas sean master: los únicos dardos que abren, D1 y T1, dejan 1 o terminan en un triple. Elige otra puntuación inicial u otros modos de entrada y salida."
@@ -1597,6 +1842,26 @@
           }
         }
       }
+    },
+    "voice_unlimited": {
+      "title": "Una voz de {engine} se graba sin límite",
+      "description": "Una automatización o un script graba un paquete de voz con {engine}. Esa voz puede costar dinero, y nadie ha dicho cuánto puede ser. Pon un límite para el mes: en el campo **Límite** de la acción *Generar paquete de voz* o junto al paquete en los ajustes del locutor. HomeDarts nunca grabará entonces más caracteres en un mes."
+    },
+    "voice_gone": {
+      "title": "ElevenLabs ya no tiene la voz {voice}",
+      "description": "ElevenLabs ya no tiene la voz con la que se grabó {voice}. El locutor sigue con todo lo que está grabado, pero ya no llegan los nombres de jugadores nuevos ni frases nuevas.\n\nPara ellos, graba otra voz en los ajustes del locutor, en **Grabar una voz mejor**, y elígela donde ahora habla {voice}:\n\n{places}\n\nLo grabado se queda. Este aviso desaparece solo en cuanto hable allí otra voz o ElevenLabs vuelva a tener esta."
+    },
+    "voice_denied": {
+      "title": "ElevenLabs rechaza la voz {voice}",
+      "description": "ElevenLabs no deja que tu cuenta use la voz con la que se grabó {voice}. Las voces de su biblioteca necesitan allí un plan de pago. El locutor sigue con todo lo que está grabado, pero ya no llegan los nombres de jugadores nuevos ni frases nuevas.\n\nPara ellos, graba otra voz en los ajustes del locutor, en **Grabar una voz mejor**, y elígela donde ahora habla {voice}:\n\n{places}\n\nO toca **Intentar de nuevo** junto a {voice} cuando tu plan la permita. Lo grabado se queda, y este aviso desaparece solo en cuanto hable allí otra voz o esta esté permitida."
+    },
+    "voice_over": {
+      "title": "ElevenLabs ha apagado la voz {voice}",
+      "description": "{voice} se grabó con una de las voces predeterminadas de ElevenLabs, que las apagó el 31 de diciembre de 2026. El locutor sigue con todo lo que está grabado, pero los nombres de jugadores nuevos y las frases nuevas ya no llegan por sí solos: ElevenLabs puede responder con otra voz.\n\nPara ellos, graba otra voz en los ajustes del locutor, en **Grabar una voz mejor**, y elígela donde ahora habla {voice}:\n\n{places}\n\nLo grabado se queda. Este aviso desaparece solo en cuanto hable allí otra voz."
+    },
+    "voice_leaving": {
+      "title": "ElevenLabs apaga la voz {voice} el 31 de diciembre de 2026",
+      "description": "{voice} se grabó con una de las voces predeterminadas de ElevenLabs, que dejan de existir después del 31 de diciembre de 2026. Lo grabado hasta entonces se queda y sigue hablando.\n\nPor eso, graba hasta ese día lo que falta, en los ajustes del locutor: añade en **Nombres y palabras** a todos los que puedan jugar algún día y toca junto a {voice} el botón que graba frases nuevas. Para lo que llegue después, graba otra voz y elígela donde ahora habla {voice}:\n\n{places}\n\nEste aviso desaparece solo en cuanto hable allí otra voz. Después de ese día, en su lugar aparece que la voz está apagada."
     }
   },
   "services": {
@@ -1696,6 +1961,10 @@
           "name": "Mitad en Bermuda",
           "description": "Bermuda: una tirada sin acierto reduce los puntos a la mitad, como en play.autodarts.io. Desactivado, los puntos se mantienen."
         },
+        "last_round": {
+          "name": "Última ronda",
+          "description": "Killer, Round the World y Gotcha: quien va por delante tras una última ronda gana el leg, para que nunca dure demasiado. Contra el bot, un leg siempre tiene una."
+        },
         "order": {
           "name": "Orden de Round the World",
           "description": "El orden de los números en Round the World antes del bull: 1 a 20, 20 a 1 o aleatorio."
@@ -1704,9 +1973,21 @@
           "name": "Puntuación objetivo de Gotcha",
           "description": "La puntuación hasta la que cuenta Gotcha, de 101 a 1001; el modo de salida decide cómo termina."
         },
+        "bot": {
+          "name": "Bot",
+          "description": "Contra quién juegas en X01, los juegos de Cricket y los juegos de fiesta: contra uno que se adapta a ti y tras cada tirada juega más o menos tan bien como tú, o contra un jugador, desde alguien que lanza por primera vez hasta un profesional. No junto con el nivel del bot."
+        },
+        "bot_mood": {
+          "name": "Humor del bot",
+          "description": "Cómo juega contra ti el bot que se adapta: te deja ganar más a menudo, juega de igual a igual o te reta. Se mantiene en las partidas siguientes."
+        },
+        "bot_name": {
+          "name": "Nombre del bot",
+          "description": "El nombre de pila del bot en este juego, por ejemplo Alex. Las tarjetas lo muestran como «Alex (Bot)» y el locutor dice Alex. Sin nombre, o con el de un jugador, el bot recibe uno propio."
+        },
         "bot_level": {
           "name": "Nivel del bot",
-          "description": "Juega contra el bot en X01 y los juegos de Cricket: la media de 3 dardos con la que juega, de 20 a 120; con 0 se juega sin el bot. El bot ocupa el puesto después de los jugadores."
+          "description": "Juega contra el bot en X01, los juegos de Cricket y los juegos de fiesta: la media de 3 dardos con la que juega, de 5 a 120; con 0 se juega sin el bot. El bot ocupa el puesto después de los jugadores. No junto con Bot."
         }
       }
     },
@@ -1756,9 +2037,19 @@
         }
       }
     },
+    "new_evening": {
+      "name": "Empezar una nueva velada",
+      "description": "Olvida lo que ha traído la velada en la diana hasta ahora: legs, partidos, quién va en cabeza y la diversión. La partida en curso y todas las estadísticas se quedan.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Diana",
+          "description": "La diana. Solo hace falta con más de una diana."
+        }
+      }
+    },
     "delete_player": {
       "name": "Eliminar perfil de jugador",
-      "description": "Borra las estadísticas, los récords personales y los cara a cara de un jugador. El nombre también desaparece de los récords personales de la diana y de los nombres de jugadores de la partida; el historial de partidos lo conserva. Un jugador del torneo en curso solo se puede eliminar cuando el torneo haya terminado. Solo para administradores; las automatizaciones también pueden usarla.",
+      "description": "Borra las estadísticas, los récords personales, los cara a cara de un jugador y lo que le ha traído la velada. El nombre también desaparece de los récords personales de la diana y de los nombres de jugadores de la partida; el historial de partidos lo conserva. Un jugador del torneo en curso solo se puede eliminar cuando el torneo haya terminado. Solo para administradores; las automatizaciones también pueden usarla.",
       "fields": {
         "config_entry_id": {
           "name": "Diana",
@@ -1874,7 +2165,7 @@
     },
     "generate_voice_pack": {
       "name": "Generar paquete de voz",
-      "description": "Graba un paquete de voz para el locutor con un motor de texto a voz, como Piper para una voz que no sale de casa: cada puntuación de 0 a 180, sin puntos, el game shot y el partido, lo que le queda a un jugador y cada dardo, con los nombres de archivo de los paquetes de voz de darts-caller en homedarts/voices de la carpeta multimedia. Tarda unos minutos, un paquete cada vez, y sustituye un paquete que generó antes, nunca uno que hayas copiado allí. Solo para administradores; las automatizaciones también pueden usarla.",
+      "description": "Graba un paquete de voz para el locutor con un motor de texto a voz, como Piper para una voz que no sale de casa: cada puntuación de 0 a 180, sin puntos, el game shot y el partido, lo que le queda a un jugador y cada dardo, con los nombres de archivo de los paquetes de voz de darts-caller en homedarts/voices de la carpeta multimedia. Tarda unos minutos, un paquete cada vez, y sustituye un paquete que generó antes, nunca uno que hayas copiado allí. Solo para administradores; las automatizaciones también pueden usarla. Con un motor que puede costar dinero, como ElevenLabs, graba solo lo que le falta al paquete, dentro del límite del mes, y responde cuántos caracteres ha contado.",
       "fields": {
         "tts_entity": {
           "name": "Motor de texto a voz",
@@ -1891,6 +2182,24 @@
         "voice": {
           "name": "Voz",
           "description": "Opcional. Una voz del motor, por ejemplo es_ES-davefx-medium para Piper. Sin ella, habla con la suya propia."
+        },
+        "feeling": {
+          "name": "Emoción",
+          "description": "Opcional. Cómo suenan las frases: sobrias como antes, animadas con los estados de ánimo de los grandes momentos y varias versiones de ellos, o como en una fiesta, donde cada frase tiene algo más."
+        },
+        "limit": {
+          "name": "Límite",
+          "description": "Opcional, para un motor que puede costar dinero, como ElevenLabs. Cuántos caracteres puede decir en un mes, con todas sus voces. Un límite que ya existe también vale, y con 0 no se graba nada."
+        }
+      }
+    },
+    "delete_voice_pack": {
+      "name": "Eliminar paquete de voz",
+      "description": "Elimina un paquete de voz de homedarts/voices de la carpeta multimedia, con todo lo que contiene, también tus propios archivos. Durante 30 días puede volver en los ajustes del locutor; después desaparece para siempre. Los marcadores que lo usan hablan entonces con la voz del navegador. Un paquete que se está grabando se queda. Solo para administradores; las automatizaciones también pueden usarla.",
+      "fields": {
+        "pack": {
+          "name": "Paquete de voz",
+          "description": "El nombre del paquete, una carpeta de homedarts/voices de la carpeta multimedia, por ejemplo piper-es."
         }
       }
     },
@@ -2072,7 +2381,7 @@
         },
         "player": {
           "name": "Jugador",
-          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas. Un jugador sin nombre se indica con el número de su puesto, por ejemplo 3."
+          "description": "El nombre del jugador, sin distinguir entre mayúsculas y minúsculas. Un jugador sin nombre se indica con su número en el marcador, por ejemplo 3."
         }
       }
     },
@@ -2256,6 +2565,24 @@
         "treble_20": "99 al triple 20"
       }
     },
+    "bot": {
+      "options": {
+        "off": "Sin bot",
+        "adaptive": "Se adapta a ti",
+        "first_time": "La primera vez de su vida",
+        "beginner": "Principiante",
+        "pub": "Jugador de bar",
+        "club": "Jugador de club",
+        "pro": "Profesional"
+      }
+    },
+    "bot_mood": {
+      "options": {
+        "kind": "Déjame ganar más a menudo",
+        "even": "De igual a igual",
+        "tough": "Rétame"
+      }
+    },
     "world_order": {
       "options": {
         "ascending": "1 a 20, bull",
@@ -2312,6 +2639,13 @@
         "checkout_day": "Día de checkouts",
         "jdc_week": "Semana JDC",
         "weak_spot": "Punto débil"
+      }
+    },
+    "feeling": {
+      "options": {
+        "sober": "Sobrio",
+        "lively": "Animado",
+        "party": "Fiesta"
       }
     }
   }

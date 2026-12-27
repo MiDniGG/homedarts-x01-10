@@ -46,6 +46,12 @@ export function changeOf(before, now, { told, seen, settings, still }) {
   });
 }
 
+// What changed where nothing happens any more, such as in the result of a training plan.
+export function calmChange(before, now, settings) {
+  const cause = !before ? "first" : !sameSize(before, now) ? "size" : settings ? "settings" : "other";
+  return Object.freeze({ cause, events: Object.freeze([]), before: null, animate: false });
+}
+
 // The steps from one state to the next, each with its state. Another size is always a step of
 // its own, before whatever came with it: a scene that fits its canvas to the room then never
 // misses one, such as with the dart that was thrown while a tablet was turned.

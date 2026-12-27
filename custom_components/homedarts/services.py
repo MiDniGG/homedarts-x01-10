@@ -28,15 +28,18 @@ from homeassistant.helpers.translation import async_get_translations
 
 from .backup import RESTORE_MODES, async_backup, async_restore
 from .board import RADIUS_MM, bed_name, segment_at
-from .bot import valid_level
+from .bot import ADAPTIVE, FIGURES, OFF, valid_level
 from .calls import speaks
 from .const import DOMAIN, LANGUAGES
 from .cricket import CRICKET_GAMES
+from .deleted_packs import async_delete_pack
 from .export import EXPORT_CONTENTS, EXPORT_FORMATS, async_export
 from .games_coordinator import AutodartsGamesCoordinator
 from .highlights import KEPT_HIGHLIGHTS, MAX_KEPT, async_save_highlight
 from .manual import parse_bed
-from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, WORLD_ORDERS
+from .moods import Feeling
+from .pack_recording import async_generate_voice_pack
+from .party import GOLF_HOLES, GOTCHA_TARGETS, MAX_ROUNDS, PARTY_GAMES, WORLD_ORDERS
 from .positions import MAX_DISTANCE
 from .practice import (
     FOLLOW_GAME,
@@ -52,9 +55,11 @@ from .practice import (
     TEAM_PLAYERS,
     PracticeGame,
     seat_mode,
+    seats_of,
     valid_start,
 )
 from .profiles import NAME_LENGTH, valid_name
+from .rival import MOODS
 from .scoring import (
     BULL_MODES,
     DOUBLE,
@@ -87,7 +92,8 @@ from .voice import dart as dart_said
 from .voice import name as voice_name
 from .voice import names as voice_names
 from .voice import visit as visit_said
-from .voices import PACK_LENGTH, async_generate_voice_pack, async_voice_sound
+from .voice_budget import MOST
+from .voices import PACK_LENGTH, async_voice_sound
 
 if TYPE_CHECKING:
     # Home Assistant 2026.10 validates with probatio and makes "voluptuous" an alias
@@ -100,6 +106,7 @@ SERVICE_START_GAME = "start_game"
 SERVICE_START_PLAN = "start_plan"
 SERVICE_NEXT_PLAN_STEP = "next_plan_step"
 SERVICE_STOP_PLAN = "stop_plan"
+SERVICE_NEW_EVENING = "new_evening"
 SERVICE_DELETE_PLAYER = "delete_player"
 SERVICE_RENAME_PLAYER = "rename_player"
 SERVICE_EXPORT = "export"
@@ -120,6 +127,7 @@ SERVICE_REMOVE_DART = "remove_dart"
 SERVICE_SAVE_HIGHLIGHT = "save_highlight"
 SERVICE_VOICE_SOUND = "voice_sound"
 SERVICE_GENERATE_VOICE_PACK = "generate_voice_pack"
+SERVICE_DELETE_VOICE_PACK = "delete_voice_pack"
 
 
 # The longest bed name an error message repeats.
@@ -168,11 +176,15 @@ START_GAME_SCHEMA = vol.Schema(
             vol.Coerce(int), vol.Range(min=1, max=MAX_ROUNDS)
         ),
         vol.Optional("halve_on_miss"): cv.boolean,
+        vol.Optional("last_round"): cv.boolean,
         vol.Optional("order"): vol.In(WORLD_ORDERS),
         vol.Optional("target_score"): vol.All(
             vol.Coerce(int), vol.Range(min=GOTCHA_TARGETS[0], max=GOTCHA_TARGETS[1])
         ),
-        vol.Optional("bot_level"): vol.Coerce(int),
+        vol.Exclusive("bot_level", "bot"): vol.Coerce(int),
+        vol.Exclusive("bot", "bot"): vol.In((OFF, ADAPTIVE, *FIGURES)),
+        vol.Optional("bot_mood"): vol.In(MOODS),
+        vol.Optional("bot_name"): vol.All(cv.string, vol.Strip, vol.Length(min=1)),
     }
 )
 
@@ -404,6 +416,10 @@ GENERATE_VOICE_PACK_SCHEMA = vol.Schema(
         ),
         vol.Required("pack"): PACK,
         vol.Optional("voice"): vol.All(cv.string, vol.Strip, vol.Length(max=255)),
+        vol.Optional("feeling", default=Feeling.LIVELY): vol.All(
+            cv.string, vol.Coerce(Feeling)
+        ),
+        vol.Optional("limit"): vol.All(vol.Coerce(int), vol.Range(min=0, max=MOST)),
     }
 )
 
@@ -572,8 +588,8 @@ async def _game_on(hass: HomeAssistant, key: str, practice: PracticeGame) -> str
     texts = await async_get_translations(hass, language, "entity", {DOMAIN})
     game = texts.get(f"component.{DOMAIN}.entity.select.practice_game.state.{key}", key)
     players = [name for name in practice.names[: practice.humans] if name]
-    if practice.bot_seat is not None:
-        players.append(await spoken(hass, "voice_bot"))
+    if (seat := practice.bot_seat) is not None:
+        players.append(await voice_name(hass, practice, seat))
     if not players:
         return await spoken(hass, "voice_game_on_alone", game=game)
     conjunction = await spoken(hass, "voice_and")
@@ -594,12 +610,14 @@ async def _check_turn(
     _check_length(player)
     if practice.kind is None or practice.bot_up:
         return
-    who = practice.thrower
-    if who is None or plain(who) != plain(player):
+    follower = practice.bull_follower
+    seat = practice.up if follower is None else follower
+    who = practice.names[seat]
+    if not who or plain(who) != plain(player):
         raise _invalid(
             "not_their_turn",
             player=player,
-            name=await voice_name(hass, practice, practice.current),
+            name=await voice_name(hass, practice, seat),
         )
 
 
@@ -648,18 +666,18 @@ def _check_starts(
     x01: bool = False,
     unwinnable: bool | list[bool] = False,
     current: list[int] | None = None,
+    slots: int = MAX_PLAYERS,
 ) -> None:
-    """Start scores of 0 or 2 to 1001, one per seat or, for teams, one per team;
+    """Start scores of 0 or 2 to 1001, one per seat or, for teams, also one per team;
     with unwinnable In and Out modes, such as double in and double out, a start
     score of 3 cannot be won. `unwinnable` says it for every seat, or seat by
     seat for those with modes of their own."""
     for start in starts or []:
         if not valid_start(start):
             raise _invalid("invalid_start_score")
-    if starts is not None and teams and len(starts) > TEAM_PLAYERS // 2:
-        raise _invalid("team_start_scores")
-    # Only the first four seats have a start score of their own.
-    owned = min(seats, MAX_PLAYERS)
+    # Only the first four seats have a start score of their own, and in a tournament
+    # everybody.
+    owned = min(seats, slots)
     if starts is not None and len(starts) > owned:
         raise _invalid(
             "too_many_start_scores", scores=str(len(starts)), players=str(owned)
@@ -698,9 +716,9 @@ def _check_players(
     limit: int = MAX_PLAYERS,
 ) -> None:
     """Every player needs a name of their own, X01 and the Cricket games take
-    as many players as the limit, Practice max players, party games as many but
-    at least eight, as do the training games, Killer needs two players and teams four players of X01
-    or a Cricket game; the bot takes a seat of its own."""
+    as many players as the limit, Practice max players, the party and the training
+    games as many but at least eight, Killer needs two players and teams four
+    players of X01 or a Cricket game; a bot that plays has a seat of its own."""
     seen: set[str] = set()
     for name in names or []:
         key = name.strip().casefold()
@@ -712,8 +730,7 @@ def _check_players(
             )
         if key:
             seen.add(key)
-    paired = game.isdigit() or game in CRICKET_GAMES
-    seats = limit if paired else max(PARTY_PLAYERS, limit)
+    seats = seats_of(game, limit) or max(PARTY_PLAYERS, limit)
     if names and len(names) > seats:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
@@ -721,12 +738,7 @@ def _check_players(
             translation_placeholders={"count": str(seats)},
         )
     count = len(names) if names else min(players, seats)
-    if bot and paired:
-        if count >= seats:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="bot_seat"
-            )
-        count += 1
+    count += bot
     if game == "killer" and count < 2:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="killer_players"
@@ -755,6 +767,16 @@ def _modes(call: ServiceCall) -> dict[str, str]:
             rule: call.data[rule] for rule in MODE_ALIASES.values() if rule in call.data
         },
     }
+
+
+def _bot(call: ServiceCall) -> int | None:
+    """The level of the bot as the call sets it, by a number or by one of its figures, 0
+    without it; None where the call says nothing of it, or lets it adapt."""
+    bot = call.data.get("bot")
+    if bot is None:
+        level: int | None = call.data.get("bot_level")
+        return level
+    return 0 if bot == OFF else FIGURES.get(bot)
 
 
 def _unwinnable(call: ServiceCall, practice: PracticeGame) -> list[bool]:
@@ -801,6 +823,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             "game": key,
             "players": [name for name in practice.names[: practice.humans] if name],
             "bot": practice.bot_seat is not None,
+            "bot_name": practice.bot_name,
             "message": await _game_on(hass, key, practice),
         }
 
@@ -813,21 +836,33 @@ def async_setup_services(hass: HomeAssistant) -> None:
             known = [player.name for player in practice.profiles.players.values()]
             said = voice_names(spoken_players, [*known, *practice.names])
         _check_names(said)
+        if bot_name := call.data.get("bot_name"):
+            _check_names([bot_name])
         # A name a player already has keeps its spelling, as a voice may lower it.
         names = [practice.profiles.spelled(name) for name in said] or None
-        level: int = call.data.get("bot_level", practice.bot_level)
-        _check_level(level)
+        level, adapts = _bot(call), call.data.get("bot") == ADAPTIVE
+        if level is not None:
+            _check_level(level)
+        people = len(names) if names else practice.humans
+        wanted = adapts or bool(level)
+        if level is None and (bot_name or game not in PARTY_GAMES):
+            # One that is set plays X01 and Cricket; in a party game, nobody gets it
+            # unasked, if only by its name.
+            wanted = wanted or practice.bot_level > 0
+        # Players come first: the bot sits a game out that they fill, and the training
+        # games.
+        with_bot = wanted and people < seats_of(game, practice.max_players)
         _check_players(
             game,
             names,
             practice.humans,
             call.data.get("teams") is True,
-            level > 0,
+            with_bot,
             practice.max_players,
         )
         paired = game.isdigit() or game in CRICKET_GAMES
         # The bot's seat, after the players, has a start score, too.
-        seats = (len(names) if names else practice.humans) + int(level > 0 and paired)
+        seats = people + int(with_bot)
         _check_seat_modes(call, seats)
         _check_starts(
             call.data.get("start_scores"),
@@ -857,8 +892,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
             fair_start=call.data.get("fair_start", False),
             holes=call.data.get("holes"),
             rounds=call.data.get("rounds"),
-            bot_level=call.data.get("bot_level"),
+            bot_level=level,
+            bot_adapts=adapts,
+            bot_mood=call.data.get("bot_mood"),
+            bot_name=bot_name,
             halve_on_miss=call.data.get("halve_on_miss"),
+            last_round=call.data.get("last_round"),
             order=call.data.get("order"),
             target_score=call.data.get("target_score"),
             in_modes=call.data.get("in_modes"),
@@ -891,6 +930,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_STOP_PLAN, stop_plan, schema=BOARD_SCHEMA
+    )
+
+    async def new_evening(call: ServiceCall) -> None:
+        coordinator = _coordinator(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        await coordinator.async_new_evening()
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_NEW_EVENING, new_evening, schema=BOARD_SCHEMA
     )
 
     async def delete_player(call: ServiceCall) -> None:
@@ -1015,6 +1062,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 )
                 for alias in MODE_ALIASES
             ),
+            slots=len(call.data.get("players", setup.players)),
         )
         boards = [_board(hass, value) for value in call.data.get("boards", [])]
         options = {
@@ -1207,6 +1255,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             call.data["language"],
             call.data["pack"],
             call.data.get("voice") or None,
+            call.data["feeling"],
+            call.data.get("limit"),
         )
         return generated if call.return_response else None
 
@@ -1217,6 +1267,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_GENERATE_VOICE_PACK,
         generate_voice_pack,
         schema=GENERATE_VOICE_PACK_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+
+    # It takes a pack away from every scoreboard, so it is for administrators, too.
+    async def delete_voice_pack(call: ServiceCall) -> ServiceResponse:
+        deleted = await async_delete_pack(hass, call.data["pack"])
+        return deleted if call.return_response else None
+
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_DELETE_VOICE_PACK,
+        delete_voice_pack,
+        schema=vol.Schema({vol.Required("pack"): PACK}),
         supports_response=SupportsResponse.OPTIONAL,
     )
 

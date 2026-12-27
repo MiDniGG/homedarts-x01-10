@@ -18,9 +18,11 @@ import copy
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from datetime import datetime
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
-from .checkout import checkout, setup
+from .bot import NEAR, aim_dart, between
+from .checkout import HIGHEST, checkout, setup
 from .cricket import (
     BED,
     CRICKET_GAMES,
@@ -46,8 +48,19 @@ from .cricket import (
 from .doubles import aimed_at, hits
 from .drill_match import DrillMatch
 from .drills import CatchDrill, CheckoutDrill, Drill, TrebleDrill
-from .facts import Count, Fact, Leg, aim
-from .party import Gotcha, Killer, PartyGame, Shanghai, Visit, inner_single
+from .facts import MARKS, Count, Fact, Leg, Worth, aim
+from .form import FEW_NUMBERS, Effort
+from .party import (
+    Gotcha,
+    Killer,
+    OpenGame,
+    PartyGame,
+    Shanghai,
+    Visit,
+    inner_single,
+    thrown_points,
+)
+from .party_bot import LATE, Goal, at_a_double, effort, ending, goal, skill_of
 from .positions import SCORING_AIM, cricket_aims, x01_aims
 from .scoring import (
     BULL,
@@ -88,9 +101,16 @@ GAME_SETTINGS: dict[int | str, tuple[str, ...]] = {
     "golf": ("golf_holes",),
     "count_up": ("count_up_rounds",),
     "bermuda": ("bermuda_halve_on_miss",),
-    **{game: (rule,) for rule, game in PARTY_RULES.items()},
+    "killer": ("last_round",),
+    **{game: (rule, "last_round") for rule, game in PARTY_RULES.items()},
 }
+# The bot throws faster in the later rounds of a game that takes long: its pause is that
+# much of the usual one, by the round.
+BRISK = ((8, 1.0), (16, 0.6))
 
+
+# The party games whose points are those on the board.
+SUMS = ("count_up", "gotcha")
 
 # The rows that Wild Mouse closes besides its numbers, as targets.
 ROW_TARGETS = {
@@ -144,8 +164,13 @@ class GameMode:
     drawn: tuple[int, ...] | None = None
     # A match is played: players take turns, and legs make sets.
     playing = False
-    # The bot plays the game, and four players can play it as two teams.
+    # The bot plays the game, and what its level goes by there, see form.Levels.
     bot = False
+    skill = "points"
+    # Whether a visit that gets the bot further lets it step back from the board again,
+    # see bot.steps; in X01, only a win gets it further.
+    steps_back = True
+    # Four players can play the game as two teams.
     team_play = False
     # Whether a match of it can move the ratings of its players.
     rated = False
@@ -157,6 +182,11 @@ class GameMode:
     def settings(self) -> tuple[str, ...]:
         """The settings the game is made with: a change starts it anew."""
         return GAME_SETTINGS.get(self.kind, ())
+
+    @property
+    def pace(self) -> float:
+        """How much of its usual pause the bot takes before a dart."""
+        return 1.0
 
     @property
     def uses_out_mode(self) -> bool:
@@ -209,6 +239,31 @@ class GameMode:
     def wins(self, dart: dict[str, Any]) -> bool:
         """Whether this dart would do it, where decisive() says that one can."""
         return False
+
+    def standing(self, count: Count) -> dict[str, Any]:
+        """What the tricks have to know of the game once the visit counts like this,
+        besides what it counts: the parts of tricks.Seen that only some games have."""
+        return {}
+
+    def effort(self) -> Effort | None:
+        """What the darts of the visit say of the player who threw them, before the
+        visit is booked, see form.py. None where the bot doesn't play, and for a visit
+        without darts."""
+        return None
+
+    def ending(self) -> bool:
+        """Whether the end of the leg is near for somebody."""
+        return False
+
+    def at_a_double(self) -> bool:
+        """Whether the next dart is thrown at a double, such as the one that finishes the
+        leg."""
+        return False
+
+    def bot_goal(self) -> Goal | None:
+        """Where the bot at the board aims its next dart; None once its visit is won or
+        bust or it pulls its darts, and in the games that it doesn't play."""
+        return None
 
     def passes(self) -> bool:
         """Whether a visit without darts can end, so the next player throws."""
@@ -396,6 +451,13 @@ class MatchMode(GameMode, ABC):
         """A visit without darts counts as one of three misses."""
         return True
 
+    def bot_goal(self) -> Goal | None:
+        snapshot = self.match.snapshot()
+        if snapshot.get("bust") or snapshot["won"]:
+            return None
+        bed, three_in_a_bed = aim_dart(snapshot)
+        return Goal(bed, easy=three_in_a_bed)
+
     def booking(self, booking: Booking, thrown: list[dict[str, Any]]) -> None:
         """The visit counts for the player at the board."""
         booking.player, booking.game = self.match.current, self.kind
@@ -408,6 +470,7 @@ class X01Mode(MatchMode):
 
     game: int
     bot = True
+    steps_back = False
     team_play = True
     rated = True
 
@@ -574,6 +637,7 @@ class X01Mode(MatchMode):
             bust=outcome == "bust",
             scored=left - remaining,
             leg=leg,
+            worth=Worth(left - remaining),
         )
 
     def aimed(self, index: int) -> str | None:
@@ -632,6 +696,19 @@ class X01Mode(MatchMode):
             or self._opening() < len(match._scoring())
         )
         return STRAIGHT if opened else self.in_mode()
+
+    def standing(self, count: Count) -> dict[str, Any]:
+        match = self.match
+        start = match.players[match.current].remaining
+        left = start - (count.scored or 0)
+        alone = len(match._side(match.current)) == len(match.players)
+        return {
+            "sums": True,
+            "start": start,
+            "left": left,
+            "double_out": match.double_out,
+            "ahead": None if alone else self._to_beat() - left,
+        }
 
     def _to_beat(self) -> int:
         """The lowest score of the others, which wins once the rounds are over; alone,
@@ -759,8 +836,24 @@ class X01Mode(MatchMode):
         With double in, darts before the opening double score nothing. Returns
         every dart thrown at the double that finishes, and whether it hit.
         """
-        match = self.match
         attempts: list[tuple[str, bool]] = []
+        for dart, points, aimed, double in self._at_doubles(player, darts, opening):
+            if aimed:
+                player.at_double += 1
+            if double:
+                attempts.append((double, hits(dart, double)))
+            if player.first9_darts < 9:
+                player.first9_darts += 1
+                # A bust visit scores nothing, not even its early darts.
+                player.first9_points += 0 if outcome == "bust" else points
+        return attempts
+
+    def _at_doubles(
+        self, player: Player, darts: int, opening: int
+    ) -> Iterator[tuple[dict[str, Any], int, bool, str | None]]:
+        """The darts of the visit that count, each with its points, whether it was
+        thrown at a double, and at which, if anybody knows."""
+        match = self.match
         running = player.remaining
         double_out = self.out_mode() == DOUBLE
         for index, dart in enumerate(match._thrown()[:darts]):
@@ -774,16 +867,37 @@ class X01Mode(MatchMode):
                 # A dart is thrown at a double when that double alone finishes.
                 double = aimed_at(running) if counts else None
                 aimed = double is not None
-            if aimed:
-                player.at_double += 1
-            if double:
-                attempts.append((double, hits(dart, double)))
-            if player.first9_darts < 9:
-                player.first9_darts += 1
-                # A bust visit scores nothing, not even its early darts.
-                player.first9_points += 0 if outcome == "bust" else points
+            yield dart, points, aimed, double
             running -= points
-        return attempts
+
+    def effort(self) -> Effort | None:
+        match = self.match
+        if not match._scoring():
+            return None
+        player = match.players[match.current]
+        opening = self._opening()
+        remaining, outcome, darts = self._evaluate()
+        tries = sum(aimed for *_, aimed, _ in self._at_doubles(player, darts, opening))
+        return Effort(
+            # Before the leg is open, a visit goes for a double, and one that busts was
+            # about to finish.
+            points=None
+            if opening or outcome == "bust"
+            else player.remaining - remaining,
+            left=player.remaining,
+            tries=tries,
+            hits=int(tries > 0 and outcome == "won"),
+            # Close to the finish, or a player who hits nothing at all.
+            nowhere=player.remaining <= NEAR
+            or (match.current != match.bot_seat and remaining == player.remaining),
+        )
+
+    def ending(self) -> bool:
+        return min(player.remaining for player in self.match.players) <= HIGHEST[DOUBLE]
+
+    def at_a_double(self) -> bool:
+        remaining, _, _ = self._evaluate()
+        return self.match.double_out and aimed_at(remaining) is not None
 
     def _book_stats(self, checked_out: bool = True) -> None:
         """One record per leg for everybody at the board, then a fresh count.
@@ -1065,6 +1179,7 @@ class CricketMode(MatchMode):
 
     cricket: str
     bot = True
+    skill = "marks"
     team_play = True
     rated = True
 
@@ -1176,7 +1291,16 @@ class CricketMode(MatchMode):
             marks=visit.counted,
             effects=tuple(self._effects(visit.darts)),
             leg=leg,
+            worth=Worth(visit.counted, MARKS),
+            each=tuple(self._each()),
         )
+
+    def _each(self) -> Iterator[Worth]:
+        """The marks that each dart of the visit closes a number with or scores."""
+        darts = range(len(self.match._scoring()) + 1)
+        sums = [self._play(at).counted for at in darts]
+        for before, after in pairwise(sums):
+            yield Worth(after - before, MARKS)
 
     def _effects(self, darts: int) -> Iterator[Fact]:
         """The numbers that the darts of the visit close, and those of Hidden Cricket
@@ -1199,6 +1323,43 @@ class CricketMode(MatchMode):
                 if had < MARKS_TO_CLOSE <= has:
                     dead = all(other[row] >= MARKS_TO_CLOSE for other in others)
                     yield Fact("number_closed", {**told, "dead": dead}, at)
+
+    def effort(self) -> Effort | None:
+        match = self.match
+        thrown = match._scoring()
+        if not thrown:
+            return None
+        before, visit, numbers = (
+            match.players[match.current].marks,
+            self._play(),
+            self.numbers(),
+        )
+        # Whether the player still had a number to aim at: the bull is another matter,
+        # and so are doubles, triples and a bed.
+        aims = any(
+            number != BULL and mark < MARKS_TO_CLOSE
+            for number, mark in zip(numbers, before, strict=False)
+        )
+        marks = sum(
+            dart["multiplier"]
+            for dart in thrown
+            if dart["number"] in numbers and dart["number"] != BULL
+        )
+        closed = sum(visit.marks) > sum(before)
+        done = all(mark >= MARKS_TO_CLOSE for mark in visit.marks)
+        return Effort(
+            marks=marks if aims else None,
+            close=len(numbers) > FEW_NUMBERS,
+            nowhere=not closed and not (done and visit.counted),
+        )
+
+    def ending(self) -> bool:
+        """Somebody has closed two of three numbers."""
+        return any(
+            3 * sum(mark >= MARKS_TO_CLOSE for mark in player.marks)
+            >= 2 * len(player.marks)
+            for player in self.match.players
+        )
 
     def decisive(self) -> bool:
         """A dart closes one row, and the third one in the same bed that row besides:
@@ -1478,11 +1639,26 @@ class PartyMode(MatchMode):
     """A party game for up to eight players, whose rules PartyGame keeps."""
 
     party: PartyGame
+    bot = True
 
     def __init__(self, match: PracticeGame, party: PartyGame) -> None:
         super().__init__(match)
         self.party = party
         self.kind = party.kind
+        self.skill = skill_of(party)
+
+    @property
+    def settings(self) -> tuple[str, ...]:
+        """Against the bot, a leg has a last round in any case."""
+        own = super().settings
+        if self.match.bot_seat is None:
+            return own
+        return tuple(setting for setting in own if setting != "last_round")
+
+    @property
+    def pace(self) -> float:
+        party = self.party
+        return between(BRISK, party.round) if isinstance(party, OpenGame) else 1.0
 
     @property
     def uses_out_mode(self) -> bool:
@@ -1503,10 +1679,16 @@ class PartyMode(MatchMode):
         return self.ready and not self.party.choosing
 
     def new_leg(self) -> None:
-        self.party.new_leg(len(self.match.players), self.match.starter)
+        match, party = self.match, self.party
+        if isinstance(party, OpenGame):
+            # Against the bot, no leg goes on for ever.
+            party.ends = match.last_round or match.bot_seat is not None
+        party.new_leg(len(match.players), match.starter)
+        self.skill = skill_of(party)
 
     def restore(self, saved: dict[str, Any]) -> None:
         self.party.restore(saved.get("party"))
+        self.skill = skill_of(self.party)
 
     def stored(self) -> dict[str, Any]:
         return {**super().stored(), "party": self.party.stored()}
@@ -1519,6 +1701,17 @@ class PartyMode(MatchMode):
             for index, dart in enumerate(match._thrown())
         ]
 
+    def _shots(self) -> list[int | None] | None:
+        """What everybody has thrown so far in an extra round, in which the points of
+        the visits win, see OpenGame; None in every other round."""
+        party, current = self.party, self.match.current
+        if not isinstance(party, OpenGame) or not party.tied:
+            return None
+        shots = list(party.shots)
+        if self.match.bulling is None and (darts := self._darts()):
+            shots[current] = thrown_points(darts)
+        return shots
+
     def _play(self) -> Visit:
         """What the darts of the visit do, without booking them."""
         return self.party.visit(self.match.current, self._darts())
@@ -1528,6 +1721,12 @@ class PartyMode(MatchMode):
         if not self.ready:
             return None
         thrown = self._darts()
+        if shots := self._shots():
+            # An extra round is about nothing but the points of the visits.
+            points = shots[current] or 0
+            return Count(
+                done=full(thrown), bust=False, scored=points, worth=Worth(points)
+            )
         darts = party.booked(current, thrown) if ended else thrown
         result = party.visit(current, darts)
         done = full(thrown)
@@ -1548,6 +1747,8 @@ class PartyMode(MatchMode):
             else None,
             effects=() if result.bust else tuple(party.effects(current, darts)),
             leg=leg,
+            worth=party.worth(current, darts),
+            each=tuple(party.each(current, thrown)),
         )
 
     def aimed(self, index: int) -> str | None:
@@ -1573,14 +1774,31 @@ class PartyMode(MatchMode):
         if self.match.darts_left > 1 or not party.last_visit(current):
             return False
         # The last dart of the last round: what its best bed makes of the leg.
-        return party.leads(current, [*darts, party.best()])
+        return any(
+            party.leads(current, [*darts, dart])
+            for dart in party.last_beds(current, darts)
+        )
+
+    def standing(self, count: Count) -> dict[str, Any]:
+        party, current = self.party, self.match.current
+        if self._shots():
+            return {"sums": True, "ahead": None, "lives": None, "goal": None}
+        points = party.points[current] + (count.scored or 0)
+        others = [other for seat, other in enumerate(party.points) if seat != current]
+        return {
+            "sums": party.kind in SUMS,
+            "ahead": points - max(others) if party.kind in SUMS and others else None,
+            "lives": party.lives[current] if isinstance(party, Killer) else None,
+            "goal": party.goal,
+        }
 
     def wins(self, dart: dict[str, Any]) -> bool:
         party, current = self.party, self.match.current
         darts = [*self._darts(), dart]
         result = party.visit(current, darts)
-        if result.won is not None or result.bust:
+        if result.won is not None:
             return result.won == current
+        # A bust takes back the visit; the points before it can be the most as well.
         last = self.match.darts_left == 1 and party.last_visit(current)
         return last and party.leads(current, darts)
 
@@ -1628,6 +1846,7 @@ class PartyMode(MatchMode):
             # A win at the end of the last round is known only now.
             darts = result.darts if result.won == match.current else 0
             events = self._won(result.won, darts, result)
+        self.skill = skill_of(self.party)
         # Darts after the one that decided the leg do not count.
         player = match.players[match.current]
         player.darts += result.darts
@@ -1643,6 +1862,29 @@ class PartyMode(MatchMode):
         if not match.over:
             events.append(match._turn())
         return events
+
+    def effort(self) -> Effort | None:
+        if not self.ready:
+            return None
+        return effort(self.party, self.match.current, self._darts())
+
+    def ending(self) -> bool:
+        return self.ready and ending(self.party)
+
+    def at_a_double(self) -> bool:
+        return at_a_double(self.party, self.match.current, self._darts())
+
+    def bot_goal(self) -> Goal | None:
+        match = self.match
+        return goal(
+            self.party,
+            match.current,
+            self._darts(),
+            match.bot_level,
+            match.bot_closer,
+            # The same for the whole visit, also after an undo or a restart.
+            seed=f"{match.serial}.{match.visit_id}",
+        )
 
     def last_visit(self) -> bool:
         return self.ready and self.party.last_visit(self.match.current)
@@ -1694,7 +1936,7 @@ class PartyMode(MatchMode):
         target = (
             party.live_target(match.current, result) if result and not won else None
         )
-        playoff = party.playoff()
+        playoff, shots = party.playoff(), self._shots()
         player = match.players[match.current]
         return {
             "game": party.kind,
@@ -1712,7 +1954,9 @@ class PartyMode(MatchMode):
             "visit": [hit_key(dart) for dart in match._scoring()],
             # What the visit so far scored for the player at the board.
             "scored": (
-                result.points[match.current] - party.points[match.current]
+                shots[match.current] or 0
+                if result and shots
+                else result.points[match.current] - party.points[match.current]
                 if result
                 else None
             ),
@@ -1730,12 +1974,15 @@ class PartyMode(MatchMode):
                 {
                     "player": index + 1,
                     "name": match._name(index),
+                    **match._seat(index),
                     "points": points[index],
                     "legs": item.legs,
                     "sets": item.sets,
                     "match_legs": item.match_legs,
                     "key": match.key(index),
+                    **match._seat(index),
                     **details[index],
+                    **({"playoff_points": shots[index]} if shots else {}),
                 }
                 for index, item in enumerate(match.players)
             ],
@@ -1759,6 +2006,8 @@ class PartyMode(MatchMode):
 class DrillMatchMode(PartyMode):
     """A training game that several players play in turn, each their own."""
 
+    # The bot plays no training game, alone or in a match.
+    bot = False
     party: DrillMatch
 
     def new_leg(self) -> None:
@@ -1781,8 +2030,19 @@ class DrillMatchMode(PartyMode):
         if passed:
             effects = [fact._replace(at=None) for fact in effects]
         return count._replace(
-            done=None if passed else own.done, bust=own.bust, effects=tuple(effects)
+            done=None if passed else own.done,
+            bust=own.bust,
+            effects=tuple(effects),
+            worth=own.worth,
+            each=own.each,
         )
+
+    def effort(self) -> Effort | None:
+        """A training game has a measure of its own, and the bot plays none."""
+        return None
+
+    def ending(self) -> bool:
+        return self.ready and self.party.share(self.match.current, []) >= LATE
 
     def aimed(self, index: int) -> str | None:
         party = self.party

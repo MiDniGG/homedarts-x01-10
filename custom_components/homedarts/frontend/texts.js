@@ -54,6 +54,11 @@ export function language(hass) {
   return LANGUAGES.find((lang) => own === lang || own.startsWith(`${lang}-`)) ?? "en";
 }
 
+// Texts that a page gets later, by language, such as the titles of the tricks.
+export function learn(more) {
+  for (const [lang, texts] of Object.entries(more)) Object.assign(TEXT[lang], texts);
+}
+
 // Every language has every key; an unknown key reads as itself.
 export const translate = (hass, key) => TEXT[language(hass)][key] ?? key;
 

@@ -15,6 +15,11 @@ export const DOUBLES_TYPE = "homedarts-doubles-card";
 export const LEADERBOARD_TYPE = "homedarts-leaderboard-card";
 export const STRATEGY_TYPE = "homedarts";
 export const STRATEGY_ELEMENT = `ll-strategy-dashboard-${STRATEGY_TYPE}`;
+// What "Add dashboard" offers: the same dashboard, with the button of the caller from the start.
+// Home Assistant stores nothing but the type of a new dashboard, so this type tells it from one
+// that was there before, which stays as it is.
+export const NEW_STRATEGY_TYPE = "homedarts-dashboard";
+export const NEW_STRATEGY_ELEMENT = `ll-strategy-dashboard-${NEW_STRATEGY_TYPE}`;
 export const STRATEGY_EDITOR_TYPE = "homedarts-strategy-editor";
 
 export const DEFAULTS = {
@@ -78,6 +83,7 @@ export const DOUBLES_DEFAULTS = { heatmap_palette: "accessible" };
 // the decimal mark.
 export const EXPORT_FORMATS = ["auto", "csv", "csv_semicolon", "json"];
 export const PLAYERS_DEFAULTS = {
+  show_evening: true,
   show_head_to_head: true,
   show_matches: true,
   // The export writes a file with player names; the button appears on request.
@@ -107,10 +113,11 @@ export const SCOREBOARD_DEFAULTS = {
   // A button that shows the scoreboard alone on the whole screen, which then stays on.
   fullscreen_button: true,
   keep_awake: true,
+  // A button beside that of the caller, for everything that somebody hears and sees.
+  sound_button: true,
   // The caller speaks only when switched on, and a tap unlocks the sound.
   caller: false,
   // A text-to-speech engine of Home Assistant that speaks instead of the browser.
-  caller_tts: "",
   // Only the recordings of the voice pack speak, never another voice.
   caller_pack_only: false,
   // A button that tells the board its darts are out, while it waits for them.
@@ -118,13 +125,24 @@ export const SCOREBOARD_DEFAULTS = {
   call_scores: true,
   call_checkouts: true,
   call_results: true,
+  // The crowd that cheers after a 180, and the frame of a match: who throws first, the number of
+  // the leg and the score in legs.
   call_sounds: true,
+  // What the caller says besides the numbers, as the people at the board chose it, see sayings.py.
+  call_sayings: true,
+  // The end of a match as a show: music, silence before the last darts, and a band for whoever wins.
+  call_show: true,
+  call_match: true,
+  // In percent, beside the volume of the device.
+  caller_volume: 100,
   // For blind and low-vision players: every dart, the route of a checkout and the next target.
   call_darts: "off",
   call_route: false,
   call_target: false,
   // The new game screen; without a list of games it offers every game of the board.
   lobby: true,
+  // Seconds after a game until it opens by itself; 0 leaves the result on the screen.
+  lobby_after: 8,
   // Panels in turn when no game runs and nobody threw or tapped for a while.
   idle: true,
   idle_after: 180,
@@ -143,6 +161,10 @@ export const SCOREBOARD_DEFAULTS = {
   tension: false,
   // The clip that a camera records of a highlight, once more in the next break.
   replay: false,
+  // How often a trick may come, a small surprise that the integration finds in a visit, and
+  // whether it may tease the darts that went wrong, see showtime.js.
+  tricks: "normal",
+  teasing: true,
   // A second screen, which shows nothing but the big moments.
   show_only: false,
   // A tap on a dart of the visit corrects it; the keypad enters darts by hand
@@ -260,6 +282,7 @@ export const PLAYERS_KEYS = {
   profiles: "sensor.player_profiles",
   lastMatch: "sensor.last_match",
   achievements: "sensor.achievements",
+  practice: "sensor.practice_remaining",
 };
 
 export const LEADERBOARD_KEYS = {
@@ -294,8 +317,17 @@ export const SCOREBOARD_KEYS = {
   bullOffDistance: "switch.practice_bull_off_distance",
   teams: "switch.practice_teams",
   threeInABed: "switch.practice_three_in_a_bed",
+  // The rules of single party games.
+  golfHoles: "select.practice_golf_holes",
+  countUpRounds: "number.practice_count_up_rounds",
+  gotchaTarget: "number.practice_gotcha_target",
+  worldOrder: "select.practice_round_the_world_order",
+  bermudaHalves: "switch.practice_bermuda_halve_on_miss",
+  lastRound: "switch.practice_last_round",
   // The bot for the new game screen, and whether darts can be entered by hand.
   botLevel: "number.practice_bot_level",
+  botKind: "select.practice_bot",
+  botMood: "select.practice_bot_mood",
   manualEntry: "switch.practice_manual_entry",
   ...BLUETOOTH_KEYS,
   // Profiles with their pictures, records and the last match for the idle panels.
@@ -482,6 +514,16 @@ export function personLinks(hass, profiles) {
 
 // Board status ----------------------------------------------------------------
 
+// Whether a visit takes no further dart by hand: it has its three, a dart of it went bust, or
+// the game says that it is complete, as with the dart that wins the leg and the one that picks a
+// number in Killer. None after it counts.
+export const visitBust = (stateOf) => ["practice", "drill"].some((name) => stateOf(name)?.attributes?.bust === true);
+export function visitOver(stateOf) {
+  const { moments, visit_id: visit } = stateOf("practice")?.attributes ?? {};
+  const told = Array.isArray(moments) && moments.some((fact) => fact?.type === "visit" && fact.visit === visit);
+  return told || visitThrows(stateOf("visit")).length >= 3 || visitBust(stateOf);
+}
+
 // What the status says while a game goes on; it keeps the width of the longest.
 export const PLAY_STATUSES = ["status_ready", "status_full", "status_takeout", "status_hand"];
 // The same on a dartboard without Autodarts.
@@ -494,9 +536,9 @@ export function boardStatus(stateOf) {
   const connected = stateOf("connected");
   const detection = stateOf("detection")?.state;
   const status = String(stateOf("status")?.state || "").toLowerCase();
-  // A dartboard without Autodarts waits for darts entered by hand; three make a visit.
+  // A dartboard without Autodarts waits for darts entered by hand; three make a visit, or a bust.
   if (status === "manual") {
-    return visitThrows(stateOf("visit")).length >= 3 ? ["takeout", "status_manual_full"] : ["ready", "status_manual"];
+    return visitOver(stateOf) ? ["takeout", "status_manual_full"] : ["ready", "status_manual"];
   }
   if (!connected || connected.state !== "on" || status === "offline") return ["offline", "status_offline"];
   if (on("calibrating") || status === "calibrating") return ["calibrating", "status_calibrating"];

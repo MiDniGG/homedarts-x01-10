@@ -5,11 +5,11 @@
 
 import { livingHelpers, SILENT } from "./helpers.js";
 import { Html, render } from "./html.js";
+import { pictureKind } from "./picture.js";
 
 // How long a moment that lives may take where it doesn't say it, in milliseconds.
 const LIVING = 8000;
 const PLACES = ["scene", "card", "screen"];
-const PICTURES = /\.(?:gif|webp|avif|png|jpe?g)$/i;
 
 // Whoever asks for less motion gets the picture without its way there.
 export const CALM_CSS = `
@@ -41,10 +41,13 @@ const known = (answer) => {
 // its sounds, `change(size)` for what changed since, or that only the size did, and `complain(error)`.
 export function momentOf(answer, about) {
   if (answer === null || answer === undefined) return answer;
-  const { html, over, ms, sound } = known(answer);
+  const { html, over, ms, sound, best, heard } = known(answer);
   return {
+    // What is heard from its beginning, which a speaker of Home Assistant may take.
+    heard: heard ?? (sound ? about.sound(sound) : null),
     over: PLACES.includes(over) ? over : "card",
     ms: ms ?? (html ? undefined : LIVING),
+    best: best === true,
     complain: about.complain,
     mount(place) {
       const sheet = document.createElement("style");
@@ -112,7 +115,7 @@ function live(living, { state, ui, guarded, change, place, play }) {
 // `kept(name)` the addresses of a file, the second one only once it is in memory.
 export function filmOf(film, { file, kept, read, sound: named }) {
   return (name, { sound, ...options } = {}) => {
-    const picture = PICTURES.test(name);
+    const picture = ["picture", "gif"].includes(pictureKind(name));
     const own = picture || sound === false ? null : () => read(name);
     const made = film({
       ...options,
@@ -123,6 +126,7 @@ export function filmOf(film, { file, kept, read, sound: named }) {
     return {
       over: made.over,
       ms: made.ms,
+      heard: made.heard,
       mount(root, state, ui) {
         const place = places.get(ui);
         if (!place) throw new Error("ui.film() is an answer of moment(), and nothing for a scene");

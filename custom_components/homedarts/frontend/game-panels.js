@@ -6,8 +6,10 @@
 import { escapeHtml, fill } from "./texts.js";
 import { avatarHtml, finite, named } from "./entities.js";
 import {
+  botHunts,
   botOf,
   bullOffLeaders,
+  bustText,
   checksOut,
   CHECKOUT_DRILLS,
   CRICKET_MARKS,
@@ -16,16 +18,23 @@ import {
   gameGroup,
   hearts,
   highestCheckout,
+  killerStep,
   legWinners,
   modeAtBoard,
+  nameHtml,
+  OPEN_GAMES,
   over,
   ownRule,
   partyTitle,
+  pickedNumber,
   playerName,
+  pointsDecide,
   SCORECARD_GAMES,
+  shotKey,
   targetText,
   upScore,
   WILD_TARGETS,
+  x01Title,
 } from "./games.js";
 import { planMeta, planTitle } from "./plans.js";
 
@@ -73,6 +82,9 @@ function winnerText(game, ui) {
   return `${playerName(ui, score, true)} ${said}`;
 }
 
+// "1 dart", "2 darts".
+const dartsKey = (count) => (count === 1 ? "leg_dart" : "leg_darts");
+
 const bedChips = (ui, route) =>
   route.map((bed) => `<span class="bed">${escapeHtml(ui.label(bed))}</span>`).join("");
 
@@ -85,8 +97,8 @@ const matchScore = (game, score, t) => [
 // What the player at the board needs in X01: the route, a bust or the game shot.
 function x01Note(practice, ui) {
   const { t } = ui;
-  if (practice.won) return note(t("game_shot"), "won");
-  if (practice.bust) return note(t("bust"), "bust");
+  if (practice.won) return note(t(shotKey(practice)), "won");
+  if (practice.bust) return note(bustText(practice, ui), "bust");
   if (practice.route.length) return bedChips(ui, practice.route);
   if (!practice.opened) {
     return note(t(modeAtBoard(practice, "inMode") === "master" ? "master_in_needed" : "double_in_needed"));
@@ -100,6 +112,16 @@ function x01Note(practice, ui) {
 const setupHtml = (setup, ui) =>
   `<span class="setup" title="${escapeHtml(ui.t("setup_hint"))}">${bedChips(ui, setup.route)}` +
   `<span class="leave">${escapeHtml(fill(ui.t("setup_leave"), { leave: setup.leave }))}</span></span>`;
+
+// Who the bot is beside its name: one of the players it can be, or the level it plays now.
+const botBadge = (bot, t) => (bot.figure ? t(`bot_${bot.figure}`) : fill(t("bot_level"), { level: bot.level }));
+
+// A small arrow while a bot that adapts speeds up or slackens with its players.
+const botTrend = (bot, ui) =>
+  bot?.trend
+    ? ` <span class="bot-trend ${bot.trend}" role="img" aria-label="${escapeHtml(ui.t(`bot_${bot.trend}`))}"` +
+      ` title="${escapeHtml(ui.t(`bot_${bot.trend}`))}">${bot.trend === "up" ? "▲" : "▼"}</span>`
+    : "";
 
 // Start scores are worth showing when players start from different scores.
 const handicap = (practice) => practice.scores.some((score) => score.start !== null && score.start !== practice.game);
@@ -116,13 +138,11 @@ function x01Players(practice, ui) {
     const active = !over(practice) && score.player === practice.player;
     return {
       name: playerName(ui, score, match),
-      // The bot shows its level; players their own start score.
-      badge:
-        score.bot && practice.botLevel
-          ? fill(t("bot_level"), { level: practice.botLevel })
-          : starts && score.start
-            ? String(score.start)
-            : "",
+      html: nameHtml(ui, score, match),
+      // The bot shows who it is or its level; players their own start score.
+      badge: score.bot && practice.bot ? botBadge(practice.bot, t) : starts && score.start ? String(score.start) : "",
+      badgeKind: score.bot ? "bot" : "",
+      trend: score.bot ? botTrend(practice.bot, ui) : "",
       // An In and Out mode of the player's own.
       rule: ownRule(practice, score) ? { text: ownRule(practice, score), title: t("own_rule") } : null,
       value: String(score.remaining),
@@ -131,7 +151,7 @@ function x01Players(practice, ui) {
       details: match
         ? [...matchScore(practice, score, t), score.average === null ? "" : `Ø ${format(score.average, 1)}`]
         : [
-            practice.darts ? `${practice.darts} ${t("leg_darts")}` : "",
+            practice.darts ? `${practice.darts} ${t(dartsKey(practice.darts))}` : "",
             practice.average === null ? "" : `Ø ${format(practice.average, 1)}`,
           ],
     };
@@ -178,10 +198,21 @@ function x01Tiles(practice, ui) {
 function legNote(game, ui) {
   const winners = legWinners(game);
   if (!winners.length) return "";
-  const shot = ui.t("game_shot");
+  const shot = ui.t(shotKey(game));
   if (winners.includes(game.player)) return note(shot, "won");
   const winner = { ...game.scores.find((score) => score.player === winners[0]), player: winners[0] };
   return note(`${playerName(ui, winner, true)} · ${shot}`, "won");
+}
+
+// The last rounds of a game that otherwise lasts until somebody has done it, counted down
+// before they are thrown; nothing in the other games, whose rounds are part of the game.
+const COUNTED_DOWN = 3;
+function endNote(party, t) {
+  if (over(party) || !party.rounds || party.playoff || !OPEN_GAMES.includes(party.kind)) return "";
+  const left = party.rounds - party.round + 1;
+  if (left > COUNTED_DOWN) return "";
+  if (left > 1) return fill(t("rounds_left"), { count: left });
+  return t(party.kind === "round_the_world" ? "final_round_targets" : "final_round");
 }
 
 const targetChip = (target, ui) => `<span class="bed">${escapeHtml(targetText(ui, target))}</span>`;
@@ -201,12 +232,30 @@ function partyNote(party, ui) {
   if (killer && party.phase === "choose") {
     // The number of the dart on the board that somebody else has: it picks nothing.
     const number = party.taken;
-    return note(number ? fill(t("killer_taken"), { number }) : t("killer_choose"), number ? "taken" : "");
+    if (number) return note(fill(t("killer_taken"), { number }), "taken");
+    const picked = pickedNumber(party);
+    return note(picked ? fill(t("killer_yours"), { number: picked }) : t("killer_choose"));
   }
+  // The bot shows its next bed, and whom it goes for.
+  if (party.bot?.aim) {
+    const prey = botHunts(party, ui);
+    return bedChips(ui, [party.bot.aim]) + (prey ? ` ${note(prey, "hunt")}` : "");
+  }
+  if (pointsDecide(party)) return note(t("playoff_points"));
   if (party.target) return targetChip(party.target, ui);
   if (current?.left !== null && current?.left !== undefined) return note(fill(t("gotcha_left"), { points: current.left }));
   if (killer && current?.killer) return note(t("killer_hunt"));
   return "";
+}
+
+// The line below the note: the legs and sets, and in Killer what the player at the board does
+// next. A number is one dart, which goes first until the turn passes, and the own double makes a
+// killer. Both together would take a second line, and the tile would grow.
+function matchLine(party, score, active, ui) {
+  const { t } = ui;
+  if (active && (party.taken || pickedNumber(party))) return [killerStep(party, ui)];
+  const legs = party.scores.length > 1 ? matchScore(party, score, t).filter(Boolean) : [];
+  return legs.length || !active || party.kind !== "killer" || !party.target ? legs : [t("killer_own")];
 }
 
 function partyPlayers(party, ui) {
@@ -216,7 +265,7 @@ function partyPlayers(party, ui) {
   // The darts of a player can make another one win, who then has the game shot.
   const winners = legWinners(party);
   const noteOf = (score, active) => {
-    if (winners.length) return winners.includes(score.player) ? note(t("game_shot"), "won") : "";
+    if (winners.length) return winners.includes(score.player) ? note(t(shotKey(party)), "won") : "";
     if (active) return partyNote(party, ui);
     // The others see what they need next, too, where everybody has a target of their own.
     return party.winner === null && score.target ? targetChip(score.target, ui) : "";
@@ -228,23 +277,29 @@ function partyPlayers(party, ui) {
     const out =
       (killer && score.lives === 0) || (party.playoff ? !party.playoff.includes(score.player) : score.finished);
     const lives = score.lives ?? 0;
+    const targets = score.progress === null ? "" : `${score.progress}/${party.targets}`;
+    // The targets decide a last round of Round the World, not the points, so they are the large number then.
+    const counts = targets && party.kind === "round_the_world" && party.rounds;
     return {
       name: playerName(ui, score, match),
+      html: nameHtml(ui, score, match),
       // Everybody aims at the doubles of the others, so a number stands beside its name; until
-      // it is thrown for, a question mark keeps its place.
-      badge: killer ? String(score.number ?? "?") : "",
-      badgeKind: "number",
-      value: killer ? hearts(lives) : String(score.points),
+      // it is thrown for, a question mark keeps its place. Elsewhere, the bot shows who it is.
+      badge: killer ? String(score.number ?? "?") : score.bot && party.bot ? botBadge(party.bot, t) : "",
+      badgeKind: killer ? "number" : "",
+      trend: score.bot ? botTrend(party.bot, ui) : "",
+      value: killer ? hearts(lives) : counts ? targets : String(score.points),
       lives: killer,
       // Hearts read as "3 lives", not as three heart symbols.
       spoken: killer ? fill(t(lives === 1 ? "killer_life" : "killer_lives"), { count: lives }) : "",
       state: party.winner === score.player ? "winner" : active && match ? "active" : out ? "out" : "",
       note: noteOf(score, active),
       details: [
-        ...(match ? matchScore(party, score, t) : []),
+        ...matchLine(party, score, active, ui),
         killer && score.killer && !out ? t("party_killer") : "",
         killer && out ? t("out") : "",
-        score.progress === null ? "" : `${score.progress}/${party.targets}`,
+        counts ? `${score.points} ${t("drill_points")}` : targets,
+        score.thrown === null ? "" : `${score.thrown} ${t("drill_points")}`,
         // The points to go of the others; the winner has none.
         !score.left || active ? "" : fill(t("gotcha_left"), { points: score.left }),
       ],
@@ -261,6 +316,7 @@ function bullOffPlayers(bullOff, ui) {
   const leader = thrown > 1 && leaders.length === 1 ? leaders[0] : null;
   return bullOff.throws.map((item) => ({
     name: playerName(ui, item, match),
+    html: nameHtml(ui, item, match),
     value: item.hit ? ui.label(item.hit) : "–",
     state: item.player === bullOff.player ? "active" : item.player === leader ? "winner" : "",
     note: "",
@@ -274,8 +330,11 @@ function bullOffPlayers(bullOff, ui) {
 // A start score of the player's own, the level of the bot or a number in Killer, beside the
 // name, and the In and Out mode of a player who plays other ones than the game.
 const badge = (player) =>
-  (player.badge ? ` <span class="badge${player.badgeKind ? ` ${player.badgeKind}` : ""}">${escapeHtml(player.badge)}</span>` : "") +
-  (player.rule ? ` <span class="badge" title="${escapeHtml(player.rule.title)}">${escapeHtml(player.rule.text)}</span>` : "");
+  (player.badge
+    ? ` <span class="badge${player.badgeKind ? ` ${player.badgeKind}` : ""}">${escapeHtml(player.badge)}</span>`
+    : "") +
+  (player.rule ? ` <span class="badge" title="${escapeHtml(player.rule.title)}">${escapeHtml(player.rule.text)}</span>` : "") +
+  (player.trend ?? "");
 
 // The partners of a team, the one at the board in bold.
 const membersHtml = (members) =>
@@ -311,7 +370,7 @@ function playerTiles(players, ui = {}) {
   const tiles = players.map(
     (player) =>
       `<div class="player${player.state ? ` ${player.state}` : ""}"${turnMark(player)}><div class="sheet"><div class="name">` +
-      `${avatarHtml(ui.avatar?.(player.name))}${escapeHtml(player.name)}${badge(player)}${winnerMark(player, ui)}</div>` +
+      `${avatarHtml(ui.avatar?.(player.name))}${player.html ?? escapeHtml(player.name)}${badge(player)}${winnerMark(player, ui)}</div>` +
       valueHtml("div", "big", player) +
       `<div class="route"><div class="route-line">${player.note}</div></div>` +
       (player.members ? `<div class="members">${membersHtml(player.members)}</div>` : "") +
@@ -334,7 +393,7 @@ const playerRows = (players, ui = {}) =>
     .map(
       (player) =>
         `<div class="player-score${player.state ? ` ${player.state}` : ""}"${turnMark(player)}>` +
-        `<span class="who">${escapeHtml(player.name)}${badge(player)}${winnerMark(player, ui)}</span>` +
+        `<span class="who">${player.html ?? escapeHtml(player.name)}${badge(player)}${winnerMark(player, ui)}</span>` +
         `<span class="muted">${escapeHtml(player.details.filter(Boolean).join(" · "))}</span>` +
         valueHtml("span", "rest", player) +
         `</div>`
@@ -353,7 +412,7 @@ function cricketColumns(cricket, ui) {
       ...members[0],
       head: members
         .map((score) => {
-          const name = escapeHtml(playerName(ui, score, true));
+          const name = nameHtml(ui, score, true) + (score.bot ? botTrend(cricket.bot, ui) : "");
           return playing && score.player === cricket.player ? `<b>${name}</b>` : name;
         })
         .join(" &#38; "),
@@ -365,7 +424,10 @@ function cricketColumns(cricket, ui) {
   const match = cricket.scores.length > 1;
   return cricket.scores.map((score) => ({
     ...score,
-    head: `${avatarHtml(ui.avatar?.(playerName(ui, score, match)))}${escapeHtml(playerName(ui, score, match))}`,
+    head:
+      avatarHtml(ui.avatar?.(playerName(ui, score, match))) +
+      nameHtml(ui, score, match) +
+      (score.bot ? botTrend(cricket.bot, ui) : ""),
     mpr: mpr(score),
     active: playing && cricket.player === score.player,
     winner: cricket.winner === score.player,
@@ -429,14 +491,17 @@ export function cricketTable(cricket, ui, { aim = true } = {}) {
     .join("");
   const shown = aim && !over(cricket);
   // A drawn match has no winner, but its last leg has a game shot.
-  const shot = shown && (cricket.won || winners.length) ? note(t("game_shot"), "won") : "";
+  const shot = shown && (cricket.won || winners.length) ? note(t(shotKey(cricket)), "won") : "";
   const next = shown && cricket.target ? bedChips(ui, [cricket.target]) : "";
   const corner = shot || next;
   // Tactics has twelve numbers and Wild Mouse ten rows; they fit the screen in smaller type.
   const size = keys.length > CRICKET_NUMBERS.length ? " many" : "";
+  // The lines that a low screen shares its height among: the names, which take two in the narrow
+  // columns of three and more, the numbers, and the points or alone the marks per round.
+  const lines = keys.length + (columns.length > 2 ? 3 : 2);
   // The next number sits above the numbers, so the chalkboard fits a landscape screen.
   return (
-    `<table class="cricket${size}">${
+    `<table class="cricket${size}" style="--rows:${lines}">${
       corner || columns.some((column) => column.head) ? `<thead><tr><th class="aim">${corner}</th>${head}</tr></thead>` : ""
     }<tbody>${rows.join("")}</tbody></table>`
   );
@@ -464,7 +529,7 @@ function scorecardTable(party, ui) {
       .join("");
     const style = party.winner === score.player ? "winner" : up && match ? "active" : "";
     return (
-      `<tr${style ? ` class="${style}"` : ""}><th>${escapeHtml(playerName(ui, score, match))}</th>${cells}` +
+      `<tr${style ? ` class="${style}"` : ""}><th>${nameHtml(ui, score, match)}</th>${cells}` +
       `<td class="total">${score.points}</td></tr>`
     );
   });
@@ -530,7 +595,7 @@ function drillParts(drill, ui) {
       note: drill.won
         ? note(t("game_shot"), "won")
         : drill.bust
-          ? note(t("bust"), "bust")
+          ? note(bustText(drill, ui), "bust")
           : drill.setup && !drill.route.length
             ? setupHtml(drill.setup, ui)
             : bedChips(ui, drill.route),
@@ -559,7 +624,7 @@ function drillParts(drill, ui) {
     note: drill.finished ? note(fill(t("drill_done"), { darts: drill.darts }), "won") : "",
     facts: [
       fact(`${drill.progress} / ${drill.targets}`),
-      fact(String(drill.darts), t("leg_darts")),
+      fact(String(drill.darts), t(dartsKey(drill.darts))),
       fact(percent(drill.hitRate), t("drill_hits")),
     ],
   };
@@ -718,7 +783,7 @@ export function summaryTable(summary, ui, teams = []) {
     .map((player) => {
       const name = playerName(ui, player, true);
       const state = column(player);
-      return `<th class="${state}">${avatarHtml(ui.avatar?.(name))}${escapeHtml(name)}${winnerMark({ state }, ui)}</th>`;
+      return `<th class="${state}">${avatarHtml(ui.avatar?.(name))}${nameHtml(ui, player, true)}${winnerMark({ state }, ui)}</th>`;
     })
     .join("");
   const rows = summaryRows(summary, ui)
@@ -755,6 +820,9 @@ function x01Rules(practice, t) {
   return rules;
 }
 
+// The bot has taken a step closer to the board, which its players may, too.
+const closerNote = (game, t) => (game.bot?.closer && !over(game) ? t("bot_closer") : "");
+
 // The legs that win a set and the sets that win a match.
 const matchFormat = (game, t) =>
   game.scores.length > 1
@@ -764,14 +832,52 @@ const matchFormat = (game, t) =>
       ]
     : [];
 
+// What to do in a game, for whoever sees its number for the first time: under the title, as
+// long as the game goes on.
+const HOW_TO_PLAY = {
+  cricket: "cricket_hint",
+  cut_throat: "cut_throat_hint",
+  tactics: "tactics_hint",
+  wild_mouse: "wild_mouse_hint",
+  random_cricket: "random_cricket_hint",
+  hidden_cricket: "hidden_cricket_hint",
+  shanghai: "shanghai_hint",
+  killer: "killer_hint",
+  golf: "golf_hint",
+  baseball: "baseball_hint",
+  count_up: "count_up_hint",
+  round_the_world: "next_number_hint",
+  gotcha: "gotcha_hint",
+  around_the_clock: "next_number_hint",
+  doubles: "doubles_hint",
+  bobs_27: "doubles_hint",
+  checkout: "checkout_hint",
+  checkout_121: "checkout_hint",
+  catch_40: "checkout_hint",
+  singles: "singles_hint",
+  treble_20: "treble_20_hint",
+};
+function howToPlay(game) {
+  // In the extra rounds after a last round, the game stands still: only the points of the visit count.
+  if (pointsDecide(game)) return "";
+  // Halve-It halves what a visit beside the target leaves, and Bermuda unless it is played without.
+  if (["halve_it", "bermuda"].includes(game.kind)) return game.halves ? "halve_it_hint" : "target_hint";
+  // The last double of a training is the bullseye, which has no ring.
+  if (HOW_TO_PLAY[game.kind] === "doubles_hint" && game.target === "BULL") return "bullseye_hint";
+  // Gotcha with Double or Master Out reaches the target only with such a dart.
+  const last = { double: "gotcha_double_hint", master: "gotcha_master_hint" };
+  return (game.kind === "gotcha" && last[game.outMode]) || HOW_TO_PLAY[game.kind];
+}
+
 // Title, format, winner banner and main markup of the scoreboard.
 export function scoreboardHtml(view, ui) {
   const { t } = ui;
   if (view.mode === "drill") {
     const { plan } = view;
+    const how = howToPlay(view.drill);
     return {
       title: plan ? planTitle(plan, ui) : t(`drill_${view.drill.kind}`),
-      meta: plan ? planMeta(plan, ui) : "",
+      meta: [plan ? planMeta(plan, ui) : "", how ? t(how) : ""].filter(Boolean).join(" · "),
       banner: "",
       bannerKind: "",
       main: drillBoard(view.drill, ui),
@@ -793,15 +899,7 @@ export function scoreboardHtml(view, ui) {
   }
   const game = { cricket: view.cricket, party: view.party }[view.mode] ?? view.practice;
   const round = view.mode === "party" ? partyRound(game, t) : "";
-  // Cut-Throat turns the points round, Random and Hidden Cricket draw their numbers, and
-  // Golf's players stop by pulling their darts.
-  const hint = {
-    cut_throat: "cut_throat_hint",
-    wild_mouse: "wild_mouse_hint",
-    random_cricket: "random_cricket_hint",
-    hidden_cricket: "hidden_cricket_hint",
-    golf: "golf_hint",
-  }[game.kind];
+  const hint = howToPlay(game);
   const scorecard = view.mode === "party" && SCORECARD_GAMES.includes(game.kind);
   // The summary of a won match takes the place of the players.
   const main = view.summary
@@ -811,16 +909,19 @@ export function scoreboardHtml(view, ui) {
         party: () => playerTiles(partyPlayers(game, ui), ui) + (scorecard ? scorecardTable(game, ui) : ""),
         x01: () => playerTiles(x01Tiles(game, ui), ui),
       }[view.mode];
-  // A tie plays the leg again, which the banner tells like one of the bull-off.
+  // What the players have to know before they throw stands in the banner, large enough to read
+  // from there: that a tie plays the leg again, that the leg ends soon, and that they may step
+  // closer, as the bot does, which stands beside the round while the leg ends.
   const tied = game.tied && !over(game);
+  const closer = closerNote(game, t);
+  const ends = view.mode === "party" ? endNote(game, t) : "";
   return {
-    title: { cricket: cricketTitle(t, game.kind), party: partyTitle(t, game.kind) }[view.mode] ??
-      `${t("practice")} ${game.game ?? ""}`.trim(),
-    meta: [round, hint ? t(hint) : "", ...(view.mode === "x01" ? x01Rules(game, t) : []), ...matchFormat(game, t)]
+    title: { cricket: cricketTitle(t, game.kind), party: partyTitle(t, game.kind) }[view.mode] ?? x01Title(t, game),
+    meta: [round, ends && closer, hint ? t(hint) : "", ...(view.mode === "x01" ? x01Rules(game, t) : []), ...matchFormat(game, t)]
       .filter(Boolean)
       .join(" · "),
-    banner: tied ? t("leg_tied") : over(game) ? winnerText(game, ui) : "",
-    bannerKind: tied ? "rethrow" : "",
+    banner: tied ? t("leg_tied") : over(game) ? winnerText(game, ui) : ends || closer,
+    bannerKind: tied ? "rethrow" : ends || closer ? "closer" : "",
     main: main(),
   };
 }
@@ -847,10 +948,10 @@ export function livePanel(view, ui) {
   }
   if (view.mode === "bulloff") {
     const { bullOff } = view;
-    const bot = bullOff.throws.some((item) => item.player === bullOff.player && item.bot);
+    const up = { ...bullOff.throws.find((item) => item.player === bullOff.player), player: bullOff.player, name: bullOff.name };
     return {
       title: t("bull_off"),
-      meta: `${playerName(ui, { ...bullOff, bot }, true)} ${t("score_turn")}`,
+      meta: `${playerName(ui, up, true)} ${t("score_turn")}`,
       big: "Bull",
       route: bullOff.rethrow ? note(t("bull_off_rethrow"), "rethrow") : note(t("bull_off_hint")),
       rows: playerRows(bullOffPlayers(bullOff, ui), ui),
@@ -863,17 +964,19 @@ export function livePanel(view, ui) {
     const current = cricket.scores.find((score) => score.player === cricket.player);
     const closed = current ? current.marks.filter((mark) => mark >= 3).length : 0;
     const alone = cricket.darts
-      ? [`${cricket.darts} ${t("leg_darts")}`, cricket.mpr === null ? "" : `${t("cricket_mpr")} ${format(cricket.mpr, 2)}`]
+      ? [`${cricket.darts} ${t(dartsKey(cricket.darts))}`, cricket.mpr === null ? "" : `${t("cricket_mpr")} ${format(cricket.mpr, 2)}`]
       : [];
     return {
       title: cricketTitle(t, cricket.kind),
-      meta: match ? turn(cricket) : alone.filter(Boolean).join(" · "),
+      meta: match
+        ? [turn(cricket), closerNote(cricket, t)].filter(Boolean).join(" · ")
+        : alone.filter(Boolean).join(" · "),
       big: match ? String(cricket.points) : `${closed}/${cricket.numbers.length}`,
       route:
         over(cricket)
           ? winner(cricket)
           : cricket.won
-            ? note(t("game_shot"), "won")
+            ? note(t(shotKey(cricket)), "won")
             : legNote(cricket, ui) || bedChips(ui, cricket.target ? [cricket.target] : []),
       rows: cricket.scores.length ? cricketTable(cricket, ui, { aim: false }) : "",
     };
@@ -885,7 +988,7 @@ export function livePanel(view, ui) {
     const killer = party.kind === "killer";
     return {
       title: partyTitle(t, party.kind),
-      meta: [partyRound(party, t), match ? turn(party) : ""].filter(Boolean).join(" · "),
+      meta: [closerNote(party, t), partyRound(party, t), endNote(party, t), match ? turn(party) : ""].filter(Boolean).join(" · "),
       big: killer ? (party.phase === "choose" ? "?" : String(current?.number ?? "–")) : String(party.points),
       route:
         party.winner !== null
@@ -900,8 +1003,12 @@ export function livePanel(view, ui) {
   const players = x01Tiles(practice, ui);
   const match = players.length > 1;
   return {
-    title: `${t("practice")} ${practice.game ?? ""}`.trim(),
-    meta: [...x01Rules(practice, t), match ? turn(practice) : players[0].details.filter(Boolean).join(" · ")]
+    title: x01Title(t, practice),
+    meta: [
+      ...x01Rules(practice, t),
+      match ? turn(practice) : players[0].details.filter(Boolean).join(" · "),
+      closerNote(practice, t),
+    ]
       .filter(Boolean)
       .join(" · "),
     big: String(practice.remaining),

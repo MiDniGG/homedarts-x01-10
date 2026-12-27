@@ -9,8 +9,15 @@
           "takeover": "De borden van de integratie Autodarts overnemen",
           "discover": "Borden zoeken in dit netwerk",
           "local": "Bordadres invoeren",
-          "manual": "Dartbord zonder Autodarts: elke dart zelf invoeren",
-          "bluetooth_board": "Dartbord via Bluetooth (experimenteel)"
+          "manual": "Dartbord zonder Autodarts",
+          "bluetooth_board": "Dartbord via Bluetooth"
+        },
+        "menu_option_descriptions": {
+          "takeover": "Ze houden hun geschiedenis, statistieken en dashboards.",
+          "discover": "Vraagt de zoekdienst van Autodarts welke borden er bij jou zijn.",
+          "local": "Het IP-adres van de pc waarop Board Manager draait.",
+          "manual": "Je voert elke dart zelf in.",
+          "bluetooth_board": "Experimenteel: het bord meldt zijn darts zelf, zonder Autodarts."
         }
       },
       "reconfigure": {
@@ -93,8 +100,8 @@
       }
     },
     "error": {
-      "invalid_host": "Voer alleen een IP-adres of hostnaam in.",
-      "cannot_connect_local": "De lokale Board Manager is niet bereikbaar of geeft een ongeldig antwoord.",
+      "invalid_host": "Voer alleen een IP-adres of hostnaam in, bijvoorbeeld 192.168.1.50.",
+      "cannot_connect_local": "Op dit adres antwoordt geen Board Manager. Staat de bord-pc aan en draait Board Manager? Het adres klopt als je browser het opent met de poort erachter, bijvoorbeeld 192.168.1.50:3180.",
       "board_not_configured": "Er is geen bord-ID ingesteld in Board Manager. Rond daar eerst het instellen van het bord af.",
       "no_boards_found": "Er zijn automatisch geen nieuwe borden gevonden. Voer in plaats daarvan het bordadres in.",
       "discovery_failed": "Het zoeken naar borden is momenteel niet beschikbaar. Voer in plaats daarvan het bordadres in.",
@@ -115,7 +122,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "Het bord is ingesteld. Voor een kant-en-klaar dashboard met scorebord, training en statistieken open je [Instellingen → Dashboards](/config/lovelace/dashboards), selecteer je **Voeg dashboard toe** en kies je **HomeDarts**."
+      "default": "Het bord is ingesteld. Nu komt het dashboard met scorebord, training en statistieken: open [Instellingen → Dashboards](/config/lovelace/dashboards), selecteer **Voeg dashboard toe** en helemaal onderaan **HomeDarts**. Daarna vind je het in de zijbalk."
     }
   },
   "options": {
@@ -489,6 +496,9 @@
       },
       "practice_bermuda_halve_on_miss": {
         "name": "Oefenspel Bermuda halveren zonder treffer"
+      },
+      "practice_last_round": {
+        "name": "Oefenspel laatste ronde"
       }
     },
     "select": {
@@ -589,6 +599,27 @@
           "friday": "Vrijdag",
           "saturday": "Zaterdag",
           "sunday": "Zondag"
+        }
+      },
+      "practice_bot": {
+        "name": "Oefenspel bot",
+        "state": {
+          "off": "Geen bot",
+          "adaptive": "Past zich aan jou aan",
+          "first_time": "Allereerste keer",
+          "beginner": "Beginner",
+          "pub": "Kroegspeler",
+          "club": "Clubspeler",
+          "pro": "Prof",
+          "level": "Eigen niveau"
+        }
+      },
+      "practice_bot_mood": {
+        "name": "Oefenspel bothumeur",
+        "state": {
+          "kind": "Laat me vaker winnen",
+          "even": "Gelijk op",
+          "tough": "Daag me uit"
         }
       },
       "practice_golf_holes": {
@@ -770,6 +801,7 @@
               "plan_finished": "Trainingsplan afgerond",
               "checkout_attempt": "Uitgooipoging",
               "personal_best": "Persoonlijk record",
+              "trick": "Kunstje",
               "daily_goal_reached": "Dagdoel bereikt",
               "bull_off_won": "Bullen gewonnen",
               "tournament_started": "Toernooi gestart",
@@ -979,11 +1011,98 @@
     "voice_pack_any_double": {
       "message": "Willekeurige dubbel"
     },
+    "voice_pack_mark": {
+      "message": "Eén mark"
+    },
+    "voice_pack_marks": {
+      "message": "{count} marks"
+    },
+    "voice_pack_run": {
+      "message": "Eén run"
+    },
+    "voice_pack_runs": {
+      "message": "{count} runs"
+    },
+    "voice_pack_shown": {
+      "message": "{number} doet mee"
+    },
+    "voice_pack_draw": {
+      "message": "Game shot, en de leg! De wedstrijd eindigt in een gelijkspel."
+    },
+    "voice_pack_tie": {
+      "message": "De leg eindigt gelijk. Hij wordt opnieuw gespeeld."
+    },
+    "voice_pack_limit_leg": {
+      "message": "Rondelimiet, en de leg!"
+    },
+    "voice_pack_limit_match": {
+      "message": "Rondelimiet, en de wedstrijd!"
+    },
+    "voice_pack_leave": {
+      "message": "Laat over"
+    },
+    "voice_pack_numbers": {
+      "message": "De getallen"
+    },
+    "voice_pack_and_bull": {
+      "message": "en de bull"
+    },
+    "voice_pack_any_treble": {
+      "message": "Willekeurige triple"
+    },
+    "voice_pack_next": {
+      "message": "Volgende wedstrijd"
+    },
+    "voice_pack_against": {
+      "message": "tegen"
+    },
+    "voice_pack_wins": {
+      "message": "wint het toernooi!"
+    },
+    "voice_pack_on": {
+      "message": "Caller aan"
+    },
+    "voice_pack_bot": {
+      "message": "Bot"
+    },
+    "voice_pack_ordinals": {
+      "message": "eerste, tweede, derde, vierde, vijfde, zesde, zevende, achtste, negende, tiende, elfde"
+    },
+    "voice_pack_leg_number": {
+      "message": "Game shot, en de {number} leg!"
+    },
+    "voice_pack_set": {
+      "message": "Game shot, en de set!"
+    },
+    "voice_pack_game_on": {
+      "message": "Game on!"
+    },
+    "voice_pack_first": {
+      "message": "begint."
+    },
+    "voice_pack_leads": {
+      "message": "staat voor met"
+    },
+    "voice_pack_to": {
+      "message": "tegen"
+    },
+    "voice_pack_zero": {
+      "message": "nul"
+    },
+    "voice_pack_level": {
+      "message": "{legs} legs voor allebei."
+    },
+    "voice_pack_level_one": {
+      "message": "Een leg voor allebei."
+    },
     "voice_pack_name": {
       "message": "Het stempakket {pack} heeft geen geldige mapnaam: tot 64 letters, cijfers, spaties, punten, streepjes en underscores, die met een letter of een cijfer beginnen en eindigen."
     },
     "voice_pack_engine_missing": {
-      "message": "De tekst-naar-spraakengine {engine} bestaat niet."
+      "message": "De tekst-naar-spraakengine {engine} bestaat niet of antwoordt nu niet."
+    },
+    "voice_pack_other_engine": {
+      "message": "{engine} is nu een andere tekst-naar-spraakengine dan de engine die iemand voor deze stem heeft gekozen. Neem de stem opnieuw op om hem te gebruiken."
     },
     "voice_pack_busy": {
       "message": "Er wordt al een stempakket gemaakt. Probeer het opnieuw als het klaar is."
@@ -1002,6 +1121,138 @@
     },
     "voice_pack_failed": {
       "message": "Het stempakket {pack} kon niet worden gemaakt: {error}"
+    },
+    "voice_pack_gone": {
+      "message": "Er is geen stempakket {pack} in homedarts/voices van de mediamap."
+    },
+    "voice_pack_over": {
+      "message": "Het verwijderde stempakket {pack} is er niet meer: iemand heeft het inmiddels teruggehaald of voorgoed verwijderd."
+    },
+    "voice_pack_speaks": {
+      "message": "Het stempakket {pack} wordt net opgenomen. Stop eerst de opname, of wacht tot die klaar is."
+    },
+    "voice_pack_link": {
+      "message": "Het stempakket {pack} is een link naar een map ergens anders, dus het blijft. Verwijder de link zelf als het weg moet."
+    },
+    "voice_pack_taken": {
+      "message": "Er is inmiddels een nieuw stempakket {pack}. Verwijder dat eerst, dan kan dit terugkomen."
+    },
+    "voice_pack_stuck": {
+      "message": "De map van het stempakket {pack} blijft zoals hij is, want hij kan niet worden verplaatst of verwijderd: {error}"
+    },
+    "voice_shared_address": {
+      "message": "Dit is geen adres van een stem op GitHub. Het ziet eruit als eigenaar/repository of github.com/eigenaar/repository."
+    },
+    "voice_shared_elsewhere": {
+      "message": "GitHub leidt naar een andere server ({host}), waarvan HomeDarts niets laadt."
+    },
+    "voice_shared_unreachable": {
+      "message": "Home Assistant kan GitHub niet bereiken, waar het de stem laadt. Het moet github.com en githubusercontent.com zelf bereiken, zonder proxy."
+    },
+    "voice_shared_wait": {
+      "message": "GitHub remt op dit moment af. Probeer het later nog een keer."
+    },
+    "voice_shared_status": {
+      "message": "GitHub kan de stem nu niet leveren (HTTP {status}). Probeer het later nog een keer."
+    },
+    "voice_shared_missing": {
+      "message": "In {source} is geen stem: de release op GitHub heeft geen bestand {file}."
+    },
+    "voice_shared_large": {
+      "message": "Het bestand {file} is groter dan een stem kan zijn, dus HomeDarts is gestopt met laden."
+    },
+    "voice_shared_broken": {
+      "message": "Er klopt iets niet aan deze stem, dus er is niets van bewaard. Zeg het tegen wie hem deelt: in het logboek van Home Assistant staat wat het is."
+    },
+    "voice_shared_paid": {
+      "message": "Bij deze stem zitten opnamen van een spraakengine waarvan de voorwaarden niemand toestaan ze door te geven. Daarom laadt HomeDarts hem niet."
+    },
+    "voice_shared_endless": {
+      "message": "Het uitpakken van deze stem duurt veel te lang, dus HomeDarts is gestopt. Er is niets van bewaard."
+    },
+    "voice_shared_changed": {
+      "message": "Deze stem is veranderd sinds HomeDarts hem heeft gecontroleerd, dus HomeDarts laadt hem niet."
+    },
+    "voice_shared_busy": {
+      "message": "Er wordt al een andere stem geladen. Probeer het opnieuw als die er is."
+    },
+    "voice_shared_disk": {
+      "message": "Home Assistant kan de stem niet opslaan. In het logboek staat waarom."
+    },
+    "voice_shared_room": {
+      "message": "Er is geen ruimte voor deze stem: hij heeft {needed} MB nodig, en er is {free} MB vrij."
+    },
+    "voice_shared_full": {
+      "message": "De schijf van Home Assistant is vol, dus er is geen ruimte voor de stem."
+    },
+    "voice_shared_link": {
+      "message": "Het stempakket {pack} is een link naar een map ergens anders, dus HomeDarts verandert er niets in."
+    },
+    "voice_shared_engine": {
+      "message": "Geen spraakengine hier heeft de stem {voice}, dus deze kan niet verdergaan."
+    },
+    "voice_share_theirs": {
+      "message": "Deze stem is van iemand anders. Geef in plaats daarvan het adres door: {page}"
+    },
+    "voice_share_licence": {
+      "message": "Deze opnamen zijn eigen bestanden van jou, dus ze hebben een licentie van jou nodig."
+    },
+    "voice_share_unknown": {
+      "message": "HomeDarts weet niet wat {pack} heeft ingesproken. Neem de stem nog een keer op om hem te delen."
+    },
+    "voice_share_leaves": {
+      "message": "Deze stem blijft hier: ElevenLabs schakelt hem op 31 december 2026 uit, en daarna zou niemand hem nog kunnen opnemen."
+    },
+    "voice_share_private": {
+      "message": "Niet iedereen heeft deze stem, of HomeDarts kan het niet zien. Alleen al de naam kan zeggen wie het is, dus hij blijft hier."
+    },
+    "voice_share_letters": {
+      "message": "In de naam van de stem of in die van jou staan tekens die niemand ziet. Typ ze allebei opnieuw."
+    },
+    "voice_share_empty": {
+      "message": "Hier valt niets te delen: een opname heeft de naam van een tekst nodig en moet MP3 of WAV zijn."
+    },
+    "voice_share_large": {
+      "message": "Deze stem is groter dan er een kan zijn: hoogstens 100 MB als bestand en 250 MB uitgepakt. Kleinere opnamen helpen, zoals MP3 in plaats van WAV."
+    },
+    "voice_pack_limit": {
+      "message": "De limiet van {limit} tekens voor deze maand is bereikt. Wat opgenomen is blijft, en de rest wacht tot je weer opneemt, volgende maand of met een hogere limiet."
+    },
+    "voice_pack_limit_later": {
+      "message": "De limiet van {limit} tekens voor deze maand is bereikt. Wat opgenomen is blijft, en de rest volgt volgende maand vanzelf."
+    },
+    "voice_sample_limit": {
+      "message": "Deze engine mag deze maand {limit} tekens zeggen, en een nieuw fragment past er niet meer in. Wat je al gehoord hebt, speelt gratis opnieuw."
+    },
+    "voice_pack_no_limit": {
+      "message": "Deze stem kan geld kosten. Stel eerst een limiet voor de maand in, dan neemt HomeDarts nooit meer op dan jij wilt."
+    },
+    "voice_pack_no_credits": {
+      "message": "ElevenLabs heeft niet genoeg tegoed voor de volgende tekst. Wat opgenomen is blijft, en de rest wacht tot je weer opneemt."
+    },
+    "voice_pack_no_credits_later": {
+      "message": "ElevenLabs heeft niet genoeg tegoed voor de volgende tekst. Wat opgenomen is blijft, en de rest volgt vanzelf zodra je account weer tegoed heeft."
+    },
+    "voice_pack_stopped": {
+      "message": "Je hebt de opname gestopt. Wat opgenomen is blijft, en de rest wacht tot je weer opneemt."
+    },
+    "voice_pack_stopped_later": {
+      "message": "Je hebt de opname gestopt. Wat opgenomen is blijft, en de rest volgt vanzelf terwijl niemand speelt."
+    },
+    "voice_pack_key": {
+      "message": "ElevenLabs accepteert de sleutel van Home Assistant niet meer. Vul een nieuwe in bij Instellingen, Apparaten & diensten, ElevenLabs."
+    },
+    "voice_gone": {
+      "message": "ElevenLabs heeft deze stem niet meer. Kies een andere. Wat opgenomen is, blijft en spreekt verder."
+    },
+    "voice_denied": {
+      "message": "ElevenLabs laat je account deze stem niet gebruiken. Stemmen uit de bibliotheek hebben daar een betaald abonnement nodig. Kies een andere. Wat opgenomen is, blijft en spreekt verder."
+    },
+    "voice_over": {
+      "message": "ElevenLabs heeft zijn standaardstemmen op 31 december 2026 uitgeschakeld, en deze is er een van. Kies een andere. Wat opgenomen is, blijft en spreekt verder."
+    },
+    "voice_pack_not_counted": {
+      "message": "Home Assistant kon niet opschrijven wat de volgende call kost, dus er wordt niets meer opgenomen. Kijk of de opslag vol is."
     },
     "unknown_person": {
       "message": "Er is geen persoon {person} in Home Assistant."
@@ -1127,10 +1378,7 @@
       "message": "Er is geen beurt om ongedaan te maken. Ongedaan maken neemt de laatste afgeronde beurt terug zolang er geen dart in het bord zit en het spel en de trainingssessie sindsdien niet zijn veranderd."
     },
     "invalid_bot_level": {
-      "message": "Het botniveau is 0 (geen bot) of een 3-dart-gemiddelde van 20 tot 120."
-    },
-    "bot_seat": {
-      "message": "Met de bot blijft er één plaats minder over voor de spelers: de bot neemt de laatste plaats in."
+      "message": "Het botniveau is 0 (geen bot) of een 3-dart-gemiddelde van 5 tot 120."
     },
     "too_many_players": {
       "message": "Dit spel neemt maximaal {count} spelers; partyspellen tot acht."
@@ -1149,9 +1397,6 @@
     },
     "too_many_start_scores": {
       "message": "De startscores bevatten {scores} waarden, maar er spelen maar {players} spelers. Geef hoogstens één startscore per speler op, in gooivolgorde."
-    },
-    "team_start_scores": {
-      "message": "Teams spelen vanaf de startscores van speler 1 en 2, één per team. Geef hoogstens twee startscores op."
     },
     "unwinnable_start": {
       "message": "Een startscore van 3 is met double- of master-in en double- of master-out niet uit te gooien, tenzij beide master zijn: de enige darts die openen, D1 en T1, laten 1 over of eindigen op een triple. Kies een andere startscore, of andere in- en out-modi."
@@ -1597,6 +1842,26 @@
           }
         }
       }
+    },
+    "voice_unlimited": {
+      "title": "Een stem van {engine} wordt zonder limiet opgenomen",
+      "description": "Een automatisering of een script neemt met {engine} een stempakket op. Die stem kan geld kosten, en niemand heeft gezegd hoeveel. Stel een limiet voor de maand in: in het veld **Limiet** van de actie *Stempakket maken* of naast het pakket in de instellingen van de caller. HomeDarts neemt dan in een maand nooit meer tekens op."
+    },
+    "voice_gone": {
+      "title": "ElevenLabs heeft de stem {voice} niet meer",
+      "description": "ElevenLabs heeft de stem niet meer waarmee {voice} is opgenomen. De caller gaat verder met alles wat opgenomen is, maar namen van nieuwe spelers, nieuwe teksten en nieuwe zinnen komen er niet meer bij.\n\nNeem daarvoor in de instellingen van de caller onder **Betere stem opnemen** een andere stem op en kies die waar nu {voice} spreekt:\n\n{places}\n\nWat opgenomen is, blijft. Deze melding verdwijnt vanzelf zodra daar een andere stem spreekt of ElevenLabs deze weer heeft."
+    },
+    "voice_denied": {
+      "title": "ElevenLabs weigert de stem {voice}",
+      "description": "ElevenLabs laat je account de stem niet gebruiken waarmee {voice} is opgenomen. Stemmen uit de bibliotheek hebben daar een betaald abonnement nodig. De caller gaat verder met alles wat opgenomen is, maar namen van nieuwe spelers, nieuwe teksten en nieuwe zinnen komen er niet meer bij.\n\nNeem daarvoor in de instellingen van de caller onder **Betere stem opnemen** een andere stem op en kies die waar nu {voice} spreekt:\n\n{places}\n\nOf tik naast {voice} op **Opnieuw proberen** zodra je abonnement ze toelaat. Wat opgenomen is, blijft, en deze melding verdwijnt vanzelf zodra daar een andere stem spreekt of deze is toegestaan."
+    },
+    "voice_over": {
+      "title": "ElevenLabs heeft de stem {voice} uitgeschakeld",
+      "description": "{voice} is opgenomen met een van de standaardstemmen van ElevenLabs, en die heeft ElevenLabs op 31 december 2026 uitgeschakeld. De caller gaat verder met alles wat opgenomen is, maar namen van nieuwe spelers, nieuwe teksten en nieuwe zinnen komen er niet meer vanzelf bij: ElevenLabs antwoordt misschien met een andere stem.\n\nNeem daarvoor in de instellingen van de caller onder **Betere stem opnemen** een andere stem op en kies die waar nu {voice} spreekt:\n\n{places}\n\nWat opgenomen is, blijft. Deze melding verdwijnt vanzelf zodra daar een andere stem spreekt."
+    },
+    "voice_leaving": {
+      "title": "ElevenLabs schakelt de stem {voice} op 31 december 2026 uit",
+      "description": "{voice} is opgenomen met een van de standaardstemmen van ElevenLabs, en die zijn er na 31 december 2026 niet meer. Wat tot dan opgenomen is, blijft en spreekt verder.\n\nNeem daarom tot die dag op wat nog ontbreekt, in de instellingen van de caller: voeg onder **Namen en woorden** iedereen toe die ooit mee kan spelen, en tik naast {voice} op de knop die nieuwe teksten opneemt. Neem voor wat later komt een andere stem op en kies die waar nu {voice} spreekt:\n\n{places}\n\nDeze melding verdwijnt vanzelf zodra daar een andere stem spreekt. Na die dag staat op haar plaats dat de stem uitgeschakeld is."
     }
   },
   "services": {
@@ -1696,6 +1961,10 @@
           "name": "Bermuda halveren",
           "description": "Bermuda: een beurt zonder treffer halveert de punten, zoals op play.autodarts.io. Uit houdt de punten."
         },
+        "last_round": {
+          "name": "Laatste ronde",
+          "description": "Killer, Round the World en Gotcha: wie na een laatste ronde voor staat, wint de leg, zodat die nooit te lang duurt. Tegen de bot heeft een leg er altijd een."
+        },
         "order": {
           "name": "Round the World-volgorde",
           "description": "De volgorde van de getallen in Round the World vóór de bull: 1 tot 20, 20 tot 1 of willekeurig."
@@ -1704,9 +1973,21 @@
           "name": "Gotcha-doelscore",
           "description": "De score waartot Gotcha telt, 101 tot 1001; de out-modus bepaalt hoe het eindigt."
         },
+        "bot": {
+          "name": "Bot",
+          "description": "Tegen wie je speelt in X01, de Cricket- en de partyspellen: tegen een bot die zich aan jou aanpast en na elke beurt ongeveer zo goed speelt als jij, of tegen een speler, van iemand die voor het allereerst gooit tot een prof. Niet samen met het botniveau."
+        },
+        "bot_mood": {
+          "name": "Bothumeur",
+          "description": "Hoe de bot die zich aanpast tegen jou speelt: hij laat je vaker winnen, speelt gelijk op of daagt je uit. Dat blijft zo voor de volgende spellen."
+        },
+        "bot_name": {
+          "name": "Naam van de bot",
+          "description": "De voornaam van de bot in dit spel, bijvoorbeeld Alex. De kaarten tonen hem als \"Alex (Bot)\" en de caller zegt Alex. Zonder naam, of met die van een speler, krijgt de bot een eigen naam."
+        },
         "bot_level": {
           "name": "Botniveau",
-          "description": "Speel tegen de bot in X01 en de Cricket-spellen: het 3-dart-gemiddelde waarop hij speelt, 20 tot 120; bij 0 speel je zonder bot. De bot neemt de plaats na de spelers in."
+          "description": "Speel tegen de bot in X01, de Cricket- en de partyspellen: het 3-dart-gemiddelde waarop hij speelt, 5 tot 120; bij 0 speel je zonder bot. De bot neemt de plaats na de spelers in. Niet samen met Bot."
         }
       }
     },
@@ -1756,9 +2037,19 @@
         }
       }
     },
+    "new_evening": {
+      "name": "Nieuwe avond beginnen",
+      "description": "Vergeet wat de avond bij het bord tot nu toe bracht: legs, wedstrijden, wie er voorstaat en de verrassingen. Het lopende spel en alle statistieken blijven.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Bord",
+          "description": "Het bord. Alleen nodig bij meer dan één bord."
+        }
+      }
+    },
     "delete_player": {
       "name": "Spelersprofiel verwijderen",
-      "description": "Wist de statistieken, persoonlijke records en onderlinge duels van een speler. De naam verdwijnt ook uit de persoonlijke records van het bord en uit de spelersnamen van het oefenspel; de wedstrijdgeschiedenis behoudt hem. Een speler van het lopende toernooi kun je pas verwijderen als het toernooi is gestopt. Alleen voor beheerders; automatiseringen kunnen de actie ook gebruiken.",
+      "description": "Wist de statistieken, persoonlijke records en onderlinge duels van een speler en wat de avond hem heeft gebracht. De naam verdwijnt ook uit de persoonlijke records van het bord en uit de spelersnamen van het oefenspel; de wedstrijdgeschiedenis behoudt hem. Een speler van het lopende toernooi kun je pas verwijderen als het toernooi is gestopt. Alleen voor beheerders; automatiseringen kunnen de actie ook gebruiken.",
       "fields": {
         "config_entry_id": {
           "name": "Bord",
@@ -1874,7 +2165,7 @@
     },
     "generate_voice_pack": {
       "name": "Stempakket maken",
-      "description": "Neemt een stempakket voor de caller op met een tekst-naar-spraakengine, zoals Piper voor een stem die thuis blijft: elke score van 0 tot 180, geen score, de game shot en de wedstrijd, wat een speler nog nodig heeft en elke dart, met de bestandsnamen van de stempakketten van darts-caller in homedarts/voices van de mediamap. Het duurt een paar minuten, één pakket tegelijk, en vervangt een pakket dat de actie eerder maakte, nooit een dat je daar zelf hebt neergezet. Alleen voor beheerders; automatiseringen kunnen de actie ook gebruiken.",
+      "description": "Neemt een stempakket voor de caller op met een tekst-naar-spraakengine, zoals Piper voor een stem die thuis blijft: elke score van 0 tot 180, geen score, de game shot en de wedstrijd, wat een speler nog nodig heeft en elke dart, met de bestandsnamen van de stempakketten van darts-caller in homedarts/voices van de mediamap. Het duurt een paar minuten, één pakket tegelijk, en vervangt een pakket dat de actie eerder maakte, nooit een dat je daar zelf hebt neergezet. Alleen voor beheerders; automatiseringen kunnen de actie ook gebruiken. Met een engine die geld kan kosten, zoals ElevenLabs, neemt hij alleen op wat het pakket mist, binnen de limiet van de maand, en antwoordt hij hoeveel tekens hij heeft geteld.",
       "fields": {
         "tts_entity": {
           "name": "Tekst-naar-spraakengine",
@@ -1891,6 +2182,24 @@
         "voice": {
           "name": "Stem",
           "description": "Optioneel. Een stem van de engine, bijvoorbeeld nl_NL-mls-medium voor Piper. Zonder stem spreekt de engine met zijn eigen stem."
+        },
+        "feeling": {
+          "name": "Gevoel",
+          "description": "Optioneel. Hoe de teksten klinken: zakelijk zoals vroeger, levendig met de stemmingen van de grote momenten en meerdere versies daarvan, of zoals op een feest, waar elke tekst nog iets meer heeft."
+        },
+        "limit": {
+          "name": "Limiet",
+          "description": "Optioneel, voor een engine die geld kan kosten, zoals ElevenLabs. Hoeveel tekens hij in een maand mag zeggen, met al zijn stemmen. Een limiet die er al is geldt ook, en bij 0 wordt niets opgenomen."
+        }
+      }
+    },
+    "delete_voice_pack": {
+      "name": "Stempakket verwijderen",
+      "description": "Verwijdert een stempakket uit homedarts/voices van de mediamap, met alles wat erin zit, ook je eigen bestanden. In de instellingen van de caller kun je het 30 dagen lang terughalen, daarna is het voorgoed weg. De scoreborden die het gebruiken, spreken dan met de stem van de browser. Een pakket dat net wordt opgenomen, blijft. Alleen voor beheerders; automatiseringen kunnen de actie ook gebruiken.",
+      "fields": {
+        "pack": {
+          "name": "Stempakket",
+          "description": "De naam van het pakket, een map in homedarts/voices van de mediamap, bijvoorbeeld piper-nl."
         }
       }
     },
@@ -2072,7 +2381,7 @@
         },
         "player": {
           "name": "Speler",
-          "description": "De spelersnaam; hoofdletters en kleine letters maken niet uit. Voor een speler zonder naam geldt het nummer van de plaats, zoals 3."
+          "description": "De spelersnaam; hoofdletters en kleine letters maken niet uit. Voor een speler zonder naam geldt het nummer op het scorebord, zoals 3."
         }
       }
     },
@@ -2256,6 +2565,24 @@
         "treble_20": "99 op triple 20"
       }
     },
+    "bot": {
+      "options": {
+        "off": "Geen bot",
+        "adaptive": "Past zich aan jou aan",
+        "first_time": "Allereerste keer",
+        "beginner": "Beginner",
+        "pub": "Kroegspeler",
+        "club": "Clubspeler",
+        "pro": "Prof"
+      }
+    },
+    "bot_mood": {
+      "options": {
+        "kind": "Laat me vaker winnen",
+        "even": "Gelijk op",
+        "tough": "Daag me uit"
+      }
+    },
     "world_order": {
       "options": {
         "ascending": "1 tot 20, bull",
@@ -2312,6 +2639,13 @@
         "checkout_day": "Checkoutdag",
         "jdc_week": "JDC-week",
         "weak_spot": "Zwakke plek"
+      }
+    },
+    "feeling": {
+      "options": {
+        "sober": "Zakelijk",
+        "lively": "Levendig",
+        "party": "Feest"
       }
     }
   }

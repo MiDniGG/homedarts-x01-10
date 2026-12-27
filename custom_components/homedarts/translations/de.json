@@ -9,8 +9,15 @@
           "takeover": "Boards der Integration Autodarts übernehmen",
           "discover": "Boards im Netzwerk suchen",
           "local": "Board-Adresse eingeben",
-          "manual": "Dartscheibe ohne Autodarts: jeden Dart selbst eingeben",
-          "bluetooth_board": "Dartscheibe über Bluetooth (experimentell)"
+          "manual": "Dartscheibe ohne Autodarts",
+          "bluetooth_board": "Dartscheibe über Bluetooth"
+        },
+        "menu_option_descriptions": {
+          "takeover": "Verlauf, Statistiken und Dashboards bleiben erhalten.",
+          "discover": "Fragt den Suchdienst von Autodarts, welche Boards es bei dir gibt.",
+          "local": "Die IP-Adresse des PCs, auf dem der Board Manager läuft.",
+          "manual": "Du gibst jeden Dart selbst ein.",
+          "bluetooth_board": "Experimentell: Die Scheibe meldet ihre Darts selbst, ohne Autodarts."
         }
       },
       "reconfigure": {
@@ -93,8 +100,8 @@
       }
     },
     "error": {
-      "invalid_host": "Gib nur eine IP-Adresse oder einen Hostnamen ein.",
-      "cannot_connect_local": "Der lokale Board Manager ist nicht erreichbar oder liefert keine gültigen Daten.",
+      "invalid_host": "Gib nur eine IP-Adresse oder einen Hostnamen ein, zum Beispiel 192.168.1.50.",
+      "cannot_connect_local": "Unter dieser Adresse antwortet kein Board Manager. Ist der Board-PC an, und läuft der Board Manager? Die Adresse stimmt, wenn dein Browser sie mit dem Port am Ende öffnet, zum Beispiel 192.168.1.50:3180.",
       "board_not_configured": "Im Board Manager ist noch keine Board-ID eingerichtet. Schließe dort zuerst die Einrichtung des Boards ab.",
       "no_boards_found": "Es wurden keine neuen Boards automatisch gefunden. Gib stattdessen die Board-Adresse ein.",
       "discovery_failed": "Die Board-Suche ist gerade nicht erreichbar. Gib stattdessen die Board-Adresse ein.",
@@ -115,7 +122,7 @@
     },
     "flow_title": "{name}",
     "create_entry": {
-      "default": "Das Board ist eingerichtet. Für ein fertiges Dashboard mit Anzeigetafel, Training und Statistik öffne [Einstellungen → Dashboards](/config/lovelace/dashboards), wähle **Dashboard hinzufügen** und dann **HomeDarts**."
+      "default": "Das Board ist eingerichtet. Als Nächstes kommt das Dashboard mit Anzeigetafel, Training und Statistik: Öffne [Einstellungen → Dashboards](/config/lovelace/dashboards), wähle **Dashboard hinzufügen** und ganz unten **HomeDarts**. Danach findest du es in der Seitenleiste."
     }
   },
   "options": {
@@ -489,6 +496,9 @@
       },
       "practice_bermuda_halve_on_miss": {
         "name": "Übungsspiel Bermuda halbieren ohne Treffer"
+      },
+      "practice_last_round": {
+        "name": "Übungsspiel letzte Runde"
       }
     },
     "select": {
@@ -589,6 +599,27 @@
           "friday": "Freitag",
           "saturday": "Samstag",
           "sunday": "Sonntag"
+        }
+      },
+      "practice_bot": {
+        "name": "Übungsspiel Bot",
+        "state": {
+          "off": "Kein Bot",
+          "adaptive": "Passt sich dir an",
+          "first_time": "Zum allerersten Mal",
+          "beginner": "Anfänger",
+          "pub": "Kneipe",
+          "club": "Verein",
+          "pro": "Profi",
+          "level": "Eigene Stärke"
+        }
+      },
+      "practice_bot_mood": {
+        "name": "Übungsspiel Bot-Laune",
+        "state": {
+          "kind": "Lass mich öfter gewinnen",
+          "even": "Auf Augenhöhe",
+          "tough": "Fordere mich heraus"
         }
       },
       "practice_golf_holes": {
@@ -770,6 +801,7 @@
               "plan_finished": "Trainingsplan beendet",
               "checkout_attempt": "Checkout-Versuch",
               "personal_best": "Bestleistung",
+              "trick": "Kunststück",
               "daily_goal_reached": "Tagesziel erreicht",
               "bull_off_won": "Ausbullen gewonnen",
               "tournament_started": "Turnier gestartet",
@@ -979,11 +1011,98 @@
     "voice_pack_any_double": {
       "message": "Beliebiges Double"
     },
+    "voice_pack_mark": {
+      "message": "Ein Mark"
+    },
+    "voice_pack_marks": {
+      "message": "{count} Marks"
+    },
+    "voice_pack_run": {
+      "message": "Ein Run"
+    },
+    "voice_pack_runs": {
+      "message": "{count} Runs"
+    },
+    "voice_pack_shown": {
+      "message": "Die {number} ist im Spiel"
+    },
+    "voice_pack_draw": {
+      "message": "Game shot, und das Leg! Das Match endet unentschieden."
+    },
+    "voice_pack_tie": {
+      "message": "Das Leg endet unentschieden. Es wird noch einmal gespielt."
+    },
+    "voice_pack_limit_leg": {
+      "message": "Rundenlimit, und das Leg!"
+    },
+    "voice_pack_limit_match": {
+      "message": "Rundenlimit, und das Match!"
+    },
+    "voice_pack_leave": {
+      "message": "Stell dir die"
+    },
+    "voice_pack_numbers": {
+      "message": "Die Zahlen"
+    },
+    "voice_pack_and_bull": {
+      "message": "und das Bull"
+    },
+    "voice_pack_any_treble": {
+      "message": "Beliebiges Triple"
+    },
+    "voice_pack_next": {
+      "message": "Nächstes Match"
+    },
+    "voice_pack_against": {
+      "message": "gegen"
+    },
+    "voice_pack_wins": {
+      "message": "gewinnt das Turnier!"
+    },
+    "voice_pack_on": {
+      "message": "Caller an"
+    },
+    "voice_pack_bot": {
+      "message": "Bot"
+    },
+    "voice_pack_ordinals": {
+      "message": "erste, zweite, dritte, vierte, fünfte, sechste, siebte, achte, neunte, zehnte, elfte"
+    },
+    "voice_pack_leg_number": {
+      "message": "Game shot, und das {number} Leg!"
+    },
+    "voice_pack_set": {
+      "message": "Game shot, und der Satz!"
+    },
+    "voice_pack_game_on": {
+      "message": "Game on!"
+    },
+    "voice_pack_first": {
+      "message": "beginnt."
+    },
+    "voice_pack_leads": {
+      "message": "führt"
+    },
+    "voice_pack_to": {
+      "message": "zu"
+    },
+    "voice_pack_zero": {
+      "message": "null"
+    },
+    "voice_pack_level": {
+      "message": "{legs} Legs für beide."
+    },
+    "voice_pack_level_one": {
+      "message": "Ein Leg für beide."
+    },
     "voice_pack_name": {
       "message": "Das Voice-Pack {pack} hat keinen gültigen Ordnernamen: bis zu 64 Buchstaben, Ziffern, Leerzeichen, Punkte, Bindestriche und Unterstriche, die mit einem Buchstaben oder einer Ziffer beginnen und enden."
     },
     "voice_pack_engine_missing": {
-      "message": "Die Text-to-Speech-Engine {engine} gibt es nicht."
+      "message": "Die Text-to-Speech-Engine {engine} gibt es nicht, oder sie antwortet gerade nicht."
+    },
+    "voice_pack_other_engine": {
+      "message": "{engine} ist inzwischen eine andere Text-to-Speech-Engine als die, die jemand für diese Stimme gewählt hat. Nimm die Stimme neu auf, um sie zu nutzen."
     },
     "voice_pack_busy": {
       "message": "Gerade wird ein Voice-Pack erzeugt. Versuch es noch einmal, wenn es fertig ist."
@@ -1002,6 +1121,138 @@
     },
     "voice_pack_failed": {
       "message": "Das Voice-Pack {pack} konnte nicht erzeugt werden: {error}"
+    },
+    "voice_pack_gone": {
+      "message": "In homedarts/voices des Medienordners gibt es kein Voice-Pack {pack}."
+    },
+    "voice_pack_over": {
+      "message": "Das gelöschte Voice-Pack {pack} liegt nicht mehr bereit: Jemand hat es inzwischen zurückgeholt oder endgültig entfernt."
+    },
+    "voice_pack_speaks": {
+      "message": "Das Voice-Pack {pack} wird gerade aufgenommen. Halte die Aufnahme zuerst an, oder warte, bis sie fertig ist."
+    },
+    "voice_pack_link": {
+      "message": "Das Voice-Pack {pack} ist nur ein Link auf einen Ordner an anderer Stelle und bleibt deshalb. Entferne den Link selbst, wenn es weg soll."
+    },
+    "voice_pack_taken": {
+      "message": "Inzwischen gibt es ein neues Voice-Pack {pack}. Lösche zuerst das neue, dann kann dieses zurückkommen."
+    },
+    "voice_pack_stuck": {
+      "message": "Der Ordner des Voice-Packs {pack} bleibt, wie er ist, denn er lässt sich nicht verschieben oder entfernen: {error}"
+    },
+    "voice_shared_address": {
+      "message": "Das ist keine Adresse einer Stimme auf GitHub. Eine sieht so aus: besitzer/repository oder github.com/besitzer/repository."
+    },
+    "voice_shared_elsewhere": {
+      "message": "GitHub leitet zu einem anderen Server weiter ({host}), von dem HomeDarts nichts lädt."
+    },
+    "voice_shared_unreachable": {
+      "message": "Home Assistant erreicht GitHub nicht, von wo es die Stimme lädt. Es muss github.com und githubusercontent.com selbst erreichen, ohne Proxy."
+    },
+    "voice_shared_wait": {
+      "message": "GitHub bremst gerade, versuch es später noch einmal."
+    },
+    "voice_shared_status": {
+      "message": "GitHub kann die Stimme gerade nicht herausgeben (HTTP {status}). Versuch es später noch einmal."
+    },
+    "voice_shared_missing": {
+      "message": "In {source} gibt es keine Stimme: Das Release auf GitHub hat keine Datei {file}."
+    },
+    "voice_shared_large": {
+      "message": "Die Datei {file} ist größer, als eine Stimme sein kann, deshalb lädt HomeDarts sie nicht weiter."
+    },
+    "voice_shared_broken": {
+      "message": "Mit dieser Stimme stimmt etwas nicht, deshalb wurde nichts davon behalten. Sag es dem, der sie teilt: Was es ist, steht im Protokoll von Home Assistant."
+    },
+    "voice_shared_paid": {
+      "message": "Diese Stimme bringt Aufnahmen einer Sprachausgabe mit, deren Bedingungen niemandem erlauben, sie weiterzugeben. Deshalb lädt HomeDarts sie nicht."
+    },
+    "voice_shared_endless": {
+      "message": "Das Auspacken dieser Stimme dauert viel zu lange, deshalb hat HomeDarts aufgehört. Nichts davon wurde behalten."
+    },
+    "voice_shared_changed": {
+      "message": "Diese Stimme hat sich geändert, seit HomeDarts sie geprüft hat. Deshalb lädt HomeDarts sie nicht."
+    },
+    "voice_shared_busy": {
+      "message": "Gerade wird eine andere Stimme geladen. Versuche es noch einmal, wenn sie da ist."
+    },
+    "voice_shared_disk": {
+      "message": "Home Assistant kann die Stimme nicht speichern. Warum, steht in seinem Protokoll."
+    },
+    "voice_shared_room": {
+      "message": "Für diese Stimme ist kein Platz: Nötig sind {needed} MB, und frei sind {free} MB."
+    },
+    "voice_shared_full": {
+      "message": "Der Speicher von Home Assistant ist voll, deshalb ist für die Stimme kein Platz."
+    },
+    "voice_shared_link": {
+      "message": "Das Voice-Pack {pack} ist eine Verknüpfung zu einem Ordner woanders, deshalb ändert HomeDarts darin nichts."
+    },
+    "voice_shared_engine": {
+      "message": "Keine Sprachausgabe hier hat die Stimme {voice}, deshalb kann es mit dieser nicht weitergehen."
+    },
+    "voice_share_theirs": {
+      "message": "Diese Stimme gehört jemand anderem. Gib stattdessen ihre Adresse weiter: {page}"
+    },
+    "voice_share_licence": {
+      "message": "Diese Aufnahmen sind eigene Dateien von dir, deshalb brauchen sie eine Lizenz von dir."
+    },
+    "voice_share_unknown": {
+      "message": "HomeDarts weiß nicht, was {pack} gesprochen hat. Nimm die Stimme noch einmal auf, um sie zu teilen."
+    },
+    "voice_share_leaves": {
+      "message": "Diese Stimme bleibt hier: ElevenLabs schaltet sie am 31. Dezember 2026 ab, und danach könnte sie niemand mehr aufnehmen."
+    },
+    "voice_share_private": {
+      "message": "Diese Stimme hat nicht jeder, oder HomeDarts kann es nicht erkennen. Schon ihr Name kann verraten, wer es ist, deshalb bleibt sie hier."
+    },
+    "voice_share_letters": {
+      "message": "Im Namen der Stimme oder in deinem eigenen sind Zeichen, die niemand sieht. Tipp beide neu ein."
+    },
+    "voice_share_empty": {
+      "message": "Hier lässt sich nichts teilen: Eine Aufnahme braucht den Namen einer Ansage und muss MP3 oder WAV sein."
+    },
+    "voice_share_large": {
+      "message": "Diese Stimme ist größer, als eine sein kann: höchstens 100 MB als Datei und 250 MB ausgepackt. Kleinere Aufnahmen helfen, etwa MP3 statt WAV."
+    },
+    "voice_pack_limit": {
+      "message": "Das Limit von {limit} Zeichen für diesen Monat ist erreicht. Was aufgenommen ist, bleibt, und der Rest wartet, bis du wieder aufnimmst, nächsten Monat oder mit einem höheren Limit."
+    },
+    "voice_pack_limit_later": {
+      "message": "Das Limit von {limit} Zeichen für diesen Monat ist erreicht. Was aufgenommen ist, bleibt, und der Rest kommt nächsten Monat von selbst."
+    },
+    "voice_sample_limit": {
+      "message": "Diese Engine darf in diesem Monat {limit} Zeichen sprechen, und eine neue Hörprobe passt nicht mehr hinein. Was du schon gehört hast, kostet beim nächsten Mal nichts."
+    },
+    "voice_pack_no_limit": {
+      "message": "Diese Stimme kann Geld kosten. Setz zuerst ein Limit für den Monat, damit HomeDarts nie mehr aufnimmt, als du willst."
+    },
+    "voice_pack_no_credits": {
+      "message": "Bei ElevenLabs reicht das Guthaben nicht für die nächste Ansage. Was aufgenommen ist, bleibt, und der Rest wartet, bis du wieder aufnimmst."
+    },
+    "voice_pack_no_credits_later": {
+      "message": "Bei ElevenLabs reicht das Guthaben nicht für die nächste Ansage. Was aufgenommen ist, bleibt, und der Rest kommt von selbst, sobald dein Konto wieder Guthaben hat."
+    },
+    "voice_pack_stopped": {
+      "message": "Du hast die Aufnahme angehalten. Was aufgenommen ist, bleibt, und der Rest wartet, bis du wieder aufnimmst."
+    },
+    "voice_pack_stopped_later": {
+      "message": "Du hast die Aufnahme angehalten. Was aufgenommen ist, bleibt, und der Rest kommt von selbst, während niemand spielt."
+    },
+    "voice_pack_key": {
+      "message": "ElevenLabs nimmt den Schlüssel nicht mehr an, den Home Assistant hat. Gib unter Einstellungen, Geräte & Dienste, ElevenLabs einen neuen ein."
+    },
+    "voice_gone": {
+      "message": "Diese Stimme gibt es bei ElevenLabs nicht mehr. Nimm eine andere. Was aufgenommen ist, bleibt und spricht weiter."
+    },
+    "voice_denied": {
+      "message": "ElevenLabs lässt dein Konto diese Stimme nicht benutzen. Stimmen aus der Bibliothek brauchen dort ein bezahltes Abo. Nimm eine andere. Was aufgenommen ist, bleibt und spricht weiter."
+    },
+    "voice_over": {
+      "message": "ElevenLabs hat seine Standardstimmen am 31. Dezember 2026 abgeschaltet, auch diese. Nimm eine andere. Was aufgenommen ist, bleibt und spricht weiter."
+    },
+    "voice_pack_not_counted": {
+      "message": "Home Assistant konnte nicht aufschreiben, was die nächste Ansage kostet. Deshalb wird nichts mehr aufgenommen. Sieh nach, ob der Speicher voll ist."
     },
     "unknown_person": {
       "message": "Es gibt keine Person {person} in Home Assistant."
@@ -1127,10 +1378,7 @@
       "message": "Es gibt keine Aufnahme zum Zurücknehmen. Zurücknehmen geht für die letzte abgeschlossene Aufnahme, solange kein Dart im Board steckt und sich weder das Spiel noch die Trainingssession seitdem geändert haben."
     },
     "invalid_bot_level": {
-      "message": "Die Bot-Stärke ist 0 (kein Bot) oder ein 3-Dart-Average von 20 bis 120."
-    },
-    "bot_seat": {
-      "message": "Mit dem Bot bleibt ein Platz weniger für die Spieler: Der Bot nimmt den letzten Platz ein."
+      "message": "Die Bot-Stärke ist 0 (kein Bot) oder ein 3-Dart-Average von 5 bis 120."
     },
     "too_many_players": {
       "message": "Dieses Spiel nimmt höchstens {count} Spieler; Partyspiele bis zu acht."
@@ -1149,9 +1397,6 @@
     },
     "too_many_start_scores": {
       "message": "Die Startpunkte nennen {scores} Werte, es spielen aber nur {players} Spieler. Gib höchstens einen Wert pro Spieler an, in Wurfreihenfolge."
-    },
-    "team_start_scores": {
-      "message": "Teams spielen von den Startpunkten der Spieler 1 und 2, ein Wert pro Team. Gib höchstens zwei Werte an."
     },
     "unwinnable_start": {
       "message": "Startpunkte von 3 lassen sich mit Double- oder Master-In und Double- oder Master-Out nicht auschecken, außer beide sind Master: Die einzigen Darts, die eröffnen, D1 und T1, lassen 1 übrig oder enden auf einem Triple. Wähle andere Startpunkte oder andere In- und Out-Modi."
@@ -1597,6 +1842,26 @@
           }
         }
       }
+    },
+    "voice_unlimited": {
+      "title": "Eine Stimme von {engine} wird ohne Limit aufgenommen",
+      "description": "Eine Automation oder ein Skript nimmt mit {engine} ein Voice-Pack auf. Diese Stimme kann Geld kosten, und niemand hat gesagt, wie viel es sein darf. Setz ein Limit für den Monat: im Feld **Limit** der Aktion *Voice-Pack erzeugen* oder neben dem Pack in den Einstellungen des Callers. HomeDarts nimmt dann in einem Monat nie mehr Zeichen auf."
+    },
+    "voice_gone": {
+      "title": "Die Stimme {voice} gibt es bei ElevenLabs nicht mehr",
+      "description": "ElevenLabs hat die Stimme nicht mehr, mit der {voice} aufgenommen wurde. Der Caller spricht mit allem weiter, was aufgenommen ist, aber Namen neuer Spieler, neue Ansagen und neue Sätze kommen nicht mehr dazu.\n\nNimm dafür in den Einstellungen des Callers unter **Bessere Stimme aufnehmen** eine andere Stimme auf und wähle sie dort, wo jetzt {voice} spricht:\n\n{places}\n\nWas aufgenommen ist, bleibt. Dieser Hinweis verschwindet von selbst, sobald dort eine andere Stimme spricht oder ElevenLabs diese wieder hat."
+    },
+    "voice_denied": {
+      "title": "ElevenLabs verweigert die Stimme {voice}",
+      "description": "ElevenLabs lässt dein Konto die Stimme nicht benutzen, mit der {voice} aufgenommen wurde. Stimmen aus der Bibliothek brauchen dort ein bezahltes Abo. Der Caller spricht mit allem weiter, was aufgenommen ist, aber Namen neuer Spieler, neue Ansagen und neue Sätze kommen nicht mehr dazu.\n\nNimm dafür in den Einstellungen des Callers unter **Bessere Stimme aufnehmen** eine andere Stimme auf und wähle sie dort, wo jetzt {voice} spricht:\n\n{places}\n\nOder tippe neben {voice} auf **Noch einmal versuchen**, sobald dein Abo sie erlaubt. Was aufgenommen ist, bleibt, und dieser Hinweis verschwindet von selbst, sobald dort eine andere Stimme spricht oder diese erlaubt ist."
+    },
+    "voice_over": {
+      "title": "ElevenLabs hat die Stimme {voice} abgeschaltet",
+      "description": "{voice} wurde mit einer der Standardstimmen von ElevenLabs aufgenommen, und die hat ElevenLabs am 31. Dezember 2026 abgeschaltet. Der Caller spricht mit allem weiter, was aufgenommen ist, aber Namen neuer Spieler, neue Ansagen und neue Sätze kommen nicht mehr von selbst dazu: ElevenLabs antwortet vielleicht mit einer anderen Stimme.\n\nNimm dafür in den Einstellungen des Callers unter **Bessere Stimme aufnehmen** eine andere Stimme auf und wähle sie dort, wo jetzt {voice} spricht:\n\n{places}\n\nWas aufgenommen ist, bleibt. Dieser Hinweis verschwindet von selbst, sobald dort eine andere Stimme spricht."
+    },
+    "voice_leaving": {
+      "title": "ElevenLabs schaltet die Stimme {voice} am 31. Dezember 2026 ab",
+      "description": "{voice} wurde mit einer der Standardstimmen von ElevenLabs aufgenommen, und die gibt es nach dem 31. Dezember 2026 nicht mehr. Was bis dahin aufgenommen ist, bleibt und spricht weiter.\n\nNimm deshalb bis dahin auf, was noch fehlt, in den Einstellungen des Callers: Trag unter **Namen und Wörter** alle ein, die irgendwann mitspielen könnten, und tippe neben {voice} auf den Knopf, der neue Ansagen aufnimmt. Für alles, was später kommt, nimm eine andere Stimme auf und wähle sie dort, wo jetzt {voice} spricht:\n\n{places}\n\nDieser Hinweis verschwindet von selbst, sobald dort eine andere Stimme spricht. Nach diesem Tag steht an seiner Stelle, dass die Stimme abgeschaltet ist."
     }
   },
   "services": {
@@ -1696,6 +1961,10 @@
           "name": "Bermuda halbieren",
           "description": "Bermuda: Eine Aufnahme ohne Treffer halbiert die Punkte, wie bei play.autodarts.io. Aus behält die Punkte."
         },
+        "last_round": {
+          "name": "Letzte Runde",
+          "description": "Killer, Round the World und Gotcha: Wer nach einer letzten Runde vorn liegt, gewinnt das Leg, damit es nie zu lange dauert. Gegen den Bot hat ein Leg immer eine."
+        },
         "order": {
           "name": "Round-the-World-Reihenfolge",
           "description": "Die Reihenfolge der Zahlen in Round the World vor dem Bull: 1 bis 20, 20 bis 1 oder zufällig."
@@ -1704,9 +1973,21 @@
           "name": "Gotcha-Zielpunktzahl",
           "description": "Die Punktzahl, bis zu der Gotcha zählt, 101 bis 1001; der Out-Modus entscheidet, wie es endet."
         },
+        "bot": {
+          "name": "Bot",
+          "description": "Gegen wen du in X01, den Cricket- und den Partyspielen spielst: gegen einen, der sich dir anpasst und nach jeder Aufnahme etwa so gut spielt wie du, oder gegen einen Spieler, von jemandem, der zum allerersten Mal wirft, bis zum Profi. Nicht zusammen mit der Bot-Stärke."
+        },
+        "bot_mood": {
+          "name": "Bot-Laune",
+          "description": "Wie der Bot, der sich anpasst, gegen dich spielt: Er lässt dich öfter gewinnen, spielt auf Augenhöhe oder fordert dich heraus. Das gilt auch für die nächsten Spiele."
+        },
+        "bot_name": {
+          "name": "Name des Bots",
+          "description": "Der Vorname des Bots in diesem Spiel, zum Beispiel Alex. Die Karten zeigen ihn als „Alex (Bot)“, und der Caller sagt Alex. Ohne Namen, oder mit dem eines Spielers, bekommt der Bot einen eigenen."
+        },
         "bot_level": {
           "name": "Bot-Stärke",
-          "description": "Gegen den Bot spielen, in X01 und den Cricket-Spielen: der 3-Dart-Average, den er spielt, 20 bis 120; 0 spielt ohne Bot. Der Bot wirft nach den Spielern."
+          "description": "Gegen den Bot spielen, in X01, den Cricket- und den Partyspielen: der 3-Dart-Average, den er spielt, 5 bis 120; 0 spielt ohne Bot. Der Bot wirft nach den Spielern. Nicht zusammen mit Bot."
         }
       }
     },
@@ -1756,9 +2037,19 @@
         }
       }
     },
+    "new_evening": {
+      "name": "Neuen Abend beginnen",
+      "description": "Vergisst, was der Abend am Board bisher gebracht hat: Legs, Matches, wer führt und den Partyspaß. Das laufende Spiel und alle Statistiken bleiben.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Board",
+          "description": "Das Board. Nur bei mehr als einem Board nötig."
+        }
+      }
+    },
     "delete_player": {
       "name": "Spielerprofil löschen",
-      "description": "Vergisst Statistik, Bestleistungen und direkte Vergleiche eines Spielers. Auch aus den Bestleistungen des Boards und den Spielernamen des Übungsspiels verschwindet der Name; der Match-Verlauf behält ihn. Einen Spieler des laufenden Turniers kannst du erst löschen, wenn das Turnier beendet ist. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "description": "Vergisst Statistik, Bestleistungen und direkte Vergleiche eines Spielers und was der Abend ihm gebracht hat. Auch aus den Bestleistungen des Boards und den Spielernamen des Übungsspiels verschwindet der Name; der Match-Verlauf behält ihn. Einen Spieler des laufenden Turniers kannst du erst löschen, wenn das Turnier beendet ist. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
       "fields": {
         "config_entry_id": {
           "name": "Board",
@@ -1874,7 +2165,7 @@
     },
     "generate_voice_pack": {
       "name": "Voice-Pack erzeugen",
-      "description": "Nimmt ein Voice-Pack für den Caller mit einer Text-to-Speech-Engine auf, etwa Piper für eine Stimme, die zu Hause bleibt: jede Punktzahl von 0 bis 180, keine Punkte, das Game shot und das Match, was ein Spieler braucht, und jeden Dart, unter den Dateinamen der Voice-Packs von darts-caller in homedarts/voices des Medienordners. Das dauert einige Minuten, ein Pack nach dem anderen, und ersetzt ein Pack, das die Aktion vorher erzeugt hat, nie eines, das du dorthin kopiert hast. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "description": "Nimmt ein Voice-Pack für den Caller mit einer Text-to-Speech-Engine auf, etwa Piper für eine Stimme, die zu Hause bleibt: jede Punktzahl von 0 bis 180, keine Punkte, das Game shot und das Match, was ein Spieler braucht, und jeden Dart, unter den Dateinamen der Voice-Packs von darts-caller in homedarts/voices des Medienordners. Das dauert einige Minuten, ein Pack nach dem anderen, und ersetzt ein Pack, das die Aktion vorher erzeugt hat, nie eines, das du dorthin kopiert hast. Nur für Administratoren; Automationen können sie ebenfalls nutzen. Mit einer Engine, die Geld kosten kann, etwa ElevenLabs, nimmt sie nur auf, was dem Pack fehlt, innerhalb des Limits für den Monat, und nennt in der Antwort die gezählten Zeichen.",
       "fields": {
         "tts_entity": {
           "name": "Text-to-Speech-Engine",
@@ -1891,6 +2182,24 @@
         "voice": {
           "name": "Stimme",
           "description": "Optional. Eine Stimme der Engine, zum Beispiel de_DE-thorsten-medium für Piper. Ohne sie spricht die Engine mit ihrer eigenen."
+        },
+        "feeling": {
+          "name": "Gefühl",
+          "description": "Optional. Wie die Ansagen klingen: sachlich wie früher, lebendig mit den Stimmungen der großen Momente und mehreren Fassungen davon, oder wie auf einer Party, wo jede Ansage noch etwas mehr hat."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Optional, für eine Engine, die Geld kosten kann, etwa ElevenLabs. Wie viele Zeichen sie in einem Monat sprechen darf, mit allen ihren Stimmen. Ein Limit, das es schon gibt, gilt ebenfalls, und bei 0 wird nichts aufgenommen."
+        }
+      }
+    },
+    "delete_voice_pack": {
+      "name": "Voice-Pack löschen",
+      "description": "Löscht ein Voice-Pack aus homedarts/voices des Medienordners, mit allem, was darin ist, auch deinen eigenen Dateien. In den Einstellungen des Callers lässt es sich 30 Tage lang zurückholen, danach ist es endgültig weg. Die Anzeigetafeln, die es benutzen, sprechen dann mit der Stimme des Browsers. Ein Pack, das gerade aufgenommen wird, bleibt. Nur für Administratoren; Automationen können sie ebenfalls nutzen.",
+      "fields": {
+        "pack": {
+          "name": "Voice-Pack",
+          "description": "Der Name des Packs, ein Ordner in homedarts/voices des Medienordners, zum Beispiel piper-de."
         }
       }
     },
@@ -2072,7 +2381,7 @@
         },
         "player": {
           "name": "Spieler",
-          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung. Für einen Spieler ohne Namen steht die Nummer seines Platzes, zum Beispiel 3."
+          "description": "Der Spielername, in beliebiger Groß- und Kleinschreibung. Für einen Spieler ohne Namen steht seine Nummer auf der Anzeigetafel, zum Beispiel 3."
         }
       }
     },
@@ -2256,6 +2565,24 @@
         "treble_20": "99 auf Triple 20"
       }
     },
+    "bot": {
+      "options": {
+        "off": "Kein Bot",
+        "adaptive": "Passt sich dir an",
+        "first_time": "Zum allerersten Mal",
+        "beginner": "Anfänger",
+        "pub": "Kneipe",
+        "club": "Verein",
+        "pro": "Profi"
+      }
+    },
+    "bot_mood": {
+      "options": {
+        "kind": "Lass mich öfter gewinnen",
+        "even": "Auf Augenhöhe",
+        "tough": "Fordere mich heraus"
+      }
+    },
     "world_order": {
       "options": {
         "ascending": "1 bis 20, Bull",
@@ -2312,6 +2639,13 @@
         "checkout_day": "Checkout-Tag",
         "jdc_week": "JDC-Woche",
         "weak_spot": "Schwachstelle"
+      }
+    },
+    "feeling": {
+      "options": {
+        "sober": "Sachlich",
+        "lively": "Lebendig",
+        "party": "Party"
       }
     }
   }

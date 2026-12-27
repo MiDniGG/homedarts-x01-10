@@ -13,6 +13,8 @@ the double ring.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
+from typing import Any
 
 # The outer edge of the double ring, to which the Board Manager scales positions.
 RADIUS_MM = 170
@@ -33,6 +35,9 @@ AIM_MM = {
     "S": (TREBLE_MM[1] + DOUBLE_MM[0]) / 2,
 }
 OUTER_BULL_AIM_MM = (BULL_MM + OUTER_BULL_MM) / 2
+# How far beside its bed the position of a dart may lie: the wires of a real board sit
+# up to a millimetre off this geometry, and a calibration is about as exact.
+BED_TOLERANCE_MM = 2
 
 
 def bed_name(number: int, multiplier: int) -> str:
@@ -85,3 +90,34 @@ def distance_mm(position: tuple[float, float] | None) -> float | None:
     if position is None:
         return None
     return round(math.hypot(*position) * RADIUS_MM, 1)
+
+
+def measured_mm(
+    dart: Mapping[str, Any], position: tuple[float, float] | None
+) -> float | None:
+    """How far this dart landed from the centre, as distance_mm; None as well where
+    its bed and its position contradict each other. A bullseye 23 mm from the centre
+    was put right by somebody while the board kept the spot that it had misread: the
+    bed counts, and how far away the dart is, nobody has measured."""
+    if position is None:
+        return None
+    # A dart beside the board carries the number it landed at.
+    hit = (dart["number"], dart["multiplier"]) if dart["multiplier"] else (0, 0)
+    x, y = (value * RADIUS_MM for value in position)
+    around = [(0.0, 0.0)] + [
+        (
+            BED_TOLERANCE_MM * math.cos(math.radians(angle)),
+            BED_TOLERANCE_MM * math.sin(math.radians(angle)),
+        )
+        for angle in range(0, 360, 45)
+    ]
+    if all(segment_at(x + right, y + up) != hit for right, up in around):
+        return None
+    return distance_mm(position)
+
+
+def bounced_off(dart: Mapping[str, Any], position: tuple[float, float] | None) -> bool:
+    """Whether the board saw a dart that didn't stay in it. Board Manager 2.1 names
+    that one Miss, without a place, and a dart beside the board by the number it
+    landed at, such as M14, with its place; one entered by hand is MISS."""
+    return dart.get("name") == "Miss" and measured_mm(dart, position) is None

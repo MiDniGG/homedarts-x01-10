@@ -55,6 +55,13 @@ stop_plan:
       selector:
         config_entry:
           integration: homedarts
+new_evening:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: homedarts
 delete_player:
   fields:
     config_entry_id:
@@ -235,6 +242,10 @@ start_game:
       required: false
       selector:
         boolean: {}
+    last_round:
+      required: false
+      selector:
+        boolean: {}
     order:
       required: false
       selector:
@@ -252,6 +263,34 @@ start_game:
           min: 101
           max: 1001
           mode: box
+    bot:
+      required: false
+      example: "adaptive"
+      selector:
+        select:
+          translation_key: bot
+          options:
+            - "off"
+            - adaptive
+            - first_time
+            - beginner
+            - pub
+            - club
+            - pro
+    bot_mood:
+      required: false
+      selector:
+        select:
+          translation_key: bot_mood
+          options:
+            - kind
+            - even
+            - tough
+    bot_name:
+      required: false
+      example: "Alex"
+      selector:
+        text:
     bot_level:
       required: false
       example: "60"
@@ -417,6 +456,33 @@ generate_voice_pack:
     voice:
       required: false
       example: "en_GB-alan-medium"
+      selector:
+        text:
+    feeling:
+      required: false
+      default: lively
+      selector:
+        select:
+          translation_key: feeling
+          options:
+            - sober
+            - lively
+            - party
+    limit:
+      required: false
+      example: 10000
+      selector:
+        number:
+          min: 0
+          max: 100000000
+          step: 1
+          mode: box
+
+delete_voice_pack:
+  fields:
+    pack:
+      required: true
+      example: "piper-en"
       selector:
         text:
 

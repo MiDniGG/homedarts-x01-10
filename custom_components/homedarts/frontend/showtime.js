@@ -6,11 +6,13 @@
  */
 
 import { styles } from "./older-browsers.js";
-import { documentation, escapeHtml, fill, translate } from "./texts.js";
+import { documentation, escapeHtml, fill, learn, translate } from "./texts.js";
 import { GOLD, VISIT_COLORS } from "./board.js";
 import { nameKey, pictureUrl } from "./entities.js";
 import { onCast } from "./page.js";
-import { callerAudio, callerVoice, clearsMoments, factsOf, switchSound } from "./caller.js";
+import { clearsMoments, factsOf } from "./caller.js";
+import { botTitle, greatOf, worthText } from "./games.js";
+import { callerAudio, callerTurns, callerVoice, desk, switchSound } from "./caller-voice.js";
 
 const SHOW_TOOLS = {
   callerAudio,
@@ -19,10 +21,12 @@ const SHOW_TOOLS = {
   escapeHtml,
   fill,
   GOLD,
+  greatOf,
   nameKey,
   styles,
   switchSound,
   VISIT_COLORS,
+  worthText,
 };
 
 // How big the big moments are: with films, with the glow and the confetti of the card alone, or
@@ -42,16 +46,24 @@ export function momentsOf({ moments, celebrations, show_only: only }) {
 export const MOMENT_KINDS = ["big", "small", "fails"];
 const BIG = ["match_won", "match_drawn", "leg_won", "leg_tied", "drill_finished", "personal_best", "player_out", "highlight"];
 const FAILS = ["bust", "score_halved", "sent_back"];
-export function kindOfMoment({ type, points, scored, marks }) {
-  if (FAILS.includes(type)) return "fails";
-  const high = type === "visit" && ((scored ?? points) >= 100 || marks >= 9);
-  return high || BIG.includes(type) ? "big" : "small";
+export function kindOfMoment({ type, worth, mood }) {
+  if (FAILS.includes(type) || mood === "fail") return "fails";
+  // A visit is as great as what the game counts of it: 122 points are nothing in Cricket, but six marks are.
+  return (type === "visit" && greatOf(worth) > 0) || BIG.includes(type) ? "big" : "small";
 }
 
 // The level of a kind: never more than that of all moments.
 export function ruleOf(config, kind) {
   const levels = [momentsOf(config), levelOf(config.moment_rules?.[kind]) ?? "full"];
   return MOMENT_LEVELS[Math.max(...levels.map((level) => MOMENT_LEVELS.indexOf(level)))];
+}
+
+// How often a trick may come, from the most to none; `level` of a trick says from which of them on
+// it is told, see tricks.py. Whoever doesn't want to be teased gets no trick of darts that went wrong.
+export const TRICK_LEVELS = ["party", "normal", "rare", "off"];
+const tricksOf = ({ tricks }) => TRICK_LEVELS.indexOf(tricks === false ? "off" : TRICK_LEVELS.includes(tricks) ? tricks : "normal");
+export function wantsTrick(config, { level, mood }) {
+  return TRICK_LEVELS.indexOf(level) >= tricksOf(config) && (config.teasing !== false || mood !== "fail");
 }
 
 // The settings as the card goes by them: the level of the moments, whose default knows nothing
@@ -72,22 +84,22 @@ export function showConfig(config) {
   };
 }
 
-// Brings the module with the show, once for the page. A file that didn't come, as while a tablet
+// Brings a module, the one with the show or the one with the tricks, once for the page. A file that didn't come, as while a tablet
 // wakes up before its Wi-Fi, is asked for again with the next game, at an address of its own, as
 // some browsers keep the failure.
-export function showLoader(base, load = (address) => import(address)) {
+export function showLoader(base, load = (address) => import(address), file = "homedarts-show.js", ready = (made) => made.shows(SHOW_TOOLS)) {
   let module = null;
   let tries = 0;
   return () => {
-    const address = new URL("homedarts-show.js", base);
+    const address = new URL(file, base);
     address.search = new URL(base).search;
     if (tries) address.searchParams.set("try", tries);
     module ??= load(address.href).then(
-      (made) => made.shows(SHOW_TOOLS),
+      ready,
       (error) => {
         module = null;
         tries += 1;
-        console.warn("HomeDarts: the show of the scoreboard did not load", error);
+        console.warn(`HomeDarts: ${file} did not load`, error);
         return null;
       }
     );
@@ -95,6 +107,18 @@ export function showLoader(base, load = (address) => import(address)) {
   };
 }
 export const loadShow = showLoader(import.meta.url);
+// How long the line of a new best stays behind what celebrates it, in milliseconds.
+const BEST_STAYS = 6000;
+// How late the picture of the first trick may come, in milliseconds.
+const LATE = 3000;
+// Three doubles in one visit.
+const EXAMPLE = { type: "trick", trick: "three_doubles", mood: "cheer", level: "normal", seat: 1, times: 1, times_all: 1, golden: false, beds: ["D20", "D16", "D8"] };
+// Their titles are texts of the cards from then on, for skins as well.
+export const loadTricks = showLoader(import.meta.url, undefined, "homedarts-tricks.js", (made) => {
+  const tricks = made.tricks();
+  learn(tricks.titles);
+  return tricks;
+});
 
 // The films as the integration lists them, once for all scoreboards of the page, and anew after a
 // minute: a film that somebody copied is there with the next match.
@@ -118,6 +142,13 @@ function listFilms(hass, anew) {
 // The scoreboards that are on the page.
 const onPage = new Set();
 
+// What the page says about the network, where the browser knows it: a phone away from home loads no
+// films.
+const sparing = () => {
+  const { connection } = window.navigator;
+  return connection?.saveData === true || connection?.type === "cellular";
+};
+
 // The show of one card.
 export class Showtime {
   constructor(card) {
@@ -131,6 +162,14 @@ export class Showtime {
     this.source = null;
     // The way to stop hearing of the clips, while the card listens to them.
     this.clips = null;
+    // The pictures of the tricks once a trick came, and the one that waits for them.
+    this.stickers = null;
+    this.surprised = false;
+    this.late = null;
+    // Whether the show has sounds, so that the page needs a switch for them.
+    this.hears = false;
+    // The clock of the line that tells a new best.
+    this.bestTimer = null;
   }
 
   // What the show asks of its card -------------------------------------------------------------
@@ -161,6 +200,16 @@ export class Showtime {
     return level === "full" && small ? "light" : level;
   }
 
+  // Whether whoever sits here asks for less motion.
+  get calm() {
+    return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  }
+
+  // Whether nothing large may come: the settings, whoever sits here or the network asks for less.
+  get plain() {
+    return this.level !== "full" || this.calm || sparing();
+  }
+
   // The level of what happened, by the rules of the user.
   rule(fact) {
     return ruleOf(this.card._config, kindOfMoment(fact));
@@ -185,6 +234,11 @@ export class Showtime {
     return this.card._config.moments_sound !== false;
   }
 
+  // The speakers of the board, see speaker.js.
+  get speaker() {
+    return this.card._caller.speaker;
+  }
+
   get tense() {
     return this.card._config.tension === true && this.level !== "off" && !this.preview && !this.card._overlay;
   }
@@ -196,13 +250,50 @@ export class Showtime {
     return darts === 0 || darts >= 3 || voided || won;
   }
 
+  // Whether somebody can throw while a fact of a visit shows: the visit ended before its third dart,
+  // such as with a bust, or its darts are pulled already.
+  goesOn({ visit }) {
+    const { darts, told } = this.card._callerState;
+    return darts < 3 || told?.visit !== visit;
+  }
+
+  // Whether the next player is at the board already, who wants to see the score: a visit of two darts,
+  // whose best is known only now that they are pulled, or anything else that comes late.
+  tooLate({ visit }) {
+    return this.card._callerState.told.visit !== visit && this.card._followed.state === "running";
+  }
+
+  // The dart of the player in this seat, for the picture of a trick.
+  dartOf(seat) {
+    return this.card._state("practice").attributes.darts_worn?.[seat - 1];
+  }
+
   get names() {
-    return this.card._callerState.names;
+    return this.named(this.card._callerState);
+  }
+
+  // Who sits in which seat, for the films of a player and the words of the second screen: the players by
+  // their names, and the bot as every screen writes it, so that no film takes it for a player.
+  named({ seats }) {
+    return Object.fromEntries(seats.map(({ player, name, bot }) => [player, bot ? botTitle(this.t, name) : name]));
   }
 
   // Whether the clip of a highlight plays once it is recorded.
   get replays() {
     return this.card._config.replay === true && this.level === "full" && !this.preview && !this.card._overlay;
+  }
+
+  // Whether the scoreboard lies over the video of a stream.
+  get overlay() {
+    return Boolean(this.card._overlay);
+  }
+
+  // Whether tricks come at all. Over a stream they do where somebody asked for them, and only in
+  // the overlay that has room for them.
+  get tricks() {
+    const { _overlay: overlay, _ownConfig: own, _config: config } = this.card;
+    const place = !overlay || (overlay.layout === "full" && own.tricks !== undefined);
+    return TRICK_LEVELS[tricksOf(config)] !== "off" && this.level !== "off" && !this.preview && place;
   }
 
   // Whether somebody can tap here at all.
@@ -215,6 +306,22 @@ export class Showtime {
   get adds() {
     const place = this.preview || (this.card._lobby && this.taps);
     return Boolean(place) && this.level === "full" && this.hass.user?.is_admin === true;
+  }
+
+  // The show has sounds now, or none any more: this device may want them.
+  wantsSound(hears) {
+    if (this.hears === hears) return;
+    this.hears = hears;
+    this.card._caller.show();
+  }
+
+  // A film or a moment of a skin has a sound of its own, which takes the place of the crowd and of
+  // what the caller says besides the numbers.
+  sound() {
+    callerVoice.sounded = Date.now();
+    callerVoice.cheering?.stop();
+    desk.clear();
+    callerTurns.make();
   }
 
   // Whether the caller has a button, which is the switch of every sound.
@@ -231,9 +338,15 @@ export class Showtime {
     this.show?.shown();
   }
 
+  // The sound was switched on or off, somewhere on the page.
+  switched() {
+    this.show?.shown();
+  }
+
   // The card is built anew, with another language, another board or other settings.
   built() {
     this.unhear();
+    clearTimeout(this.bestTimer);
     this.show?.off();
     this.show = null;
     this.match = undefined;
@@ -243,14 +356,93 @@ export class Showtime {
   // of the card; returns whether something else takes their place.
   follow(previous, current, otherwise) {
     this.look(current.match);
-    if (!this.show || this.preview) return false;
-    return this.show.follow({
-      facts: factsOf(previous, current),
-      clear: clearsMoments(previous, current),
-      names: current.names,
-      stakes: current.stakes,
-      otherwise,
-    });
+    if (this.preview) return false;
+    const facts = factsOf(previous, current).filter((fact) => this.wants(fact));
+    const clear = clearsMoments(previous, current);
+    const plays = this.play({ current, otherwise, facts, clear });
+    this.tellBest(facts.filter(({ type }) => type === "personal_best"), clear);
+    return plays;
+  }
+
+  play({ current, otherwise, facts, clear }) {
+    const names = this.named(current);
+    const { stakes } = current;
+    if (clear) this.late = null;
+    const ready = this.show && this.stickers;
+    const trick = ready ? null : facts.find((fact) => fact.type === "trick");
+    if (trick && !this.show?.taken(facts)) {
+      const { beds } = facts.find((fact) => fact.type === "visit") ?? {};
+      this.surprise({ facts: [{ ...trick, beds }], clear: false, names, stakes });
+    }
+    if (!this.show) return false;
+    return this.show.follow({ facts: facts.filter((fact) => fact !== trick), clear, names, stakes, otherwise });
+  }
+
+  // A dart ends what plays at once, also where what comes next waits for the picture of the score.
+  yield(previous, current) {
+    if (clearsMoments(previous, current)) this.show?.stage.clear("dart");
+  }
+
+  // Of what waited, the part that is still true: before a dart, a correction or an undo, a moment would
+  // only begin to end at once.
+  left(news) {
+    const last = news.reduce((found, one, place) => (clearsMoments(...one) ? place : found), 0);
+    return news.slice(last);
+  }
+
+  // The first trick comes before its picture, which nobody had to load until now. It shows as
+  // soon as the picture is there, unless the game went on or it took too long.
+  async surprise(late) {
+    const began = Date.now();
+    Object.assign(this, { late, surprised: true });
+    await this.ask();
+    if (this.late === late && this.show && this.stickers && Date.now() - began < LATE) this.show.follow(late);
+  }
+
+  // One of the surprises, for somebody who wants to know what they are: the one that the settings
+  // name as an example. Whether this scoreboard shows any now, `samples` says.
+  get samples() {
+    return this.tricks && this.rule(EXAMPLE) !== "off";
+  }
+
+  sample() {
+    return this.surprise({ facts: [EXAMPLE], clear: false, names: {}, stakes: null });
+  }
+
+  // A new best belongs to the 180 or the checkout that set it: one small line says it between the
+  // scores and the darts, for some seconds behind whatever celebrates them, and leaves who throws and
+  // what is left in sight. Not where that has said it already.
+  tellBest(bests, clear) {
+    const { main, best, visit } = this.card._el;
+    if (clear) this.hushBest();
+    const off = !bests.length || this.level === "off" || this.overlay || this.rule(bests[0]) === "off";
+    if (off || this.show?.toldBest()) return;
+    // A screen reader hears what comes into an element that is there.
+    best.hidden = false;
+    this.card._setHtml(best, this.card._newBest(bests));
+    const end = main.offsetTop + main.offsetHeight;
+    // Without the darts, such as beside a summary, it lies on the edge of the scores.
+    best.style.top = `${(end + (visit?.offsetParent ? visit.offsetTop : end)) / 2}px`;
+    best.style.left = `${main.offsetLeft + main.offsetWidth / 2}px`;
+    this.restBest();
+  }
+
+  restBest() {
+    clearTimeout(this.bestTimer);
+    this.bestTimer = setTimeout(() => (this.show?.stage.playing ? this.restBest() : this.hushBest()), BEST_STAYS);
+  }
+
+  hushBest() {
+    clearTimeout(this.bestTimer);
+    // A card without a board has nothing on it yet.
+    if (!this.card._el) return;
+    this.card._el.best.hidden = true;
+    this.card._setHtml(this.card._el.best, "");
+  }
+
+  // Whether this scoreboard tells of a fact: of each one, but for the tricks that nobody wants here.
+  wants(fact) {
+    return fact.type !== "trick" || (this.tricks && wantsTrick(this.card._config, fact));
   }
 
   // Whether there is something to show: asked for with the first update and with every new match,
@@ -272,8 +464,10 @@ export class Showtime {
     const list = this.level === "full" && typeof hass.callWS === "function" ? await listFilms(hass, anew) : null;
     const some = list && list.films.length + list.problems.length > 0;
     // A show that is there also hears that the last film is gone.
-    const more = this.only || this.tense || this.replays || this.adds || this.source;
+    const more = this.only || this.tense || this.replays || this.adds || this.source || this.surprised;
     const shows = this.show || some || more ? await loadShow() : null;
+    // A skin with moments has the titles of the tricks before the first one comes.
+    if (shows && this.tricks && (this.surprised || this.source)) this.stickers ??= await loadTricks();
     this.asking = false;
     if (!shows || !this.card.isConnected) return;
     if (list) shows.films.take(list);
@@ -302,6 +496,7 @@ export class Showtime {
   leave() {
     onPage.delete(this);
     this.unhear();
+    this.hushBest();
     this.show?.leave();
     this.match = undefined;
   }

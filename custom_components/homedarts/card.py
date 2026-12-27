@@ -24,21 +24,24 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from .card_bundle import ENTRY as CARD
-from .card_bundle import SHOW, SKINS, bundle
+from .card_bundle import PICTURES, SHOW, SKINS, SOUND_PAGE, TRICKS, bundle
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 # Every file of the cards: the small module of every page, and the many that become the card
 # module, with the texts of each language in text/. A page gets that one, all cards in one
-# file, from the small module on the first use of a card. The files of skins/ and show/ become
-# one more each, which a card asks for once it has a look other than the standard one, and a
-# scoreboard once it has something to show at its big moments.
+# file, from the small module on the first use of a card. The files of skins/, show/ and
+# tricks/ become one more each, which a card asks for once it has a look other than the
+# standard one, and a scoreboard once it has something to show at its big moments or wants
+# small surprises. The pictures of the games come with its first new game screen.
 FRONTEND = Path(__file__).parent / "frontend"
 # What Home Assistant loads on every page, whether it shows a card or not: small stand-ins
 # for the cards and the dashboard strategy, which is there before Home Assistant stops
 # waiting for it.
 STRATEGY = "homedarts-strategy.js"
+# The sounds of the crowd beside the caller, which a scoreboard asks for when they come.
+SOUND = ".mp3"
 # A month, as Home Assistant sends its own static files; the tests compare the two.
 CACHE_CONTROL = "public, max-age=2678400"
 # One content coding of Accept-Encoding with its optional weight, a number from 0 to 1
@@ -51,9 +54,12 @@ _CODING = re.compile(
 
 @dataclass(slots=True)
 class CardResources:
-    """The address of the module that the dashboard resources keep for Cast."""
+    """The address of the module that the dashboard resources keep for Cast, and the
+    folder of all files of the cards in it, which a page that stays open compares with
+    that of its own (new-version.js)."""
 
     url: str
+    folder: str
     # Boards are set up side by side; one at a time looks at the resources.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -75,7 +81,7 @@ async def async_register_card(hass: HomeAssistant) -> None:
         hass.http.register_view(FileView(name, content, compressed, tag))
     url = versioned(tag, STRATEGY)
     add_extra_js_url(hass, url)
-    hass.data[CARD_RESOURCES] = CardResources(url)
+    hass.data[CARD_RESOURCES] = CardResources(url, tag)
 
 
 async def async_add_card_resources(hass: HomeAssistant) -> None:
@@ -200,6 +206,9 @@ class FileView(HomeAssistantView):
     requires_auth = False
 
     def __init__(self, name: str, content: bytes, compressed: bytes, tag: str) -> None:
+        sound = name.endswith(SOUND)
+        self._type = "audio/mpeg" if sound else "text/javascript"
+        self._charset = None if sound else "utf-8"
         self.url = f"/{DOMAIN}/{name}"
         self.extra_urls = [versioned("{version}", name)]
         # The name says which file this is; Home Assistant gives it to no route.
@@ -232,14 +241,14 @@ class FileView(HomeAssistantView):
         if _accepts_gzip(request.headers.get(hdrs.ACCEPT_ENCODING, "")):
             return web.Response(
                 body=self._compressed,
-                content_type="text/javascript",
-                charset="utf-8",
+                content_type=self._type,
+                charset=self._charset,
                 headers={**headers, hdrs.CONTENT_ENCODING: "gzip"},
             )
         return web.Response(
             body=self._content,
-            content_type="text/javascript",
-            charset="utf-8",
+            content_type=self._type,
+            charset=self._charset,
             headers=headers,
         )
 
@@ -259,21 +268,26 @@ def _accepts_gzip(accept_encoding: str) -> bool:
 
 
 def _load() -> tuple[dict[str, tuple[bytes, bytes]], str]:
-    """Read every file of the cards, join those of the card module and compress both.
+    """Read every file of the cards, join those of each module and compress them.
 
     The files go into the digest in the order of their paths, so a change of any of
     them, such as a text of one language, moves both addresses to a new folder.
     """
     files = {
         path.relative_to(FRONTEND).as_posix(): path.read_bytes()
-        for path in FRONTEND.rglob("*.js")
+        for path in FRONTEND.rglob("*")
+        if path.suffix in (".js", SOUND)
     }
     digest = hashlib.sha256(b"".join(files[name] for name in sorted(files)))
     served = {
-        STRATEGY: files[STRATEGY],
+        STRATEGY: bundle(files, STRATEGY),
         CARD: bundle(files),
         SKINS: bundle(files, SKINS),
         SHOW: bundle(files, SHOW),
+        TRICKS: bundle(files, TRICKS),
+        PICTURES: bundle(files, PICTURES),
+        SOUND_PAGE: bundle(files, SOUND_PAGE),
+        **{name: content for name, content in files.items() if name.endswith(SOUND)},
     }
     # Without a time stamp the same file always compresses to the same bytes.
     return {

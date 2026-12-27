@@ -37,8 +37,11 @@ export function helpers(card, { about, settings, file, load, film, hint }) {
     load,
     film,
     t(key, values = {}) {
-      if (!TEXTS.includes(key)) hint(`ui.t("${key}") is none of the texts that stay, see homedarts-skin.d.ts`);
-      return card.fill(text(key), values);
+      if (!TEXTS.includes(key) && !key.startsWith("trick_")) hint(`ui.t("${key}") is none of the texts that stay, see homedarts-skin.d.ts`);
+      // A trick without a title for the second or the third time has the first one, and a trick that
+      // this card doesn't know is a surprise.
+      const keys = key.startsWith("trick_") ? [key, key.replace(/_\d$/, ""), "trick_surprise"] : [key];
+      return card.fill(text(keys.find((one) => text(one) !== one) ?? key), values);
     },
     bed: (bed) => dash(bed, () => card.hitLabel(about().hass, bed)),
     target: (target) =>
@@ -116,13 +119,19 @@ function clocksOf(signal, run) {
 
 // The same with what only a living scene or a moment has, which lives in `root`. `run` calls what
 // it asked for, and takes it off the page where that fails; `play` is for its sounds, and `pace`
-// hears how long each picture took.
-export function livingHelpers(ui, root, signal, run, { play, pace = () => {} }) {
+// hears how long each picture took. Only a `scene` has flush(), which brings what is new before it
+// draws, and only a scene rests while it is scrolled away, as a moment is over soon: `scene.away` says
+// so, and `scene.once()` asks for one picture all the same, so that it is right when it is back.
+export function livingHelpers(ui, root, signal, run, { play, pace = () => {}, scene = null }) {
   const loops = new Map();
   let asked = null;
   let before = null;
+  let once = false;
   const step = (time) => {
     asked = null;
+    once = false;
+    scene?.flush();
+    if (signal.aborted) return;
     if (before !== null) pace(time - before);
     before = time;
     for (const [callback, last] of [...loops]) {
@@ -135,9 +144,23 @@ export function livingHelpers(ui, root, signal, run, { play, pace = () => {} }) 
     ask();
   };
   const ask = () => {
-    if (!loops.size) before = null;
+    if (!loops.size || (scene?.away && !once)) before = null;
     else if (asked === null) asked = window.requestAnimationFrame(step);
   };
+  if (scene) {
+    scene.once = () => {
+      once = true;
+      ask();
+    };
+  }
+  if (scene && window.IntersectionObserver) {
+    const eye = new window.IntersectionObserver((seen) => {
+      scene.away = !seen[seen.length - 1].isIntersecting;
+      ask();
+    });
+    eye.observe(root);
+    signal.addEventListener("abort", () => eye.disconnect());
+  }
   signal.addEventListener("abort", () => {
     loops.clear();
     window.cancelAnimationFrame(asked);

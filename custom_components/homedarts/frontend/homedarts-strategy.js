@@ -1,6 +1,6 @@
 /*
- * All that every page of Home Assistant loads of HomeDarts: the seven cards and the
- * dashboard strategy "custom:homedarts" as small stand-ins, registered at once.
+ * All that every page of Home Assistant loads of HomeDarts: the seven cards and the two
+ * dashboard strategies as small stand-ins, registered at once.
  *
  * Home Assistant loads the module of an integration on every page, for every user, whether
  * the page shows a darts card or not. homedarts-card.js is more than half a megabyte for
@@ -16,8 +16,9 @@
  * the dashboard may take as long as the card module needs.
  */
 
-const STRATEGY_TYPE = "homedarts";
-const STRATEGY_ELEMENT = "ll-strategy-dashboard-homedarts";
+// The strategies of the dashboards there are, and of a new one (entities.js).
+const STRATEGY_TYPE = "homedarts-dashboard";
+const STRATEGIES = ["homedarts", STRATEGY_TYPE].map((type) => `ll-strategy-dashboard-${type}`);
 // The documentation website, in English and in German under de/.
 const DOCUMENTATION = "https://dennis-otto.github.io/homedarts-for-autodarts";
 const STRATEGY_DOCS = ["cards.html#automatic-dashboard", "de/cards.html#automatisches-dashboard"];
@@ -286,17 +287,16 @@ function cardStandIn(Base, { type, size, columns }) {
   return StandIn;
 }
 
-// The strategy of homedarts-card.js.
-const cardStrategy = async () => (await loadCards()).createElements(window.HTMLElement)[STRATEGY_ELEMENT];
-
-function strategyElement(Base) {
-  return class AutodartsDashboardStrategy extends Base {
+// A strategy of homedarts-card.js.
+function strategyElement(element) {
+  const strategy = async () => (await loadCards()).createElements(window.HTMLElement)[element];
+  return class extends window.HTMLElement {
     static async generate(config, hass) {
-      return (await cardStrategy()).generate(config, hass);
+      return (await strategy()).generate(config, hass);
     }
 
     static async getConfigElement() {
-      return (await cardStrategy()).getConfigElement();
+      return (await strategy()).getConfigElement();
     }
   };
 }
@@ -332,10 +332,9 @@ const pickerEntry = ({ type, key, docs }) => ({
 // in homedarts-card.js, which also defines the elements when this module is missing).
 function register() {
   const registry = window.customElements;
-  if (!registry.get(STRATEGY_ELEMENT)) registry.define(STRATEGY_ELEMENT, strategyElement(window.HTMLElement));
-  for (const card of CARDS) {
-    if (!registry.get(card.type)) registry.define(card.type, cardStandIn(window.HTMLElement, card));
-  }
+  const define = (name, element) => registry.get(name) || registry.define(name, element);
+  for (const name of STRATEGIES) define(name, strategyElement(name));
+  for (const card of CARDS) define(card.type, cardStandIn(window.HTMLElement, card));
   window.customCards = window.customCards || [];
   for (const card of CARDS) {
     if (!window.customCards.some((known) => known.type === card.type)) window.customCards.push(pickerEntry(card));

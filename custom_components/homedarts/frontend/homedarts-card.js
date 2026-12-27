@@ -26,10 +26,10 @@ import {
   CARD_TYPE,
   DOUBLES_TYPE,
   LEADERBOARD_TYPE,
+  NEW_STRATEGY_TYPE,
   PLAYERS_TYPE,
   SCOREBOARD_TYPE,
   STATUS_TYPE,
-  STRATEGY_TYPE,
   TRAINING_TYPE,
 } from "./entities.js";
 import { strategyElements } from "./dashboard.js";
@@ -41,7 +41,10 @@ import { scoreboardCard } from "./scoreboard-card.js";
 import { playersCard } from "./players-card.js";
 import { leaderboardCard } from "./leaderboard-card.js";
 import { doublesCard } from "./doubles-card.js";
-import { watchUpdates } from "./update-reload.js";
+import { chosenElements } from "./chosen-note.js";
+import { sayingsElements } from "./sayings-picker.js";
+import { speakerElements } from "./speaker-picker.js";
+import { voiceElements } from "./voice-picker.js";
 
 // Every file of the cards, the ones that others need first; none of them imports this one. The
 // tests read the functions of the cards from here.
@@ -57,15 +60,40 @@ export * from "./plans.js";
 export * from "./game-panels.js";
 export * from "./players.js";
 export * from "./tournament.js";
+export * from "./bot-picker.js";
+export * from "./lineup.js";
+export * from "./lobby-options.js";
 export * from "./lobby.js";
+export * from "./game-pictures.js";
 export * from "./keypad.js";
 export * from "./idle.js";
 export * from "./caller.js";
+export * from "./caller-queue.js";
+export * from "./crowd.js";
+export * from "./desk.js";
+export * from "./caller-voice.js";
+export * from "./caller-tip.js";
+export * from "./speaker.js";
 export * from "./showtime.js";
+export * from "./sayings.js";
+export * from "./direction.js";
+export * from "./victories.js";
+export * from "./card-caller.js";
 export * from "./aim-map.js";
+export * from "./voice-names.js";
+export * from "./voice-picker.js";
+export * from "./shared-voices.js";
+export * from "./sayings-picker.js";
+export * from "./speaker-picker.js";
 export * from "./editors.js";
 export * from "./dashboard.js";
 export * from "./looks.js";
+export * from "./dresser.js";
+export * from "./moods.js";
+export * from "./sound-button.js";
+export * from "./chosen-note.js";
+export * from "./new-version.js";
+export * from "./hand.js";
 export * from "./card-base.js";
 export * from "./live-card.js";
 export * from "./training-card.js";
@@ -74,12 +102,15 @@ export * from "./scoreboard-card.js";
 export * from "./players-card.js";
 export * from "./leaderboard-card.js";
 export * from "./doubles-card.js";
-export * from "./update-reload.js";
 
 export function createElements(Base) {
   const { CardBase, PadCard } = cardBases(Base);
   return {
     ...strategyElements(Base),
+    ...voiceElements(Base),
+    ...sayingsElements(Base),
+    ...chosenElements(Base),
+    ...speakerElements(Base),
     [CARD_TYPE]: liveCard(PadCard),
     [TRAINING_TYPE]: trainingCard(CardBase),
     [STATUS_TYPE]: statusCard(CardBase),
@@ -129,9 +160,9 @@ export function register() {
   }
   // Offered in the "Add dashboard" dialog of Home Assistant.
   window.customStrategies = window.customStrategies || [];
-  if (!window.customStrategies.some((known) => known.type === STRATEGY_TYPE)) {
+  if (!window.customStrategies.some((known) => known.type === NEW_STRATEGY_TYPE)) {
     window.customStrategies.push({
-      type: STRATEGY_TYPE,
+      type: NEW_STRATEGY_TYPE,
       strategyType: "dashboard",
       name: "HomeDarts",
       get description() {
@@ -166,6 +197,5 @@ export async function frontendReady(timeout = 30000) {
 if (globalThis.window?.customElements) {
   frontendReady().then(() => {
     register();
-    watchUpdates();
   });
 }

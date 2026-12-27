@@ -289,7 +289,9 @@ def _dart(raw: object) -> object:
             "number": raw.get("segmentNumber"),
             "bed": raw.get("bed"),
             "multiplier": raw.get("multiplier"),
-        }
+        },
+        # How many cameras agreed on the dart, such as UnanimousCam.
+        "method": raw.get("method"),
     }
     # A dart the board could not place, such as a bouncer, comes at (0, 0).
     if raw.get("failed") is not True:

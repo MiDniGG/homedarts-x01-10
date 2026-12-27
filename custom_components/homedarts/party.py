@@ -17,10 +17,22 @@ import random
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
-from .board import RADIUS_MM, TREBLE_MM, distance_mm
-from .facts import Fact, aim
+from .board import RADIUS_MM, TREBLE_MM, measured_mm
+from .facts import (
+    HITS,
+    KILLER,
+    LIVES,
+    NUMBER,
+    POINTS,
+    RUNS,
+    STROKES,
+    Fact,
+    Worth,
+    aim,
+)
 from .scoring import (
     BULL,
     MODES,
@@ -62,6 +74,13 @@ WORLD_NUMBERS = 20
 GOTCHA_TARGETS = (101, 1001)
 GOTCHA_TARGET = 301
 KILLER_LIVES = 3
+# The last round of the games without a fixed number of them, where a leg has one: of the
+# legs of players from level 40 on, 98 of 100 are over by then, and one of two beginners
+# takes about ten minutes. Gotcha has one more for every so many points beyond 301.
+WORLD_ROUNDS, KILLER_ROUNDS, GOTCHA_ROUNDS = 20, 25, 20
+GOTCHA_A_ROUND = 40
+# The rounds at the end that the cards count down.
+LAST_FEW = 3
 # The bullseye beats the outer bull, which beats every other bed of the board;
 # a dart off the board comes last.
 BULL_BEDS = {"BULL": 3, "25": 2}
@@ -79,6 +98,11 @@ GOLF_INNER, GOLF_OUTER, GOLF_MISS = 3, 4, 5
 INNER_SINGLE = sum(TREBLE_MM) / 2 / RADIUS_MM
 # A visit that ends without a dart, when the player passes: three misses.
 MISSES = [{"number": 0, "multiplier": 0}] * 3
+
+
+def thrown_points(darts: list[dict[str, Any]]) -> int:
+    """The points of a visit on the board."""
+    return sum(score(dart) for dart in darts)
 
 
 def bed(number: int, multiplier: int) -> dict[str, int]:
@@ -110,7 +134,8 @@ class BullOff:
     bull, the measured distance decides, and a dart the board did not measure
     loses to a measured one; so the distance decides inside, if players want,
     but only between measured darts. Darts off the board, and darts none of
-    which the board measured, throw again.
+    which the board measured, throw again. A position that contradicts the bed
+    of its dart measures nothing, see measured_mm.
     """
 
     def __init__(self, order: list[int]) -> None:
@@ -126,15 +151,20 @@ class BullOff:
     def thrower(self) -> int:
         return self.order[self.index]
 
+    @property
+    def follower(self) -> int | None:
+        """Who throws after the player at the board; None for the last one."""
+        return next(iter(self.order[self.index + 1 :]), None)
+
     def book(
         self,
         dart: dict[str, Any],
         position: tuple[float, float] | None,
         by_distance: bool = False,
     ) -> int | None:
-        """The first dart of the visit counts; the winner once everybody threw."""
+        """The player's dart; the winner once everybody threw."""
         self.hits[self.thrower] = hit_key(dart)
-        self.distances[self.thrower] = distance_mm(position)
+        self.distances[self.thrower] = measured_mm(dart, position)
         self.index += 1
         if self.index < len(self.order):
             return None
@@ -253,6 +283,8 @@ class PartyGame(ABC):
     how = "darts"
     # A visit counts points, runs or strokes.
     counts_points = True
+    # What a visit is worth, see facts.Worth.
+    unit = POINTS
 
     def __init__(self, players: int) -> None:
         self.players = players
@@ -307,6 +339,17 @@ class PartyGame(ABC):
         of the visit, see facts.py: nothing that a bust takes back."""
         return ()
 
+    def worth(self, player: int, darts: list[dict[str, Any]]) -> Worth:
+        """What the darts of the visit are worth in the game: what they add."""
+        points = self.visit(player, darts).points[player]
+        return Worth(points - self.points[player], self.unit)
+
+    def each(self, player: int, darts: list[dict[str, Any]]) -> Iterable[Worth]:
+        """What each of these darts is worth by itself; none where a dart is worth its
+        bed."""
+        sums = [self.worth(player, darts[:at]).value for at in range(len(darts) + 1)]
+        return [Worth(after - before, self.unit) for before, after in pairwise(sums)]
+
     def deciding(
         self, player: int, darts: list[dict[str, Any]]
     ) -> Iterable[dict[str, int]]:
@@ -317,6 +360,12 @@ class PartyGame(ABC):
     def best(self) -> dict[str, int]:
         """The bed that brings the most in the last round."""
         return bed(20, 3)
+
+    def last_beds(
+        self, player: int, darts: list[dict[str, Any]]
+    ) -> list[dict[str, int]]:
+        """The beds that can win the leg with the last dart of the last round."""
+        return [self.best()]
 
     def leads(self, player: int, darts: list[dict[str, Any]]) -> bool:
         """Whether the leg is the player's once these darts are booked."""
@@ -487,6 +536,11 @@ class HalveIt(PartyGame):
             points[player] //= 2
         return Visit(points, hits=len(hits), darts=len(darts))
 
+    def each(self, player: int, darts: list[dict[str, Any]]) -> list[Worth]:
+        """A dart beside the target counts nothing: only the whole visit halves."""
+        target = self.target(player) or ""
+        return [Worth(score(dart) if self.hit(dart, target) else 0) for dart in darts]
+
     def booked(self, player: int, darts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """A visit ends with fewer than three darts when darts miss the board."""
         if any(self.hit(dart, self.target(player) or "") for dart in darts):
@@ -529,9 +583,194 @@ class Bermuda(HalveIt):
         super().__init__(players)
 
 
-class Killer(PartyGame):
+class OpenGame(PartyGame):
+    """A game that lasts until somebody has done it, which can take beginners for ever.
+    So a leg can have a last round, which everybody knows from the start: whoever is
+    ahead after it has won. A tie at the top goes to extra rounds of the tied players, in
+    which the game stands still and the visit with the most points wins.
+    """
+
+    # Whether the legs that begin from now on have a last round.
+    ends = False
+
+    def new_leg(self, players: int, starter: int) -> None:
+        super().new_leg(players, starter)
+        self.rounds = self.last_round(players) if self.ends else None
+        self.current_round = 1
+        # The visits of every player.
+        self.visits = [0] * players
+        # The players of extra rounds after a tie, and what each has thrown in this one.
+        self.tied: list[int] = []
+        self.shots: list[int | None] = [None] * players
+
+    @abstractmethod
+    def last_round(self, players: int) -> int:
+        """The last round of a leg of so many: players who hit now and then have long
+        finished it by then, see tests/party_duels.py."""
+
+    @abstractmethod
+    def ahead(self, player: int, result: Visit) -> tuple[int, ...]:
+        """What says who is ahead after a visit: more of it is better."""
+
+    @abstractmethod
+    def ahead_beds(
+        self, player: int, darts: list[dict[str, Any]]
+    ) -> list[dict[str, int]]:
+        """The beds that can bring the player ahead with the last dart of the leg."""
+
+    @abstractmethod
+    def played(self, player: int, darts: list[dict[str, Any]]) -> Visit:
+        """What the darts of the visit change by the rules of the game."""
+
+    def visit(self, player: int, darts: list[dict[str, Any]]) -> Visit:
+        if not self.tied:
+            return self.played(player, darts)
+        result = self.played(player, [])
+        if result.won is None:
+            result.darts = len(darts)
+        return result
+
+    @property
+    def round(self) -> int:
+        return self.current_round
+
+    @property
+    def shown_round(self) -> int | None:
+        return self.current_round if self.rounds else None
+
+    @property
+    def nearly_over(self) -> bool:
+        """Whether the leg is in its last few rounds, which the cards count down."""
+        return self.rounds is not None and self.rounds - self.current_round < LAST_FEW
+
+    def playoff(self) -> list[int] | None:
+        return list(self.tied) or None
+
+    def playing(self, result: Visit | None = None) -> list[int]:
+        """The seats that still throw."""
+        return self.tied or list(range(self.players))
+
+    def last_beds(
+        self, player: int, darts: list[dict[str, Any]]
+    ) -> list[dict[str, int]]:
+        if self.tied:
+            return super().last_beds(player, darts)
+        return self.ahead_beds(player, darts)
+
+    def book(self, player: int, darts: list[dict[str, Any]]) -> Visit:
+        choosing = self.choosing
+        result = super().book(player, darts)
+        if not choosing:
+            self.visits[player] += 1
+            if self.tied:
+                self.shots[player] = thrown_points(darts)
+            if result.won is None:
+                result.won = self._round_played(result)
+        return result
+
+    def _round_played(self, result: Visit) -> int | None:
+        """The winner once the last round decides the leg; otherwise the next round, as
+        soon as everybody has thrown in this one."""
+        playing = self.playing(result)
+        if any(self.visits[player] < self.current_round for player in playing):
+            return None
+        if self.rounds and self.current_round >= self.rounds:
+            stand = {
+                player: (self.shots[player] or 0,)
+                if self.tied
+                else self.ahead(player, result)
+                for player in playing
+            }
+            best = max(stand.values())
+            leaders = [player for player in playing if stand[player] == best]
+            if len(leaders) == 1:
+                return leaders[0]
+            self.tied = leaders
+        self._next_round()
+        return None
+
+    def _next_round(self) -> None:
+        self.current_round += 1
+        self.shots = [None] * self.players
+
+    def next(self, player: int) -> int:
+        playing = self.playing()
+        after = ((player + step) % self.players for step in range(1, self.players + 1))
+        return next((seat for seat in after if seat in playing), player)
+
+    def turn(self, player: int) -> int:
+        return player if player in self.playing() else self.next(player)
+
+    def last_visit(self, player: int) -> bool:
+        if not self.rounds or self.current_round < self.rounds:
+            return False
+        return all(
+            self.visits[other] >= self.current_round
+            for other in self.playing()
+            if other != player
+        )
+
+    def leave(self, player: int) -> None:
+        super().leave(player)
+        del self.visits[player], self.shots[player]
+        self.tied = [index - (index > player) for index in self.tied if index != player]
+        self._left()
+
+    def _left(self) -> None:
+        """Somebody has left: where everybody else has thrown in this round, the next one
+        begins. It is not the last one, see practice.decides."""
+        if all(self.visits[player] >= self.current_round for player in self.playing()):
+            self._next_round()
+
+    def stored(self) -> dict[str, Any]:
+        return {
+            **super().stored(),
+            "rounds": self.rounds,
+            "round": self.current_round,
+            "visits": list(self.visits),
+            "tied": list(self.tied),
+            "shots": list(self.shots),
+        }
+
+    def restore(self, saved: object) -> None:
+        """A leg stored without the rule goes on as it began, without a last round."""
+        super().restore(saved)
+        self.rounds = None
+        if not isinstance(saved, dict):
+            return
+        size = self.players
+        rounds, current = saved.get("rounds"), saved.get("round")
+        visits, tied = saved.get("visits"), saved.get("tied")
+        shots = saved.get("shots")
+        if (
+            type(current) is not int
+            or current < 1
+            or not isinstance(visits, list)
+            or len(visits) != size
+            or not all(type(count) is int and count >= 0 for count in visits)
+        ):
+            return
+        self.visits, self.current_round = list(visits), current
+        if type(rounds) is not int or rounds < 1:
+            return
+        self.rounds = rounds
+        if (
+            isinstance(tied, list)
+            and all(type(player) is int and 0 <= player < size for player in tied)
+            and len(set(tied)) == len(tied)
+        ):
+            self.tied = list(tied)
+        if isinstance(shots, list) and len(shots) == size:
+            self.shots = [
+                points if type(points) is int and points >= 0 else None
+                for points in shots
+            ]
+
+
+class Killer(OpenGame):
     """Everybody picks a number; hit your double to become a killer, then
-    take the lives of the others with their doubles. The last one alive wins.
+    take the lives of the others with their doubles. The last one alive wins. After a
+    last round, whoever has the most lives is ahead, and with as many, a killer.
     """
 
     kind = "killer"
@@ -557,11 +796,17 @@ class Killer(PartyGame):
 
     def target(self, player: int) -> str | None:
         number = self.numbers[player]
-        if number is None:
+        if number is None or self.tied:
             return None
         return None if self.killers[player] else f"D{number}"
 
-    def visit(self, player: int, darts: list[dict[str, Any]]) -> Visit:
+    def last_round(self, players: int) -> int:
+        return KILLER_ROUNDS
+
+    def ahead(self, player: int, result: Visit) -> tuple[int, ...]:
+        return result.lives[player], int(result.killers[player])
+
+    def played(self, player: int, darts: list[dict[str, Any]]) -> Visit:
         numbers, lives, killers = (
             list(self.numbers),
             list(self.lives),
@@ -633,6 +878,38 @@ class Killer(PartyGame):
                         yield Fact("player_out", {"seat": seat, "by": by}, at)
             before = after
 
+    def each(self, player: int, darts: list[dict[str, Any]]) -> list[Worth]:
+        """The number that the first dart picks, 0 for none; then the own double, which
+        makes a killer, and what a killer does: a life taken from somebody else, or the
+        own one lost, which is worth -1."""
+        before = self.visit(player, [])
+        if self.choosing:
+            picked = self.visit(player, darts).numbers[player] or 0
+            return [Worth(0 if at else picked, NUMBER) for at in range(len(darts))]
+        worths = []
+        for at in range(1, len(darts) + 1):
+            after = self.visit(player, darts[:at])
+            if before.lives[player] and not before.killers[player]:
+                worths.append(Worth(int(after.killers[player]), KILLER))
+            else:
+                own = before.lives[player] - after.lives[player]
+                worths.append(
+                    Worth(sum(before.lives) - sum(after.lives) - 2 * own, LIVES)
+                )
+            before = after
+        return worths
+
+    def worth(self, player: int, darts: list[dict[str, Any]]) -> Worth:
+        """The lives that the visit took from the others, before an own one that it
+        lost, and before the killer that it made."""
+        each = self.each(player, darts)
+        lives = [worth.value for worth in each if worth.unit == LIVES]
+        if taken := sum(value for value in lives if value > 0):
+            return Worth(taken, LIVES)
+        if any(lives):
+            return Worth(sum(lives), LIVES)
+        return max(each, default=Worth(0, LIVES))
+
     def deciding(
         self, player: int, darts: list[dict[str, Any]]
     ) -> Iterable[dict[str, int]]:
@@ -642,6 +919,12 @@ class Killer(PartyGame):
             for seat, number in enumerate(self.numbers)
             if number is not None and seat != player
         ]
+
+    def ahead_beds(
+        self, player: int, darts: list[dict[str, Any]]
+    ) -> list[dict[str, int]]:
+        """The doubles of everybody: the own one makes a killer."""
+        return [bed(number, 2) for number in self.numbers if number is not None]
 
     def book(self, player: int, darts: list[dict[str, Any]]) -> Visit:
         # Only a dart decides a Killer leg, never the end of a round.
@@ -657,20 +940,23 @@ class Killer(PartyGame):
         if self.choosing and self.numbers[player] is None:
             # A dart that picked no number is thrown again.
             return player
-        following = player
-        for _ in range(self.players):
-            following = (following + 1) % self.players
-            if self.choosing:
-                if self.numbers[following] is None:
-                    return following
-            elif self.lives[following] > 0:
-                return following
-        return player
+        if self.choosing:
+            after = range(player + 1, player + 1 + self.players)
+            free = (seat % self.players for seat in after)
+            return next(seat for seat in free if self.numbers[seat] is None)
+        return super().next(player)
+
+    def _alive(self, lives: list[int]) -> list[int]:
+        """Those with lives, in an extra round of the tied players."""
+        return [index for index in super().playing() if lives[index] > 0]
+
+    def playing(self, result: Visit | None = None) -> list[int]:
+        return self._alive(result.lives if result else self.lives)
 
     @property
     def alive(self) -> list[int]:
         """The players still in the game."""
-        return [index for index, lives in enumerate(self.lives) if lives > 0]
+        return self._alive(self.lives)
 
     def leave(self, player: int) -> None:
         """While the numbers are chosen, the player was never there; after that, they
@@ -680,6 +966,8 @@ class Killer(PartyGame):
             del self.numbers[player], self.lives[player], self.killers[player]
         else:
             self.lives[player], self.killers[player] = 0, False
+            self.tied = [seat for seat in self.tied if seat != player]
+            self._left()
 
     def details(self, player: int) -> dict[str, Any]:
         return {
@@ -691,7 +979,9 @@ class Killer(PartyGame):
     def live_target(self, player: int, result: Visit) -> str | None:
         # A killer made in this visit hunts the others from the next dart.
         number = result.numbers[player]
-        return None if number is None or result.killers[player] else f"D{number}"
+        if number is None or result.killers[player] or self.tied:
+            return None
+        return f"D{number}"
 
     def live_details(self, player: int, result: Visit) -> dict[str, Any]:
         return {
@@ -739,12 +1029,14 @@ class Killer(PartyGame):
             self.killers = [killer is True for killer in killers]
 
 
-class RoundTheWorld(PartyGame):
+class RoundTheWorld(OpenGame):
     """The numbers 1 to 20 in an order, then the bull: a dart in any bed of
     its target completes it and scores its points, and the next dart aims at
-    the next target. Whoever completes the bull first wins."""
+    the next target. Whoever completes the bull first wins, and after a last
+    round whoever has completed the most targets."""
 
     kind = "round_the_world"
+    unit = HITS
 
     def __init__(self, players: int, order: str = ASCENDING) -> None:
         self.order = order if order in WORLD_ORDERS else ASCENDING
@@ -761,13 +1053,19 @@ class RoundTheWorld(PartyGame):
         self.sequence = [*numbers, BULL]
         self.progress = [0] * players
 
+    def last_round(self, players: int) -> int:
+        return WORLD_ROUNDS
+
+    def ahead(self, player: int, result: Visit) -> tuple[int, ...]:
+        return (result.progress[player],)
+
     def _name(self, done: int) -> str | None:
         return str(self.sequence[done]) if done < len(self.sequence) else None
 
     def target(self, player: int) -> str | None:
-        return self._name(self.progress[player])
+        return None if self.tied else self._name(self.progress[player])
 
-    def visit(self, player: int, darts: list[dict[str, Any]]) -> Visit:
+    def played(self, player: int, darts: list[dict[str, Any]]) -> Visit:
         points, progress, hits = list(self.points), list(self.progress), 0
         for count, dart in enumerate(darts, 1):
             done = progress[player]
@@ -793,11 +1091,22 @@ class RoundTheWorld(PartyGame):
                 )
                 done += 1
 
+    def worth(self, player: int, darts: list[dict[str, Any]]) -> Worth:
+        """The targets that the visit completes: they decide the leg."""
+        done = self.visit(player, darts).progress[player] - self.progress[player]
+        return Worth(done, self.unit)
+
     def deciding(
         self, player: int, darts: list[dict[str, Any]]
     ) -> Iterable[dict[str, int]]:
         """The last target is the bull."""
         return [bed(self.sequence[-1], ring) for ring in (1, 2)]
+
+    def ahead_beds(
+        self, player: int, darts: list[dict[str, Any]]
+    ) -> list[dict[str, int]]:
+        done = self.visit(player, darts).progress[player]
+        return [bed(self.sequence[done], 1)]
 
     def book(self, player: int, darts: list[dict[str, Any]]) -> Visit:
         result = super().book(player, darts)
@@ -813,7 +1122,7 @@ class RoundTheWorld(PartyGame):
         return {"progress": self.progress[player], "target": self.target(player)}
 
     def live_target(self, player: int, result: Visit) -> str | None:
-        return self._name(result.progress[player])
+        return None if self.tied else self._name(result.progress[player])
 
     def live_details(self, player: int, result: Visit) -> dict[str, Any]:
         done = result.progress[player]
@@ -849,13 +1158,13 @@ class RoundTheWorld(PartyGame):
             self.progress = list(progress)
 
 
-class Gotcha(PartyGame):
+class Gotcha(OpenGame):
     """Count up from 0 to the target score and finish it as the Out mode
     asks, as in X01 the other way round. A dart that overshoots, leaves 1
     with double or master out, or reaches the target with a dart that does
     not fit the Out mode busts the visit, which then counts nothing. A dart
     that brings the player to exactly another player's score sends that
-    player back to 0: gotcha."""
+    player back to 0: gotcha. After a last round, the most points win."""
 
     kind = "gotcha"
     goal: int
@@ -870,11 +1179,25 @@ class Gotcha(PartyGame):
     def target(self, player: int) -> str | None:
         return None
 
+    def last_round(self, players: int) -> int:
+        """A higher target score takes longer."""
+        return GOTCHA_ROUNDS + max(0, self.goal - GOTCHA_TARGET) // GOTCHA_A_ROUND
+
+    def ahead(self, player: int, result: Visit) -> tuple[int, ...]:
+        return (result.points[player],)
+
+    def ahead_beds(
+        self, player: int, darts: list[dict[str, Any]]
+    ) -> list[dict[str, int]]:
+        """Any of them: what brings the most can be a bust, or miss whom to send
+        back."""
+        return list(SCORE_BEDS)
+
     def left(self, points: int) -> int:
         """What a player with these points has left to score."""
         return self.goal - points
 
-    def visit(self, player: int, darts: list[dict[str, Any]]) -> Visit:
+    def played(self, player: int, darts: list[dict[str, Any]]) -> Visit:
         points, hits = list(self.points), 0
         for count, dart in enumerate(darts, 1):
             scored = score(dart)
@@ -906,6 +1229,10 @@ class Gotcha(PartyGame):
                     details = {"seat": seat, "by": player + 1, "from": had}
                     yield Fact("sent_back", details, at)
             before = after
+
+    def each(self, player: int, darts: list[dict[str, Any]]) -> tuple[Worth, ...]:
+        """A bust takes back the visit, not what a dart of it was worth."""
+        return ()
 
     def deciding(
         self, player: int, darts: list[dict[str, Any]]
@@ -1095,6 +1422,7 @@ class Golf(RoundsGame):
 
     kind = "golf"
     lowest_wins = True
+    unit = STROKES
 
     def best(self) -> dict[str, int]:
         return bed(self.number(), 2)
@@ -1104,6 +1432,10 @@ class Golf(RoundsGame):
             return 0, 0
         strokes = golf_strokes(darts[-1], self.number())
         return strokes, int(strokes < GOLF_MISS)
+
+    def each(self, player: int, darts: list[dict[str, Any]]) -> list[Worth]:
+        """The strokes that each dart is, as if it were the last one."""
+        return [Worth(golf_strokes(dart, self.number()), self.unit) for dart in darts]
 
     def booked(self, player: int, darts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """A player who passes without a dart plays the hole as a miss."""
@@ -1120,6 +1452,7 @@ class Baseball(RoundsGame):
     double two, a treble three. The most runs win."""
 
     kind = "baseball"
+    unit = RUNS
 
     def best(self) -> dict[str, int]:
         return bed(self.number(), 3)

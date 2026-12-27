@@ -10,10 +10,18 @@ scatter of a level is calibrated so that the bot's 3-dart average in legs of
 501 with double out matches the level; in the Cricket games, so that its marks
 per round match those of a player with that average, a 24th of it. At
 three in a bed of Wild Mouse, it throws with the scatter of level 40 at most.
+
+Below level 20 it plays like somebody who has hardly ever thrown, and a wide scatter
+alone doesn't look like that: many of its darts slip and land beside the board. Nobody
+like that hits a double in a hundred darts, so a leg against it could go on for ever.
+Therefore it does what people do with a child: after some visits in a row that bring it
+no further, it takes a step closer to the board with each one, until it hits. The cards
+say so while it stands there.
 """
 
 from __future__ import annotations
 
+import math
 import random
 from bisect import bisect_left
 from collections.abc import Sequence
@@ -44,9 +52,12 @@ from .cricket import (
 )
 from .scoring import BULL_25_50, DOUBLE, MASTER, STRAIGHT, evaluate_visit
 
-# 0 plays without the bot; otherwise the 3-dart average it plays, 20 to 120.
-MIN_LEVEL = 20
+# 0 plays without the bot; otherwise the 3-dart average it plays, 5 to 120.
+MIN_LEVEL = 5
 MAX_LEVEL = 120
+# From this level on, the darts only scatter; below it, some slip as well, and the bot
+# steps closer where it gets nowhere.
+STEADY = 20
 # Seconds between the bot's darts, and before its visit ends.
 DEFAULT_DELAY = 2.0
 MAX_DELAY = 10.0
@@ -55,8 +66,13 @@ BOT_DARTS = 3
 # The scatter (standard deviation per axis, in millimetres) that plays a
 # level: measured with play_leg() over 600 to 1,500 legs of 501 with double
 # out per scatter, in steps of 0.2 to 5 mm; between two levels it is
-# interpolated. The tests check the averages it plays.
+# interpolated. The tests check the averages it plays. The levels below 20 were
+# measured together with the darts that slip, see SLIPS, and the steps closer.
 SCATTER = (
+    (5, 94.0),
+    (8, 85.0),
+    (10, 82.0),
+    (15, 70.0),
     (20, 48.06),
     (25, 38.69),
     (30, 32.03),
@@ -83,9 +99,14 @@ SCATTER = (
 # with that 3-dart average: a 24th of it, 2.5 at 60 and 5 at 120, a common
 # rule of thumb. The scatter was measured with play_cricket_leg() over 6,000
 # legs per scatter, the bot against a player who never scores, and is
-# interpolated between two levels. The tests check the MPR it plays.
+# interpolated between two levels. The tests check the MPR it plays. Below level 15,
+# the steps closer bring it a little more than that.
 AVERAGE_PER_MPR = 24
 CRICKET_SCATTER = (
+    (5, 112.0),
+    (8, 110.0),
+    (10, 108.0),
+    (15, 103.0),
     (20, 97.06),
     (25, 71.21),
     (30, 50.78),
@@ -115,28 +136,98 @@ CRICKET_SCATTER = (
 # three in a bed lands with the scatter of level 40 at most. That was measured
 # with play_wild_mouse_leg() over 1,000 legs per level, and the tests check it.
 BED_LEVEL = 40
+# The part of the darts that slip out of the hand and land beside the board. Of those of
+# somebody who throws for the first time, two of three do.
+SLIPS = ((5, 0.78), (8, 0.64), (10, 0.55), (15, 0.33), (STEADY, 0.0))
+# Where they land: on the black ring with the numbers, which ends at 225 mm. A dart that
+# scatters further than that is shown there, too.
+BESIDE = (1.03 * RADIUS_MM, 1.32 * RADIUS_MM)
+# The visits in a row without getting anywhere before the bot takes the first step, and
+# how much of its scatter each step takes away; in the Cricket games the bull alone
+# would take it a hundred visits otherwise. It never stands closer than BED_LEVEL throws.
+PATIENCE, CRICKET_PATIENCE = 4, 2
+STEP, CRICKET_STEP = 0.15, 0.25
+# The scores in X01 from which a dart or two could finish: a visit that starts there and
+# doesn't win gets the bot nowhere.
+NEAR = 50
+# Somebody who has hardly ever thrown takes so much more time for a dart.
+SLOWER = 1.25
+
+# The players that the bot can be, by the average they play: names say more to most
+# people than a number.
+FIGURES = {
+    "first_time": 8,
+    "beginner": 18,
+    "pub": 35,
+    "club": 55,
+    "pro": 95,
+}
+# The bot that plays like whoever plays against it, see rival.py; no bot; and one at a
+# level between the figures, from 60 where there was none before.
+ADAPTIVE, OFF, OWN_LEVEL = "adaptive", "off", "level"
+USUAL_LEVEL = 60
 
 
 def valid_level(value: object) -> bool:
-    """0 for no bot, or a level of 20 to 120."""
+    """0 for no bot, or a level of 5 to 120."""
     return type(value) is int and (value == 0 or MIN_LEVEL <= value <= MAX_LEVEL)
 
 
-def scatter(level: int, cricket: bool = False, bed: bool = False) -> float:
+def figure_of(level: int) -> str | None:
+    """The player who plays this average; None for a level between them."""
+    return next((name for name, plays in FIGURES.items() if plays == level), None)
+
+
+def between(rows: Sequence[tuple[float, float]], at: float) -> float:
+    """The value of a table between two of its rows, and beyond its ends the last one."""
+    index = bisect_left(rows, at, key=lambda row: row[0])
+    if index == len(rows):
+        return rows[-1][1]
+    high_at, high = rows[index]
+    if index == 0 or high_at == at:
+        return high
+    low_at, low = rows[index - 1]
+    return low + (high - low) * (at - low_at) / (high_at - low_at)
+
+
+def scatter(level: float, cricket: bool = False, bed: bool = False) -> float:
     """The scatter in millimetres that plays this 3-dart average, or in the
     Cricket games the marks per round that go with it; at three in a bed that
     of BED_LEVEL at most."""
     if bed:
         level = max(level, BED_LEVEL)
-    table = CRICKET_SCATTER if cricket else SCATTER
-    levels = [entry[0] for entry in table]
-    level = min(max(level, levels[0]), levels[-1])
-    index = bisect_left(levels, level)
-    high_level, high = table[index]
-    if high_level == level:
-        return high
-    low_level, low = table[index - 1]
-    return low + (high - low) * (level - low_level) / (high_level - low_level)
+    return between(CRICKET_SCATTER if cricket else SCATTER, level)
+
+
+def steps(level: float, tries: int, cricket: bool = False, more: int = 0) -> int:
+    """How many steps closer to the board the bot stands after so many visits in a row
+    that got it nowhere; `more` are visits that it waits besides."""
+    if level >= STEADY:
+        return 0
+    return max(0, tries - (CRICKET_PATIENCE if cricket else PATIENCE) - more)
+
+
+class Hand(NamedTuple):
+    """How the bot throws a dart: its scatter in millimetres, and the part of such darts
+    that slip."""
+
+    scatter: float
+    slips: float
+
+
+def hand(
+    level: float, cricket: bool = False, bed: bool = False, closer: float = 0
+) -> Hand:
+    """How a level throws, so many steps closer to the board. At three in a bed, which
+    is hard enough, no dart slips."""
+    wide, slips = scatter(level, cricket, bed), 0.0 if bed else between(SLIPS, level)
+    if closer and level < STEADY:
+        # Close to STEADY, a step is a small one, so that no level jumps.
+        full = min(1.0, (STEADY - level) / (STEADY - 15))
+        left = (1 - (CRICKET_STEP if cricket else STEP) * full) ** closer
+        wide = max(wide * left, min(wide, scatter(BED_LEVEL, cricket)))
+        slips *= left
+    return Hand(wide, slips)
 
 
 # -- aiming ----------------------------------------------------------------------
@@ -467,17 +558,22 @@ class Bot:
     def throw(
         self,
         bed: str,
-        level: int,
+        level: float,
         cricket: bool = False,
         three_in_a_bed: bool = False,
+        closer: float = 0,
     ) -> tuple[dict[str, Any], tuple[float, float]]:
-        """A dart aimed at the bed: its segment and its position on the board."""
-        sigma = scatter(level, cricket, three_in_a_bed)
+        """A dart aimed at the bed, thrown from so many steps closer to the board: its
+        segment and its position on the board."""
+        sigma, slips = hand(level, cricket, three_in_a_bed, closer)
         aim_x, aim_y = aim_point(bed)
+        x = aim_x + self.rng.gauss(0, sigma)
+        y = aim_y + self.rng.gauss(0, sigma)
+        if slips:
+            x, y = self._slips(x, y, slips)
         # Positions like the board's, relative to the outer edge of the double
         # ring; the bed is the one at the position the cards show.
-        x = round((aim_x + self.rng.gauss(0, sigma)) / RADIUS_MM, 4)
-        y = round((aim_y + self.rng.gauss(0, sigma)) / RADIUS_MM, 4)
+        x, y = round(x / RADIUS_MM, 4), round(y / RADIUS_MM, 4)
         number, multiplier = segment_at(x * RADIUS_MM, y * RADIUS_MM)
         dart = {
             "number": number,
@@ -485,6 +581,17 @@ class Bot:
             "name": bed_name(number, multiplier),
         }
         return dart, (x, y)
+
+    def _slips(self, x: float, y: float, slips: float) -> tuple[float, float]:
+        """Where a dart of a beginner lands: beside the board in any direction if it
+        slips, and in its own one if it misses the board and its numbers altogether."""
+        turn = math.atan2(x, y)
+        if self.rng.random() < slips:
+            turn = self.rng.uniform(-math.pi, math.pi)
+        elif math.hypot(x, y) <= BESIDE[1]:
+            return x, y
+        away = self.rng.uniform(*BESIDE)
+        return away * math.sin(turn), away * math.cos(turn)
 
 
 def play_leg(
@@ -499,14 +606,15 @@ def play_leg(
     This is how the scatter of every level was calibrated, and how the tests
     check it.
     """
-    remaining, total = start, 0
+    remaining, total, tries = start, 0, 0
     while True:
         visit: list[dict[str, Any]] = []
         left, counted = remaining, 0
+        closer = steps(level, tries)
         outcome: str | None = None
         for dart in range(BOT_DARTS):
             bed = x01_aim(left, BOT_DARTS - dart, out_mode, STRAIGHT, bull_mode)
-            visit.append(bot.throw(bed, level)[0])
+            visit.append(bot.throw(bed, level, closer=closer)[0])
             left, outcome, counted = evaluate_visit(
                 remaining, visit, out_mode, bull_mode
             )
@@ -515,6 +623,7 @@ def play_leg(
         total += counted
         if outcome == "won":
             return total
+        tries += remaining <= NEAR
         remaining = left
 
 
@@ -529,12 +638,14 @@ def play_cricket_leg(
     """
     marks, points, counted, total = [0] * len(numbers), 0, 0, 0
     others, scores = [[0] * len(numbers)], [0]
+    tries = 0
     while True:
         visit: list[dict[str, Any]] = []
+        closer = steps(level, tries, cricket=True)
         result = play_visit(marks, points, visit, others, scores, numbers)
         for _ in range(BOT_DARTS):
             bed = cricket_aim(result.marks, result.points, others, scores, numbers)
-            visit.append(bot.throw(bed, level, cricket=True)[0])
+            visit.append(bot.throw(bed, level, cricket=True, closer=closer)[0])
             result = play_visit(marks, points, visit, others, scores, numbers)
             if result.won:
                 break
@@ -542,6 +653,7 @@ def play_cricket_leg(
         total += result.darts
         if result.won:
             return counted, total
+        tries = 0 if sum(result.marks) > sum(marks) else tries + 1
         marks, points = result.marks, result.points
 
 
@@ -557,9 +669,11 @@ def play_wild_mouse_leg(
     numbers = CRICKET_NUMBERS
     marks, points, visits = [0] * (len(numbers) + len(targets)), 0, 0
     others, scores = [[0] * len(marks)], [0]
+    tries = 0
     while True:
         visit: list[dict[str, Any]] = []
         visits += 1
+        closer = steps(level, tries, cricket=True)
         result = play_wild_mouse_visit(
             marks, points, visit, others, scores, numbers, targets
         )
@@ -567,10 +681,11 @@ def play_wild_mouse_leg(
             bed, at_bed = wild_mouse_dart(
                 result.marks, result.points, others, scores, numbers, targets, visit
             )
-            visit.append(bot.throw(bed, level, cricket=True, three_in_a_bed=at_bed)[0])
+            visit.append(bot.throw(bed, level, True, at_bed, closer)[0])
             result = play_wild_mouse_visit(
                 marks, points, visit, others, scores, numbers, targets
             )
             if result.won:
                 return visits
+        tries = 0 if sum(result.marks) > sum(marks) else tries + 1
         marks, points = result.marks, result.points

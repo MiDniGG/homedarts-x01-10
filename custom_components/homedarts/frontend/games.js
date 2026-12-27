@@ -3,7 +3,8 @@
  * training games, the bull-off and the training plan, and the beds to aim at next.
  */
 
-import { finite, named, usable } from "./entities.js";
+import { finite, keyScore, LOBBY_LIMITS, named, usable } from "./entities.js";
+import { escapeHtml, fill } from "./texts.js";
 import { hitBeds } from "./training.js";
 
 // The darts a game counted in the current visit, by bed name.
@@ -19,8 +20,33 @@ function teamsView(teams) {
 
 const teamOf = (score) => (Number.isInteger(score.team) ? score.team : null);
 
-// Whether a seat among the scores is the bot's.
-export const botOf = (score) => ({ bot: score.bot === true });
+// Whether a seat among the scores is the bot's, and its first name, and the number of a guest.
+export const botOf = ({ bot, bot_name: name, place }) => ({ bot: bot === true, botName: bot === true ? named(name) : null, ...guestPlace({ place }) });
+
+// The number of a guest who sits elsewhere since somebody left the match: still the one that
+// they began it with.
+export const guestPlace = ({ place }) => (Number.isInteger(place) ? { place } : {});
+
+// The bot of a game: its first name, the level it plays now, and the player that this is, if it is one of
+// them; whether it adapts, and has just sped up or slackened with its players; and whether it
+// stands closer to the board, as nobody gets anywhere. Null without one.
+export function botView(bot) {
+  if (!Number.isInteger(bot?.player)) return null;
+  return {
+    player: bot.player,
+    name: named(bot.name),
+    level: bot.level,
+    figure: named(bot.figure),
+    adapts: bot.adapts === true,
+    mood: named(bot.mood),
+    trend: ["up", "down"].includes(bot.trend) ? bot.trend : null,
+    closer: bot.closer === true,
+    // In a party game, while it is at the board: the bed it aims at, and the player whose
+    // life or points that dart is to cost.
+    aim: named(bot.aim),
+    after: Number.isInteger(bot.after) ? bot.after : null,
+  };
+}
 
 // Who wins the leg with the darts on the board, and what the leg decides: not always the player
 // at the board, as in Killer and in Cut-Throat a dart can make somebody else win. Null while the
@@ -62,7 +88,7 @@ export const BULL_MODES = ["25_50", "50_50"];
 // The leg the round limit decided last, from the newest leg of the history.
 function roundLimitLeg(legs) {
   const leg = Array.isArray(legs) ? legs[0] : null;
-  return Number.isInteger(leg?.rounds) ? { ended: String(leg.ended), name: named(leg.name) } : null;
+  return Number.isInteger(leg?.rounds) ? { ended: String(leg.ended), name: named(leg.name), ...botOf(leg) } : null;
 }
 
 // The X01 rules of a board, as the selects or the sensor give them, or the switches of
@@ -109,9 +135,10 @@ export function practiceView(state) {
     teams: teamsView(attributes.teams),
     route: route.filter((bed) => hitBeds(bed).length),
     setup: setupView(attributes.setup),
-    botLevel: finite(attributes.bot?.level),
+    bot: botView(attributes.bot),
     bust: attributes.bust === true,
     won: attributes.won === true,
+    result: resultView(attributes.result),
     darts: finite(attributes.darts) ?? 0,
     average: finite(attributes.average),
     player: finite(attributes.player) ?? 1,
@@ -152,6 +179,45 @@ export const ownRule = (practice, score) =>
   ]
     .filter(Boolean)
     .join(" ");
+
+// Why an X01 visit went bust, the key of its words first: too many points, 1 left that no double
+// finishes, or 0 left without the double, or the double or treble, that has to come last. With
+// Double or Master In, the darts before the one that opens the leg count nothing. Null where the
+// darts don't tell.
+function bustReason({ visitFrom, visit, outMode, bullMode, inMode, opened }) {
+  let left = visitFrom;
+  if (left === null) return null;
+  // A bust takes the opening dart back: the leg is only open where it was before the visit.
+  const opens = inMode === "master" ? /^[DT]|^BULL$/ : /^D|^BULL$/;
+  const from = opened === false ? visit.findIndex((bed) => opens.test(bed)) : 0;
+  for (const bed of from < 0 ? [] : visit.slice(from)) {
+    left -= bed === "25" && bullMode === "50_50" ? 50 : keyScore(bed);
+    if (left < 0) return { key: "bust_over", points: -left };
+    if (outMode === "straight") continue;
+    if (left === 1) return { key: "bust_one" };
+    if (left === 0) return { key: outMode === "master" ? "bust_master" : "bust_double" };
+  }
+  return null;
+}
+
+// Why the visit counts nothing, in words that a player who is new to the game understands.
+export function bustText(game, ui) {
+  // A training visit starts from the score that a bust leaves, and ends with a double.
+  const reason = bustReason(game.thrown ? { visitFrom: game.remaining, visit: game.thrown, outMode: "double" } : game);
+  return reason ? fill(ui.t(reason.key), { points: reason.points ?? "" }) : ui.t("bust");
+}
+
+// What a dart won that ends the leg: the match, where others play along and it isn't drawn with
+// this leg, or the leg.
+export const shotKey = (game) =>
+  game.scores.length > 1 && game.result?.decides === "match" && !game.result.draw ? "game_shot_match" : "game_shot";
+
+// The dart on the board picked a number in Killer, or found it taken: how the turn goes on. It
+// takes the pulled dart, or on a dartboard that sees no hand the button for the next player.
+export function killerStep({ taken }, { t, byHand }) {
+  if (taken) return t(byHand ? "killer_again_by_hand" : "killer_again");
+  return t(byHand ? "killer_pull_by_hand" : "killer_pull");
+}
 
 export const DRILLS = [
   "around_the_clock",
@@ -264,6 +330,7 @@ export function cricketView(state) {
   const aim = (target) => hitBeds(target).length || (wild && ["D", "T"].includes(target));
   return {
     kind: attributes.game,
+    bot: botView(attributes.bot),
     numbers,
     targets,
     // The row to aim at, as a triple can also count for triples in Wild Mouse.
@@ -288,6 +355,70 @@ export function cricketView(state) {
     scores,
   };
 }
+
+// Marks of a Cricket dart: a treble is three, the outer bull one, the bull two.
+export function cricketMarks(key, numbers) {
+  if (key === "BULL" || key === "25") return numbers.includes(25) ? (key === "BULL" ? 2 : 1) : 0;
+  const match = /^([SDT])(\d{1,2})$/.exec(key);
+  return match && numbers.includes(Number(match[2])) ? "SDT".indexOf(match[1]) + 1 : 0;
+}
+
+// What a visit or a dart is worth in the game, as the integration says it (facts.py), null for
+// anything else: so many marks in Cricket, strokes in Golf or lives in Killer.
+const oneWorth = (worth) =>
+  Number.isInteger(worth?.value) && named(worth.unit) ? { value: worth.value, unit: worth.unit } : null;
+export function worthView(worth) {
+  const whole = oneWorth(worth);
+  return whole && { ...whole, darts: (Array.isArray(worth.darts) ? worth.darts : []).map(oneWorth) };
+}
+
+// What each dart on the board is worth in the game, null where it is worth its bed. The darts of
+// the game are the last ones of the visit.
+export function dartWorths(view, darts) {
+  const each = view?.worth?.darts ?? [];
+  const offset = darts.length - each.length;
+  return darts.map((_, index) => (offset < 0 ? null : (each[index - offset] ?? null)));
+}
+
+// A number with a minus sign in place of the hyphen, which a voice would leave out.
+const withMinus = (value) => (value < 0 ? `−${-value}` : String(value));
+
+// The words for a worth with the place of its number, "{value} marks": for none, for one and for
+// more. A unit without words, as points, is a number alone.
+const WORTH_WORDS = new Map([
+  ["marks", ["worth_marks_0", "worth_marks_1", "worth_marks"]],
+  ["strokes", ["worth_strokes", "worth_strokes_1", "worth_strokes"]],
+  ["runs", ["worth_runs_0", "worth_runs_1", "worth_runs"]],
+  ["lives", ["worth_lives_0", "worth_lives_1", "worth_lives"]],
+  ["hits", ["worth_hits_0", "worth_hits_1", "worth_hits"]],
+  ["killer", ["worth_killer_0", "worth_killer", "worth_killer"]],
+  ["number", ["worth_number_0", "worth_number", "worth_number"]],
+]);
+function worthTemplate({ value, unit }, t) {
+  const words = WORTH_WORDS.get(unit);
+  return words ? t(words[Math.min(Math.abs(value), 2)]) : "{value}";
+}
+export const worthText = (worth, t) => fill(worthTemplate(worth, t), { value: withMinus(worth.value) });
+
+// The same in the parts that a tile shows: what stands before the number, the number, and what
+// follows it. Nothing is a plain 0, and a worth without a number, such as Killer, is its word.
+export function worthParts(worth, t) {
+  const number = withMinus(worth.value);
+  if (worth.value === 0) return ["", number, ""];
+  const [before, after] = worthTemplate(worth, t).split("{value}");
+  return after === undefined ? ["", before, ""] : [before.trim(), number, after.trim()];
+}
+
+// A worth as a sign, for a tile without the room for its words: the marks as on a chalkboard.
+export function worthSign({ value, unit }) {
+  if (unit === "killer") return value ? "K" : "–";
+  return (unit === "marks" && CRICKET_MARKS[value]) || withMinus(value);
+}
+
+// How great a visit is by what it was worth, whatever its beds are: 3 for the most there is, a 180
+// or nine marks, 2 from 140 points or seven marks on, 1 from 100 or five, and else 0.
+const GREAT = new Map([["points", [100, 140, 180]], ["marks", [5, 7, 9]]]);
+export const greatOf = (worth) => (GREAT.get(worth?.unit) ?? []).filter((least) => worth.value >= least).length;
 
 // The darts on the board that counted nothing in a Cricket game: on a number nobody
 // needs any more, or none of the game. The game's darts are the last ones of the visit.
@@ -325,6 +456,13 @@ export const WORLD_TARGETS = 21;
 export const SCORECARD_GAMES = ["golf", "baseball"];
 export const BOARD_NUMBERS = Array.from({ length: 20 }, (_, index) => index + 1);
 
+// The party games that last until somebody has done it, or until a last round where the leg
+// has one.
+export const OPEN_GAMES = ["killer", "round_the_world", "gotcha"];
+
+// Their extra rounds after a tie, in which nothing but the points of a visit counts.
+export const pointsDecide = (party) => Boolean(party.playoff) && OPEN_GAMES.includes(party.kind);
+
 // The title of a party game, or of a training game that several players play as one.
 export const partyTitle = (t, kind) => t(`${DRILLS.includes(kind) ? "drill" : "party"}_${kind}`);
 
@@ -340,6 +478,7 @@ export function partyView(state) {
     .map((score) => ({
       player: score.player,
       name: named(score.name),
+      ...botOf(score),
       points: finite(score.points) ?? 0,
       legs: finite(score.legs) ?? 0,
       sets: finite(score.sets) ?? 0,
@@ -350,6 +489,8 @@ export function partyView(state) {
       // Round the World: the targets done; Gotcha: the points left to the target score.
       progress: Number.isInteger(score.progress) ? score.progress : null,
       left: Number.isInteger(score.left) ? score.left : null,
+      // What was thrown in the extra round of an open game, once it was.
+      thrown: Number.isInteger(score.playoff_points) ? score.playoff_points : null,
       // What the player aims at next, where everybody is at a target of their own.
       target: typeof score.target === "string" && score.target ? score.target : null,
       // A training game: whether the player has played it to its end.
@@ -357,6 +498,7 @@ export function partyView(state) {
     }));
   return {
     kind: attributes.game,
+    bot: botView(attributes.bot),
     // How Gotcha has to be finished, and whether a visit without a hit halves the points, as
     // in Halve-It always and in Bermuda unless it is played without.
     outMode: attributes.game === "gotcha" ? outModeOf(attributes) : null,
@@ -403,6 +545,12 @@ function takenNumber({ phase, visit, player }, scores) {
   return scores.some((score) => score.player !== player && score.number === number) ? number : null;
 }
 
+// The number that the dart on the board picks in Killer, until it is pulled.
+export function pickedNumber({ phase, visit, taken }) {
+  const number = Number(/^[SDT](\d+)$/.exec(visit[0] ?? "")?.[1]);
+  return phase === "choose" && !taken && number ? number : null;
+}
+
 // The bull-off before a match, while it runs: the bed and distance of every
 // dart so far, and whether a tie throws again.
 export function bullOffView(state) {
@@ -425,21 +573,24 @@ export function bullOffView(state) {
   };
 }
 
-// The bullseye beats the outer bull, which beats every other bed.
-const BULL_RANKS = { BULL: 2, 25: 1 };
+// The bullseye beats the outer bull, which beats every other bed, and a dart beside
+// the board comes last.
+const BULL_RANKS = { BULL: 2, 25: 1, MISS: -1 };
 
 // The players whose dart no other beats so far, as the integration decides:
 // the better bull bed first; outside the bull, or by distance if the players
-// want, the closer dart. Darts the board did not measure stay tied.
+// want, the closer dart. A dart the board did not measure stays tied inside the bull and
+// loses outside it, and darts beside the board always throw again.
 export function bullOffLeaders(bullOff) {
   const thrown = bullOff.throws.filter((item) => item.hit);
   const rank = (item) => BULL_RANKS[item.hit] ?? 0;
-  const best = Math.max(0, ...thrown.map(rank));
+  const best = Math.max(-1, ...thrown.map(rank));
   const leaders = thrown.filter((item) => rank(item) === best);
-  const measured = leaders.every((item) => item.distance !== null);
-  if (leaders.length < 2 || (best && !bullOff.byDistance) || !measured) return leaders.map((item) => item.player);
-  const nearest = Math.min(...leaders.map((item) => item.distance));
-  return leaders.filter((item) => item.distance === nearest).map((item) => item.player);
+  const measured = leaders.filter((item) => item.distance !== null);
+  const enough = best > 0 ? bullOff.byDistance && measured.length === leaders.length : best === 0 && measured.length > 0;
+  if (!enough) return leaders.map((item) => item.player);
+  const nearest = Math.min(...measured.map((item) => item.distance));
+  return measured.filter((item) => item.distance === nearest).map((item) => item.player);
 }
 
 // Beds of a target: a number, any double (with the bull) or treble, the
@@ -457,9 +608,11 @@ export function targetBeds(target) {
 export const checksOut = (party) => CHECKOUT_DRILLS.includes(party.kind) && !party.playoff;
 
 // Beds to aim at in a party game: a number, any double or treble, the bull, or
-// the doubles a killer hunts.
+// the doubles a killer hunts; and only its own bed while the bot throws.
 export function partyBeds(party) {
   if (!party || party.won || party.winner !== null || party.needsPlayers) return [];
+  if (party.bot?.aim) return hitBeds(party.bot.aim);
+  if (pointsDecide(party)) return [];
   if (checksOut(party)) return party.checkedOut ? [] : hitBeds(party.route[0] ?? party.setup?.route[0] ?? "");
   if (party.kind === "killer") {
     if (party.phase === "choose") return [];
@@ -503,6 +656,50 @@ export function planView(state) {
   };
 }
 
+// What tells how good a step was: the darts to the end of its game, the fewer the better, or its
+// hits, checkouts or points.
+const STEP_UNITS = ["darts", "hits", "successes", "score"];
+
+// What the last training plan brought, until the next game, plan or dart: each step with the best
+// before it, which it has none of the first time.
+export function planResultView(state) {
+  const result = state?.attributes?.plan_result;
+  const steps = (Array.isArray(result?.results) ? result.results : []).filter(
+    (step) => DRILLS.includes(step?.drill) && STEP_UNITS.includes(step.unit)
+  );
+  if (!named(result?.plan) || !steps.length) return null;
+  const minutes = finite(result.minutes) ?? 0;
+  return {
+    key: result.plan,
+    name: String(result.name),
+    player: named(result.player),
+    completed: result.completed === true,
+    count: finite(result.steps) ?? steps.length,
+    darts: finite(result.darts) ?? 0,
+    minutes: minutes > 0 ? minutes : null,
+    streak: finite(result.streak) ?? 0,
+    ended: String(result.ended),
+    steps: steps.map((step) => {
+      const [value, best] = [finite(step.value) ?? 0, finite(step.best)];
+      const [skipped, stopped] = [step.skipped === true, step.stopped === true];
+      return {
+        drill: step.drill,
+        unit: step.unit,
+        value,
+        attempts: finite(step.attempts),
+        best,
+        boardBest: step.board_best === true,
+        newBest: step.new_best === true,
+        first: step.first === true,
+        darts: finite(step.darts) ?? 0,
+        hitRate: finite(step.hit_rate),
+        skipped,
+        stopped,
+      };
+    }),
+  };
+}
+
 // The plans that the idle screen can offer, the first choice first: the training for the
 // weakest skill of whoever practised alone last, where one is behind the others, and the
 // plan of the day.
@@ -538,8 +735,8 @@ export function planOffers(state) {
 export function gameView(stateOf) {
   const view = gameOnBoard(stateOf);
   if (view.mode === "idle") return view;
-  const { match, fresh } = stateOf("practice")?.attributes ?? {};
-  return { ...view, match: finite(match), fresh: fresh === true };
+  const { match, fresh, worth } = stateOf("practice")?.attributes ?? {};
+  return { ...view, match: finite(match), fresh: fresh === true, worth: worthView(worth) };
 }
 
 function gameOnBoard(stateOf) {
@@ -582,10 +779,38 @@ export const over = (game) => game.winner !== null || game.draw === true;
 export const upScore = (game) =>
   game.scores?.find((score) => score.player === game.player) ?? { player: game.player, name: game.name };
 
-// Players without a name are numbered in a match; alone, nobody needs a name.
-// The bot is the bot.
+// The bot as every screen writes it: Alex (Bot), so that nobody takes it for a player. Together
+// that is never longer than the name of a player, so what is cut is always the first name.
+export function botTitle(t, name) {
+  if (!name) return t("bot");
+  const tag = ` (${t("bot")})`;
+  const letters = Array.from(name);
+  const room = LOBBY_LIMITS.name - tag.length;
+  return (letters.length > room ? `${letters.slice(0, room - 1).join("").trimEnd()}…` : name) + tag;
+}
+
+// Players without a name are numbered in a match, by the seat that they began it in; alone,
+// nobody needs a name.
 export const playerName = (ui, score, match) =>
-  score.bot ? ui.t("bot") : score.name || (match ? `${ui.t("score_player")} ${score.player}` : "");
+  score.bot ? botTitle(ui.t, score.botName) : score.name || (match ? `${ui.t("score_player")} ${score.place ?? score.player}` : "");
+
+// The name as HTML: where a narrow screen cuts it, "(Bot)" stays.
+export function nameHtml(ui, score, match) {
+  const name = playerName(ui, score, match);
+  if (!score.bot || !score.botName) return escapeHtml(name);
+  const cut = name.lastIndexOf(" (");
+  return `<span class="bot-name"><span>${escapeHtml(name.slice(0, cut))}</span> <span>${escapeHtml(name.slice(cut + 1))}</span></span>`;
+}
+
+// The title of X01: whoever plays with others plays 501, and alone it is practice.
+export const x01Title = (t, { game, scores }) =>
+  [scores.length > 1 && game ? "" : t("practice"), game].filter(Boolean).join(" ");
+
+// Whom the bot goes for with its next darts, in Killer and in Gotcha; nothing for anybody else.
+export const botHunts = (party, ui) => {
+  const prey = party.scores.find((score) => score.player === party.bot?.after);
+  return prey ? fill(ui.t("bot_after"), { name: playerName(ui, prey, true) }) : "";
+};
 
 // The Cricket game as players call it: Cricket, Cut-Throat Cricket, Tactics.
 export const cricketTitle = (t, kind) => t(kind === "cricket" ? "cricket" : `cricket_${kind}`);

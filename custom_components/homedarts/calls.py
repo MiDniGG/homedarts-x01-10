@@ -24,6 +24,7 @@ from homeassistant.helpers.translation import async_get_translations
 
 from .coach import Form
 from .const import DOMAIN, LANGUAGES
+from .spelling import spelled
 
 # How a language writes the decimals of an average or a rate: 54.2 or 54,2.
 DECIMAL_MARKS = {"en": ".", "de": ",", "es": ",", "fr": ",", "nl": ","}
@@ -94,9 +95,12 @@ class Caller:
         attributes: Mapping[str, Any],
         form: tuple[str, Form] | None = None,
     ) -> dict[str, str]:
-        """The words a board event brings for the blueprints: its `call`, or
-        the `title` and `summary` of the weekly report, which ends with the form of
-        whoever practised alone in the week; none for the others."""
+        """The words a board event brings for the blueprints: its `call`, with `spoken`
+        where an engine reads the English words in it wrong, or the `title` and `summary`
+        of the weekly report, which ends with the form of whoever practised alone in the
+        week; none for the others. The `call` says "the bot", as its name changes with
+        every match and an engine that costs something says each sentence anew: what an
+        engine says with the name is in `named`."""
         if not self.say:
             return {}
         try:
@@ -105,13 +109,22 @@ class Caller:
                     "title": self.say["report_title"],
                     "summary": self._with_form(self.summary(attributes), form),
                 }
-            call = self.call(kind, attributes)
+            call = self.call(kind, {**attributes, "bot_name": None})
+            named = self.call(kind, attributes)
         except (KeyError, IndexError, ValueError) as error:
             # A broken translation must not stop the games: the event comes
             # without words, and the blueprints say their own.
             self._broken(f"the {kind} event", error)
             return {}
-        return {} if call is None else {"call": call}
+        if call is None or named is None:
+            return {}
+        # What an engine has to be given for it, where that isn't the same.
+        spoken = spelled(call, self.language)
+        return {
+            "call": call,
+            **({} if spoken == call else {"spoken": spoken}),
+            **({} if named == call else {"named": spelled(named, self.language)}),
+        }
 
     def _broken(self, what: str, error: Exception) -> None:
         """Log once that a message of the language fails to format."""
@@ -167,14 +180,15 @@ class Caller:
         return None
 
     def _who(self, attributes: Mapping[str, Any]) -> str:
-        """The player as the callers name them: the bot, their name, their seat
-        in a match without names, or nobody when they play alone."""
+        """The player as the callers name them: their name, also that of the bot,
+        their number in a match without names, or nobody when they play alone."""
         if attributes.get("bot"):
-            return self.say["caller_bot"]
+            return str(attributes.get("bot_name") or self.say["caller_bot"])
         if name := attributes.get("name"):
             return str(name)
         if _number(attributes.get("players")) > 1:
-            number = _number(attributes.get("player")) or 1
+            place = _number(attributes.get("place"))
+            number = place or _number(attributes.get("player")) or 1
             return self.say["voice_player"].format(number=number)
         return ""
 
@@ -196,6 +210,8 @@ class Caller:
         throws in a match."""
         who = self._who(attributes)
         if attributes.get("bull_off"):
+            if attributes.get("thrown"):
+                return ""
             return self.say["caller_bull_off_turn"].format(name=who)
         remaining = attributes.get("remaining")
         if attributes.get("checkout"):

@@ -7,19 +7,25 @@
  * card (show/stage.js), which asks celebrate() for it.
  */
 
-import { changeOf, changesTo, lastTold } from "./change.js";
+import { calmChange, changeOf, changesTo, lastTold } from "./change.js";
 import { paint, readColors, schemeOf } from "./colors.js";
+import { Pages } from "./pages.js";
 import { helpers, helpersWith, livingHelpers, SILENT } from "./helpers.js";
 import { Html, render } from "./html.js";
 import { CALM_CSS, filmOf, momentOf } from "./moment.js";
+import { movesAlone, pictureHtml, pictureKind, picturesIn } from "./picture.js";
 import { settingsOf } from "./settings.js";
-import { skinState } from "./state.js";
+import { planState, skinState } from "./state.js";
 
 // The entities of the board come one by one: after this many milliseconds, one of the two
 // that tell a dart comes alone.
 const APART = 60;
 // So often in a minute a scene begins anew that lost its WebGL context.
 const MOST_RENEWED = 3;
+// So long the line stays that says why the standard look shows, in milliseconds.
+const TOLD = 20000;
+// Where a page notes that loading it again didn't bring the skin, so that it doesn't offer it for ever.
+const LOADED_AGAIN = "homedarts-look-loaded-again";
 // A drawing that takes longer is worth a word to the author.
 const SLOW = 100;
 
@@ -64,16 +70,25 @@ export class Look {
     // last of the game, whatever shows.
     this.middle = null;
     this.said = null;
-    // The colors where no scene shows a game, see colorless().
+    // The colors where no scene shows a game, see colorless(), and whether the card wears any.
     this.plain = null;
+    this.colored = false;
     // The sounds that a scene asked for before the show was there.
     this.early = [];
     // When the scene began anew, as it had lost its WebGL context.
     this.renewed = [];
     // The state for which the scene had nothing, or failed.
     this.refused = null;
-    // The drawing that is due, with the next frame or after a while.
+    // The drawing that is due, with the next frame or after a while, as where half a dart waits for
+    // the other half.
     this.frame = this.timer = null;
+    this.halved = false;
+    // The games whose picture of the skin didn't load.
+    this.unseen = new Set();
+    this.pages = new Pages(this);
+    // The search for a skin that the page doesn't have, and the line about it that shows.
+    this.search = null;
+    this.line = null;
     this.forget();
   }
 
@@ -86,6 +101,12 @@ export class Look {
 
   get skin() {
     return this.registry.off ? undefined : this.registry.known.get(this.id);
+  }
+
+  // How many milliseconds the card still waits for the skin with its parts, before it goes on without.
+  get coming() {
+    const { registry, skin, until } = this;
+    return registry.off || skin?.parts || skin?.trouble ? 0 : Math.max(until - Date.now(), 0);
   }
 
   // What the card asks for ------------------------------------------------------------------
@@ -107,6 +128,81 @@ export class Look {
       this.later();
     } else this.show();
     this.prepare();
+    if (!skin) this.find();
+    this.tell();
+    // A card that isn't on the page has none over it.
+    if (this.host.isConnected) this.pages.draw(skin, skin?.parts?.pages ? this.stateNow() : null);
+  }
+
+  // The state of the game, whatever the card shows of it; null without one.
+  stateNow() {
+    if (!this.said || !this.host._state("practice")) return null;
+    return skinState(this.card, this.input(this.said))?.state ?? null;
+  }
+
+  // The skin may be on its way with the page, or was installed on another device since the page is
+  // open: a moment later the page looks for it.
+  find() {
+    const { host, id, registry, until } = this;
+    if (registry.off || this.search !== null) return;
+    this.search = setTimeout(() => {
+      this.search = null;
+      registry.seek(id, host._hass);
+    }, Math.max(until - Date.now(), 0));
+  }
+
+  // Why the card shows the standard look in place of this one; null where it doesn't, or nobody knows yet.
+  get trouble() {
+    const { id, middle, registry, skin } = this;
+    if (registry.off) return null;
+    if (!skin) return registry.sought.get(id)?.trouble ?? null;
+    if (skin.trouble) return skin.trouble;
+    return middle && !this.stage && skin.failures.has(kindOf(middle)) ? "failed" : null;
+  }
+
+  // What somebody sees of this look now, for the page where they try it: "drawn", or why it isn't:
+  // the trouble, "loading" while it is on its way, "standard" where it leaves a game to that, or null
+  // while the card has no game to show, such as without its board.
+  get fate() {
+    const { middle, plain, registry, shown, skin, trouble } = this;
+    if (trouble) return trouble;
+    if (registry.off) return "standard";
+    if (!skin?.parts) return "loading";
+    if (!middle) return null;
+    if (shown) return "drawn";
+    if (skin.parts.scenes?.[middle.scene]) return this.refused === null ? "loading" : "standard";
+    // One that brings colors alone shows them, unless none of them came.
+    if (this.colored) return "drawn";
+    return plain?.skin === skin && plain.failed ? "failed" : "standard";
+  }
+
+  // One quiet line below the header says so, once for each page and never in the middle of a visit. A
+  // skin that is there and didn't come may come with a new page: that is offered between the visits, as
+  // long as it holds.
+  tell() {
+    const { card, host, id, registry, trouble } = this;
+    const el = host._el.look;
+    const key = trouble && `${id} ${trouble}`;
+    if (this.line && this.line.key !== key) this.hush();
+    const visit = card.visitThrows(host._state("visit")).length > 0;
+    if (this.line?.offers) el.hidden = visit;
+    if (this.line || !key || visit || host.preview || registry.told.has(key)) return;
+    registry.told.add(key);
+    const t = (name) => host._t(name);
+    const look = card.fill(t(`look_${trouble === "unloaded" ? "loading" : trouble}`), { name: registry.nameOf(id, card.language(host._hass)) });
+    const offers = ["unloaded", "loading"].includes(trouble) && !card.onCast() && !loadedAgain.has(key);
+    this.line = { key, offers, over: offers ? null : setTimeout(() => this.hush(), TOLD) };
+    el.textContent = card.fill(t("look_instead"), { look });
+    if (offers) el.append(" ", againButton(t("look_again"), key));
+    el.hidden = false;
+  }
+
+  // An offer that nobody took comes again with the next scoreboard of the page.
+  hush() {
+    if (this.line?.offers) this.registry.told.delete(this.line.key);
+    clearTimeout(this.line?.over);
+    this.line = null;
+    this.host._el.look.hidden = true;
   }
 
   // The scene goes with the page that the card was on: Home Assistant keeps the cards of a
@@ -115,6 +211,7 @@ export class Look {
     window.cancelAnimationFrame(this.frame);
     clearTimeout(this.timer);
     this.frame = this.timer = null;
+    this.halved = false;
     this.resized?.disconnect();
     this.leave();
     this.stage?.remove();
@@ -128,7 +225,11 @@ export class Look {
 
   // The card gets another look, or leaves the page.
   off() {
+    this.pages.end();
     this.end();
+    clearTimeout(this.search);
+    this.search = null;
+    this.hush();
     this.wear(null, null);
     this.showtime.from(null);
     this.registry.looks.delete(this);
@@ -137,6 +238,7 @@ export class Look {
   // The card was away from the page or from Home Assistant: what comes next is no news.
   away() {
     this.shown = this.seen = null;
+    this.unseen.clear();
     this.registry.again(this.skin);
   }
 
@@ -145,8 +247,12 @@ export class Look {
     if (id !== this.id) return;
     // What the one before couldn't draw, this one may.
     this.refused = null;
+    this.unseen.clear();
+    this.pages.end();
     this.end();
     this.host._update();
+    // What the card had no reason to draw anew.
+    for (const one of picturesIn(this.host.shadowRoot)) one.draw();
   }
 
   // One drawing for all that changes until the next frame. A page that nobody sees has none.
@@ -155,14 +261,35 @@ export class Look {
       window.cancelAnimationFrame(this.frame);
       this.frame = null;
     }
+    // The other half of a dart is there: nothing to wait for any more.
+    if (this.halved && !this.half()) {
+      clearTimeout(this.timer);
+      this.timer = null;
+      this.halved = false;
+    }
     if (!this.middle || this.frame !== null || this.timer !== null) return;
-    const draw = () => {
-      this.frame = this.timer = null;
-      if (this.half()) this.timer = setTimeout(() => this.settle(), APART);
-      else this.show();
-    };
-    if (document.hidden) this.timer = setTimeout(draw);
-    else this.frame = window.requestAnimationFrame(draw);
+    if (document.hidden) this.timer = setTimeout(() => this.turn());
+    else this.frame = window.requestAnimationFrame(() => this.turn());
+  }
+
+  turn() {
+    this.frame = this.timer = null;
+    this.halved = this.half();
+    if (this.halved) this.timer = setTimeout(() => this.settle(), APART);
+    else this.show();
+  }
+
+  // A scene that draws itself asked for its frame long ago, and so before this drawing did: without
+  // this, each of its pictures would be of the state before.
+  flush() {
+    if (this.frame === null) return;
+    window.cancelAnimationFrame(this.frame);
+    this.turn();
+  }
+
+  // Whether the scene has yet to draw what is new; on a second screen, none is to be seen.
+  get due() {
+    return Boolean(this.stage) && !this.showtime.only && (this.frame !== null || this.timer !== null);
   }
 
   // A dart changes the game and the visit. One of them alone is half a dart, unless the other
@@ -174,6 +301,7 @@ export class Look {
 
   settle() {
     this.timer = null;
+    this.halved = false;
     this.show();
   }
 
@@ -188,7 +316,7 @@ export class Look {
   dress(skin) {
     const colors = skin?.parts?.colors;
     if (typeof colors !== "function") this.wear(skin, colors);
-    else if (!this.middle || !skin.parts.scenes?.game) this.wear(skin, this.colorless(skin));
+    else if (this.middle?.scene !== "game" || !skin.parts.scenes?.game) this.wear(skin, this.colorless(skin));
     else if (!this.scheme) this.wear(skin, null);
   }
 
@@ -199,10 +327,11 @@ export class Look {
     // Asked once for all that they can follow: a clock draws the card every second.
     const text = JSON.stringify([ui.language, ui.motion, this.dark]);
     if (this.plain?.skin === skin && this.plain.text === text) return this.plain.colors;
-    this.plain = { skin, text, colors: null };
+    this.plain = { skin, text, colors: null, failed: false };
     try {
       this.plain.colors = this.registry.guarded(skin, () => this.asked(skin.parts.colors, null, ui));
     } catch (error) {
+      this.plain.failed = true;
       this.registry.hint(skin, `colors failed without a game, where state is null (${error?.message ?? error})`);
     }
     return this.plain.colors;
@@ -219,20 +348,68 @@ export class Look {
   }
 
   get dark() {
-    return this.host._hass.themes?.darkMode ?? window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return this.card.onDark(this.host) ?? this.host._hass.themes?.darkMode ?? window.matchMedia("(prefers-color-scheme: dark)").matches;
   }
 
   wear(skin, colors) {
     const read = readColors(colors, this.color, (text) => this.registry.hint(skin, text));
+    this.colored = Object.keys(read.properties).length > 0;
     const { dark } = this;
     const { themes } = this.host._hass;
     const worn = JSON.stringify([read, dark]);
     if (worn === this.worn && themes === this.themes) return;
-    Object.assign(this, { worn, themes, scheme: schemeOf(this.host, read, dark) });
+    Object.assign(this, { worn, themes, scheme: schemeOf(read, dark, (value) => this.card.brightness(this.host, value)) });
     paint(this.host, read, this.scheme);
   }
 
   color = (value) => this.card.cssColor(value, null);
+
+  // The place of the picture that the skin has for a game of the new game screen; null where ours shows.
+  pictureHtml(game) {
+    return this.skin?.pictures?.has(game) && !this.unseen.has(game) ? pictureHtml(game, "game-picture").html : null;
+  }
+
+  // The addresses of it, see picture.js; null without one. `loose` says that the still one may move by itself.
+  picture(game) {
+    const { registry, skin } = this;
+    const files = skin?.pictures?.get(game);
+    if (!files || this.unseen.has(game)) return null;
+    const { still, moving, film } = files;
+    try {
+      return { still: registry.address(skin, still), moving: moving && registry.address(skin, moving), film, loose: pictureKind(still) !== "svg" };
+    } catch (error) {
+      registry.hint(skin, `the picture of ${game} can't be used: ${error.message}`);
+      return null;
+    }
+  }
+
+  // Whether the still one moves by itself, for the check of a skin: null where nobody can say.
+  movesAlone(address) {
+    return movesAlone(address);
+  }
+
+  // It didn't load, so ours shows in its place until the skin or the card comes back.
+  lost(game) {
+    this.unseen.add(game);
+    this.registry.complain(this.skin, `didn't load the picture of ${game}`);
+  }
+
+  // The moving one didn't, so the still one stays.
+  stays(game) {
+    this.registry.complain(this.skin, `didn't load the moving picture of ${game}`);
+  }
+
+  // Whether the pictures of the games may move: not where the show is light or was too slow for the
+  // device, and not below a big moment.
+  get moves() {
+    const { plain, show } = this.showtime;
+    return !plain && !show?.slow && !show?.stage.playing;
+  }
+
+  // Whether our pictures take the accent of the skin.
+  get tinted() {
+    return this.host._el.board.classList.contains("tinted");
+  }
 
   // The place of the scene, with the words of the card beside it for a screen reader, as a
   // scene is a picture, and below it the buttons that belong to the card.
@@ -295,7 +472,7 @@ export class Look {
   // device wants it light, and not before the skin has what it needs.
   get effects() {
     const { show } = this.showtime;
-    return this.skin?.ready && show && !show.light && !show.slow ? "full" : "light";
+    return this.skin?.ready && show && !show.light && !show.slow && this.registry.graphics ? "full" : "light";
   }
 
   // Tells the card whether the skin has moments of its own.
@@ -311,9 +488,10 @@ export class Look {
     const { skin, showtime } = this;
     const { source, show } = showtime;
     if (show) for (const begin of this.early.splice(0)) begin(show);
-    const drawn = this.middle && (this.shown || !skin?.parts?.scenes?.game);
-    if (source !== this || !drawn || !show || show.light || show.slow || this.host.preview) return;
-    this.registry.prepare(skin, this.helpers(skin), (sound) => show.sounds.ahead(sound));
+    // A second screen shows no scene to wait for.
+    const drawn = this.middle && (this.shown || showtime.only || !skin?.parts?.scenes?.game);
+    if (source !== this || !drawn || !show || show.light || show.slow || this.host.preview || !this.registry.graphics) return;
+    this.registry.prepare(skin, this.helpers(skin), (sound) => showtime.sounds && show.sounds.ahead(sound));
   }
 
   // What the skin has for a fact of the game, asked for by the stage, `light` once the full one
@@ -352,11 +530,13 @@ export class Look {
     }
   };
 
-  // The sounds of a scene: each of them once at a time, and all of them end with it. So a scene can
-  // ask for one with every update.
+  // The sounds of a scene: each of them once at a time, and all of them end with it. What goes round
+  // and round goes on, so a scene can ask for it with every update. Any other one begins anew, as
+  // with a dart that lands right behind the last one.
   play(skin, sounds, name, options) {
     const before = sounds.get(name);
-    if (before && !before.ended) return before;
+    if (before?.loop && !before.ended) return before;
+    before?.stop();
     const data = this.registry.sound(skin, name);
     const { show } = this.showtime;
     const begin = (one) => one.play(data, { ...options, key: `scene ${skin.id} ${name}` });
@@ -370,6 +550,7 @@ export class Look {
     let real = null;
     let loud = null;
     const late = {
+      loop: true,
       get ended() {
         return real ? real.ended : late.over === true;
       },
@@ -395,6 +576,7 @@ export class Look {
   standard() {
     this.end();
     this.middle.standard();
+    this.tell();
   }
 
   // The middle stays empty for a skin that is on its way, as the standard look would only
@@ -411,8 +593,8 @@ export class Look {
     const { skin, middle, registry } = this;
     this.dress(skin);
     if (!skin ? !registry.off : !skin.parts && !skin.trouble) return this.wait();
-    const scene = skin?.trouble ? undefined : skin?.parts.scenes?.game;
-    const kind = kindOf(middle.data.view);
+    const scene = skin?.trouble ? undefined : skin?.parts.scenes?.[middle.scene];
+    const kind = kindOf(middle);
     if (!scene || registry.gaveUp(skin, kind)) return this.standard();
     if (!this.host.isConnected) return middle.empty();
     if (!this.size) this.build(skin);
@@ -444,34 +626,57 @@ export class Look {
     if (took > SLOW) registry.hint(skin, `a drawing of ${kind} took ${took} ms, above ${SLOW} a dart feels late`);
   }
 
-  // What the state is made of.
+  // What the state is made of: what the practice game says, without the tricks that nobody wants
+  // on this scoreboard, also not among those of the evening.
+  get attributes() {
+    const { attributes } = this.host._state("practice");
+    const { moments: facts = [], evening } = attributes;
+    const wanted = (trick) => this.showtime.wants({ ...trick, type: "trick" });
+    return {
+      ...attributes,
+      moments: facts.filter((fact) => this.showtime.wants(fact)),
+      evening: { ...evening, tricks: (evening?.tricks ?? []).filter(wanted) },
+    };
+  }
+
   input(said = this.middle) {
-    const { card, host, size } = this;
+    const { card, host } = this;
     const { data, ui, pad } = said;
     const { plan } = data.view;
     return {
       view: data.view,
-      attributes: host._state("practice").attributes,
+      attributes: this.attributes,
       throws: card.visitThrows(host._state("visit")).slice(0, 3),
       ui: { ...ui, fill: card.fill },
       planName: plan ? card.planName(plan, ui) : null,
       tournament: data.label,
       board: { name: host._deviceName(), status: host._status()[0], byHand: host._manualBoard() },
-      room: {
-        width: 0,
-        height: 0,
-        ...size,
-        keypad: pad ? (pad.board ? "board" : "keys") : null,
-        screen: card.onCast() ? "cast" : host._fullscreen ? "full" : "card",
-        preview: host.preview,
-      },
+      room: this.place(pad),
+    };
+  }
+
+  place(pad) {
+    const { card, host, size } = this;
+    return {
+      width: 0,
+      height: 0,
+      ...size,
+      keypad: pad ? (pad.board ? "board" : "keys") : null,
+      screen: card.onCast() ? "cast" : host._fullscreen ? "full" : "card",
+      preview: host.preview,
     };
   }
 
   // The state now. A shape that follows it gives the scene another size, which is part of it.
   make(skin, ui) {
-    const made = skinState(this.card, this.input());
     const { shape } = skin.parts;
+    const { scene, data } = this.middle;
+    if (scene === "planResult") {
+      // A shape that follows the game has none to follow.
+      if (this.stage && typeof shape === "function") this.shape(null);
+      return { state: planState(this.card, { ...data, ui: this.middle.ui, room: this.place(null) }), told: [] };
+    }
+    const made = skinState(this.card, this.input());
     if (!made || typeof shape !== "function") return made;
     if (!this.stage) this.build(skin);
     const { width, height } = this.size;
@@ -487,7 +692,8 @@ export class Look {
   // Draws a state, or says that this game looks standard.
   scene(skin, scene, { state, told }, ui, text) {
     const { colors } = skin.parts;
-    if (typeof colors === "function") this.wear(skin, this.asked(colors, state, ui));
+    const game = state.scene === "game";
+    if (game && typeof colors === "function") this.wear(skin, this.asked(colors, state, ui));
     const drawing = scene(state, ui);
     if (drawing === null) return false;
     if (!(drawing instanceof Html) && typeof drawing?.mount !== "function") throw new TypeError(nonsense(drawing));
@@ -503,11 +709,17 @@ export class Look {
     } else {
       const fresh = this.living?.scene !== drawing;
       if (fresh) this.mount(skin, drawing, state, ui);
-      const still = ui.motion === "reduced" || document.hidden;
+      // Nobody saw what happens while it is scrolled away: it is there at once, as after a pause.
+      const { eye } = this.living;
+      const still = ui.motion === "reduced" || document.hidden || eye.away;
       const known = fresh ? null : before;
-      const steps = changesTo(known, state, { told, seen: this.seen, settings: facts !== shown?.facts, still });
+      const settings = facts !== shown?.facts;
+      const steps = game
+        ? changesTo(known, state, { told, seen: this.seen, settings, still })
+        : [{ state, change: calmChange(known, state, settings) }];
       this.living.drawn = false;
       for (const step of steps) this.living.live.update(step.state, step.change, this.living.ui);
+      if (eye.away) eye.once();
     }
     this.seen = lastTold(told);
     return true;
@@ -524,7 +736,10 @@ export class Look {
     this.enter();
     const ended = new AbortController();
     const sounds = new Map();
-    const living = { scene, ended, sounds, live: null };
+    // Whether it is scrolled away, and a way to one picture there, see livingHelpers().
+    const eye = { away: false, flush: () => this.flush() };
+    const living = { scene, ended, sounds, eye, live: null };
+    const kind = kindOf(this.middle);
     this.living = living;
     const run = (action) => {
       try {
@@ -533,14 +748,14 @@ export class Look {
         living.drawn = true;
         return this.registry.guarded(skin, action);
       } catch (error) {
-        this.registry.failed(skin, state.game.kind, error);
+        this.registry.failed(skin, kind, error);
         this.refused = this.shown.text;
         this.standard();
         return false;
       }
     };
     const play = (name, options) => this.play(skin, sounds, name, options);
-    living.ui = livingHelpers(ui, this.room, ended.signal, run, { play });
+    living.ui = livingHelpers(ui, this.room, ended.signal, run, { play, scene: eye });
     // A browser has few WebGL contexts and takes the oldest one away for a new one: a scene that
     // lost its own begins anew. One that loses it again and again gives it back itself, or sits on
     // a graphics card that can't: without its picture it makes room for the standard look then, and
@@ -608,13 +823,44 @@ export class Look {
   }
 }
 
+// What this page, or the one before it in this tab, has loaded again for.
+const loadedAgain = {
+  has(key) {
+    try {
+      return window.sessionStorage.getItem(LOADED_AGAIN) === key;
+    } catch {
+      return false;
+    }
+  },
+  add(key) {
+    try {
+      window.sessionStorage.setItem(LOADED_AGAIN, key);
+    } catch {
+      // A browser that keeps nothing for this page offers it again.
+    }
+  },
+};
+
+function againButton(words, key) {
+  const button = Object.assign(document.createElement("button"), { type: "button", className: "look-again", textContent: words });
+  button.addEventListener("click", () => {
+    loadedAgain.add(key);
+    window.location.reload();
+  });
+  return button;
+}
+
 // The clip of a highlight as an event for a skin, where its player is one of this game.
 function highlightOf({ id, seat, points, checkout, label, film }, made) {
   const player = made?.state.game.players.find((one) => one.seat === seat);
   return player && Object.freeze({ id, type: "highlight", player, points, checkout, label, film });
 }
 
-const kindOf = ({ drill, bullOff, cricket, party }) => (bullOff ? "bull_off" : ((drill ?? cricket ?? party)?.kind ?? "x01"));
+function kindOf({ scene, data }) {
+  const { drill, bullOff, cricket, party } = data.view;
+  if (scene !== "game") return scene;
+  return bullOff ? "bull_off" : ((drill ?? cricket ?? party)?.kind ?? "x01");
+}
 
 // What to do about something that a scene must not return.
 function nonsense(drawing) {

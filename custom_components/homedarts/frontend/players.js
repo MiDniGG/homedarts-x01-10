@@ -6,9 +6,10 @@ import { lastOf } from "./older-browsers.js";
 import { escapeHtml, fill } from "./texts.js";
 import { fmt, GOLD } from "./board.js";
 import { avatarHtml, finite, named } from "./entities.js";
+import { dressButton } from "./dresser.js";
 import { cueHtml } from "./styles.js";
 import { spreadView } from "./training.js";
-import { gameName } from "./games.js";
+import { botOf, botTitle, gameName, playerName } from "./games.js";
 import { summaryOf, summaryTable } from "./game-panels.js";
 
 // Personal bests --------------------------------------------------------------
@@ -54,20 +55,37 @@ export function bestsView(bests, streak) {
   return records;
 }
 
+// The value of a record in the words of its kind.
+function recordValue({ kind, value }, { t, format }) {
+  if (kind === "mpr") return format(value, 2);
+  if (kind === "average") return format(value, 1);
+  if (kind === "count") return format(value, 0);
+  const key = { darts: "unit_darts", points: "unit_points" }[kind] ?? (value === 1 ? "unit_day" : "unit_days");
+  return fill(t(key), { value: format(value, 0) });
+}
+
+// The best that a visit or a leg has just set, in one line: of several, the checkout before the
+// darts of the leg and the visit. The words name the board, as the best before can be somebody else's.
+export function newBestHtml(bests, ui) {
+  const { t } = ui;
+  const of = (key) => bests.find(({ record }) => record === key);
+  const { record, value, previous } = of("highest_checkout") ?? bests.find((best) => best !== of("highest_visit")) ?? bests[0];
+  const [, game] = /^fewest_darts_(\d+)$/.exec(record) ?? [];
+  const [, name, kind] = RECORD_ORDER.find(([key]) => key === (game ? "fewest_darts" : record));
+  const [now, before] = [value, previous].map((one) => recordValue({ kind, value: one }, ui));
+  return (
+    `<b>${escapeHtml(t("best_new"))}</b> ${escapeHtml(fill(t(name), { game }))} <b>${escapeHtml(now)}</b>` +
+    ` <span>${escapeHtml(fill(t("best_before"), { value: before }))}</span>`
+  );
+}
+
 export function bestsHtml(records, ui) {
-  const { t, format } = ui;
-  const shown = (record) => {
-    if (record.kind === "mpr") return format(record.value, 2);
-    if (record.kind === "average") return format(record.value, 1);
-    if (record.kind === "count") return format(record.value, 0);
-    const key = { darts: "unit_darts", points: "unit_points" }[record.kind] ?? (record.value === 1 ? "unit_day" : "unit_days");
-    return fill(t(key), { value: format(record.value, 0) });
-  };
+  const { t } = ui;
   return records
     .map(
       (record) =>
         `<div><dt>${escapeHtml(fill(t(record.name), { game: record.game }))}</dt>` +
-        `<dd data-record="${escapeHtml(record.record)}">${escapeHtml(shown(record))}</dd></div>`
+        `<dd data-record="${escapeHtml(record.record)}">${escapeHtml(recordValue(record, ui))}</dd></div>`
     )
     .join("");
 }
@@ -80,6 +98,7 @@ export function playersView(profiles, lastMatch) {
     .filter((player) => player && named(player.name))
     .map((player) => ({
       name: player.name,
+      dart: player.dart,
       legsPlayed: finite(player.legs_played) ?? 0,
       legsWon: finite(player.legs_won) ?? 0,
       matchesPlayed: finite(player.matches_played) ?? 0,
@@ -158,6 +177,11 @@ export const MANAGE_ACTIONS = {
 };
 const MANAGE_LABELS = { rename: "manage_rename", merge: "manage_merge", delete: "manage_delete" };
 
+// The small dart beside the name, which opens its editor: for everybody, not only administrators.
+const profileDart = (player, ui) =>
+  player.dart &&
+  dressButton(player.dart, fill(ui.t("dress"), { name: player.name }), `data-dress="${escapeHtml(player.name)}" data-focus="${escapeHtml(`dress:${player.name}`)}"`);
+
 // The button that opens the menu of a profile, and the menu while it is open: Merge into
 // only where there is another profile to merge into.
 function manageHtml(name, ui, others) {
@@ -207,7 +231,7 @@ function compareHtml(view, ui) {
   const legs = [...new Set(players.flatMap((player) => player.fewestDarts.map((best) => best.game)))].sort((a, b) => a - b);
   const heads = players.map(
     (player) =>
-      `<th scope="col" class="profile"><div class="profile-name">${avatarHtml(ui.avatar?.(player.name))}` +
+      `<th scope="col" class="profile"><div class="profile-name">${avatarHtml(ui.avatar?.(player.name))}${profileDart(player, ui) ?? ""}` +
       `<span>${escapeHtml(player.name)}</span>${ui.manage ? manageHtml(player.name, ui, true) : ""}</div></th>`
   );
   return (
@@ -256,7 +280,7 @@ export function playersHtml(view, ui) {
         ]),
       ];
       return (
-        `<div class="profile"><div class="profile-name">${avatarHtml(ui.avatar?.(player.name))}` +
+        `<div class="profile"><div class="profile-name">${avatarHtml(ui.avatar?.(player.name))}${profileDart(player, ui) ?? ""}` +
         `<span>${escapeHtml(player.name)}</span>${ui.manage ? manageHtml(player.name, ui, view.players.length > 1) : ""}</div>` +
         `<div class="muted">${escapeHtml(
           `${t("profile_legs")} ${player.legsWon}/${player.legsPlayed} · ` +
@@ -282,6 +306,63 @@ export function playersHtml(view, ui) {
   return { players: compared(view) ? compareHtml(view, ui) : tiles(), headToHead, matches: matchesHtml(view, ui) };
 }
 
+// The evening -----------------------------------------------------------------
+
+// An evening is over once nobody has thrown for so long, in milliseconds, as evening.py has it.
+const QUIET = 6 * 3600000;
+
+// What the evening at the board has brought so far (evening.py), with whoever has won most first;
+// null as long as nobody has played against anybody. `left` is how long it goes on without a dart.
+export function eveningView(practice) {
+  const { bot: plays, evening } = practice?.attributes ?? {};
+  const { last, legs, matches, players, leaders } = evening ?? {};
+  if (!Array.isArray(players) || !players.length || (players.length < 2 && !matches)) return null;
+  const most = (one, other) => other.matches - one.matches || other.legs - one.legs;
+  return {
+    left: Math.max(0, Date.parse(last) + QUIET - Date.now()) || 0,
+    legs: finite(legs) ?? 0,
+    matches: finite(matches) ?? 0,
+    players: players
+      .map(({ key, name, bot, guest, seat, player, legs: won, matches: games, highest_visit: highest }) => ({
+        name: named(name),
+        // One line for all the bots of the evening, called as the one that plays now.
+        ...botOf({ bot, bot_name: finite(player) === null ? null : plays?.name }),
+        // A guest without a name is called as on the scoreboard, also once the match is over, and has a
+        // number of the evening where somebody else is called so now.
+        guest: finite(guest),
+        seat: finite(seat) ?? finite(player),
+        legs: finite(won) ?? 0,
+        matches: finite(games) ?? 0,
+        highest: finite(highest),
+        leads: Array.isArray(leaders) && leaders.includes(key),
+      }))
+      .sort(most),
+  };
+}
+
+export function eveningHtml(view, ui) {
+  const t = (key) => escapeHtml(ui.t(key));
+  const nameOf = ({ name, bot, botName, seat, guest }) => {
+    if (bot) return botTitle(ui.t, botName);
+    return name ?? (seat === null ? `${ui.t("lobby_guest")} ${guest}` : `${ui.t("score_player")} ${seat}`);
+  };
+  const rows = view.players.map((player) => {
+    const name = nameOf(player);
+    return (
+      `<tr${player.leads ? ' class="leads"' : ""}><th scope="row"><span class="guest">${avatarHtml(ui.avatar?.(name))}<span>${escapeHtml(name)}</span>` +
+      `${player.leads ? `<span class="bed">${t("evening_leads")}</span>` : ""}</span></th>` +
+      `<td>${player.matches}</td><td>${player.legs}</td><td>${player.highest ?? "–"}</td></tr>`
+    );
+  });
+  const played = [["profile_matches", view.matches], ["profile_legs", view.legs]].map(([key, count]) => `${t(key)} ${count}`).join(" · ");
+  return (
+    `<table class="guests"><thead><tr><td rowspan="2"></td><th scope="colgroup" colspan="2">${t("evening_won")}</th><th scope="col" rowspan="2">${t("highest")}</th></tr>` +
+    `<tr><th scope="col">${t("profile_matches")}</th><th scope="col">${t("profile_legs")}</th></tr></thead><tbody>${rows.join("")}</tbody></table>` +
+    `<div class="evening-foot"><span class="muted">${t("evening_played")}: ${played}</span>` +
+    `<button type="button" class="action${ui.sure ? " confirm" : ""}" data-new-evening data-focus="new-evening">${t(ui.sure ? "confirm" : "evening_new")}</button></div>`
+  );
+}
+
 // The recent matches, the latest first and the rest behind a link. A match whose
 // summary the history keeps opens it below its row, as the integration answers for it.
 function matchesHtml(view, ui) {
@@ -292,7 +373,8 @@ function matchesHtml(view, ui) {
     .map((match) => {
       const players = match.players
         .map((player, index) => {
-          const name = `${player.name || `${t("score_player")} ${index + 1}`} ${historyScore(match, player, index)}`;
+          const who = playerName(ui, { ...botOf(player), name: player.name, player: index + 1 }, true);
+          const name = `${who} ${historyScore(match, player, index)}`;
           const tag = match.winners.includes(index + 1) ? "b" : "span";
           return `<${tag}>${escapeHtml(name)}</${tag}>`;
         })

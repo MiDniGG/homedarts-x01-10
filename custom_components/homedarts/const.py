@@ -17,6 +17,9 @@ def event_signal(entry_id: str) -> str:
     return f"{DOMAIN}_{entry_id}_event"
 
 
+# The signal that a player was deleted on a board, with the name.
+PLAYER_DELETED: Final = f"{DOMAIN}_player_deleted"
+
 # Config entry keys
 CONF_BOARD_ID: Final = "board_id"
 CONF_HOST: Final = "host"
@@ -34,6 +37,8 @@ CONF_PLANS: Final = "plans"
 # never switches them.
 CONF_POWER: Final = "power"
 CONF_LIGHT: Final = "light"
+# The speakers of Home Assistant that the caller speaks from, in its options as well.
+CONF_SPEAKER: Final = "speaker"
 # The domains each may be chosen from.
 CONTROL_DOMAINS: Final = {
     CONF_POWER: ("switch", "input_boolean"),

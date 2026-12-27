@@ -772,6 +772,7 @@ class AutodartsPracticeSensor(AutodartsStoredEntity, SensorEntity):
     _unrecorded_attributes = frozenset(
         {
             "visit",
+            "worth",
             "legs",
             "scores",
             "results",
@@ -781,11 +782,17 @@ class AutodartsPracticeSensor(AutodartsStoredEntity, SensorEntity):
             "result",
             "stakes",
             "stakes_beds",
+            "tension",
             "next_player",
             "last_leg",
+            "leg_progress",
+            "darts_worn",
+            "evening",
             "plan",
+            "plan_result",
             "plan_of_the_day",
             "weak_spot",
+            "household",
         }
     )
 
@@ -925,10 +932,15 @@ class AutodartsDailyDarts(AutodartsRecordsEntity):
     # The reminder is for the blueprint, which reads it when it runs.
     _unrecorded_attributes = frozenset({"reminder"})
     _attr_native_unit_of_measurement = "darts"
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    # A new day starts from zero; a dart that is taken back leaves it.
+    _attr_state_class = SensorStateClass.TOTAL
 
     def __init__(self, coordinator: AutodartsGamesCoordinator) -> None:
         super().__init__(coordinator, "darts_today")
+
+    @property
+    def last_reset(self) -> datetime:
+        return dt_util.start_of_local_day()
 
     @property
     def native_value(self) -> int:

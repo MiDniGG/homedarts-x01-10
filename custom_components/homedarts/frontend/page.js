@@ -1,10 +1,49 @@
 /*
- * The page around the cards: the overlay of a stream, full screen, the keypad that a screen
- * keeps, the focus and what scrolls.
+ * The page around the cards: its colors, light or dark, the overlay of a stream, full screen,
+ * the keypad that a screen keeps, the focus and what scrolls.
  */
 
 import { cssColor } from "./texts.js";
 import { SCOREBOARD_DEFAULTS } from "./entities.js";
+
+// A color as the browser reads it on this card, such as rgb(255, 0, 0); empty for what is none.
+export function readColor(card, value) {
+  const probe = card.shadowRoot.appendChild(document.createElement("i"));
+  probe.style.color = value;
+  const read = window.CSS.supports("color", value) ? window.getComputedStyle(probe).color : "";
+  probe.remove();
+  return read;
+}
+
+// How bright a color is, from 0 to 1, as the browser reads it: rgb(), or for a color of a wider
+// space color(), or one that says its lightness itself. null for what is no color, and for one
+// that lets most of what lies behind it through.
+export function brightness(card, value) {
+  const read = readColor(card, value);
+  const [first, green, blue, opaque = 1] = (read.replace(/^color\([\w-]+/, "").match(/-?[\d.]+(?:e-?\d+)?/gi) ?? []).map(Number);
+  if (blue === undefined || opaque < 0.5) return null;
+  // A lightness of 0.6 looks as bright as a gray of 0.5.
+  if (/^(?:ok)?l(?:ab|ch)/.test(read)) return (first / (read.startsWith("ok") ? 1 : 100)) * (5 / 6);
+  // As the eye takes it (ITU-R BT.601).
+  return (first * 299 + green * 587 + blue * 114) / (read.startsWith("color(") ? 1000 : 255_000);
+}
+
+// Whether a card has light texts on a dark ground, by the colors of its theme; null outside of
+// Home Assistant. A dashboard can have another theme than the page around it, so what Home
+// Assistant says of the page doesn't tell.
+const [TEXTS, ...GROUNDS] = ["--primary-text-color", "--ha-card-background", "--card-background-color", "--primary-background-color"];
+const themesSeen = new Map();
+export function onDark(card) {
+  const style = window.getComputedStyle(card);
+  const [words, ...grounds] = [TEXTS, ...GROUNDS].map((name) => style.getPropertyValue(name).trim());
+  if (!words) return null;
+  const key = JSON.stringify([words, grounds]);
+  if (!themesSeen.has(key)) {
+    const ground = grounds.map((value) => brightness(card, value)).find((one) => one !== null);
+    themesSeen.set(key, brightness(card, words) > (ground ?? 0.5));
+  }
+  return themesSeen.get(key);
+}
 
 // What the overlay of a stream lies on: a key colour that a chroma key filter takes out,
 // or nothing at all, for a browser source that shows what is see-through.
@@ -25,7 +64,7 @@ export function overlayOf(config) {
 }
 
 // Nobody taps a stream: the overlay has no new game screen, idle mode, caller, keypad,
-// corrections, status or full-screen button, and only the whole picture has room for
+// corrections, status or other buttons, and only the whole picture has room for
 // the summary of a match.
 export function overlayConfig(config) {
   const overlay = overlayOf(config);
@@ -35,6 +74,7 @@ export function overlayConfig(config) {
     full_height: false,
     show_status: false,
     fullscreen_button: false,
+    sound_button: false,
     keep_awake: false,
     caller: false,
     lobby: false,
@@ -111,8 +151,9 @@ export function viewPage(path) {
 
 // Whether this page was opened for a new game. The request counts once: a page that is
 // loaded again, or reached by going back, shows the scoreboard.
-export function newGameAsked() {
+export function newGameAsked(later = false) {
   if (window.location.hash !== NEW_GAME) return false;
+  if (later) return true;
   window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   return true;
 }
@@ -131,33 +172,48 @@ export const fullscreenOfBrowser = () => document.fullscreenEnabled === true;
 export const fullscreenOffered = () =>
   (fullscreenOfBrowser() || typeof HTMLElement.prototype.showPopover === "function") && !onCast();
 
-// The keypad that a screen shows or hides with its button, by board, kept in the browser:
-// the tablet at the board and a phone each keep their own. Where the browser keeps nothing,
-// such as in some private windows, the page keeps it until it is left.
-const keptKeypads = new Map();
+// What a screen keeps of its own in the browser, such as the choice of its keypad: the tablet at
+// the board and a phone each keep their own. Where the browser keeps nothing, such as in some
+// private windows, the page keeps it until it is left.
+const keptOnPage = new Map();
+
+export function keptHere(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return keptOnPage.get(key) ?? null;
+  }
+}
+
+export function keepHere(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    keptOnPage.set(key, value);
+  }
+}
+
+// The keypad that a screen shows or hides with its button, by board.
 const keypadKey = (deviceId) => `homedarts-keypad-${deviceId}`;
 
 export function keypadChoice(deviceId) {
-  let kept;
-  try {
-    kept = window.localStorage.getItem(keypadKey(deviceId));
-  } catch {
-    kept = keptKeypads.get(keypadKey(deviceId));
-  }
+  const kept = keptHere(keypadKey(deviceId));
   if (kept === "shown") return true;
   return kept === "hidden" ? false : null;
 }
 
 export function chooseKeypad(deviceId, shown) {
-  const value = shown ? "shown" : "hidden";
-  try {
-    window.localStorage.setItem(keypadKey(deviceId), value);
-  } catch {
-    keptKeypads.set(keypadKey(deviceId), value);
-  }
+  keepHere(keypadKey(deviceId), shown ? "shown" : "hidden");
   // Every card of the board on the page follows at once.
   window.dispatchEvent(new CustomEvent("homedarts-keypad", { detail: deviceId }));
 }
+
+// The result of a training plan that somebody closed on this screen, by board: the moment when the
+// plan ended. Home Assistant builds a dashboard anew at any time, and a closed result stays closed.
+const planKey = (deviceId) => `homedarts-plan-closed-${deviceId}`;
+
+export const closedPlan = (deviceId) => keptHere(planKey(deviceId));
+export const closePlan = (deviceId, ended) => keepHere(planKey(deviceId), ended);
 
 // The controls of the scoreboard, whose taps never count as a double tap that leaves
 // full screen: the keypad, the darts of the visit, the new game screen and its fields.
@@ -180,6 +236,13 @@ export async function loadForm() {
   } catch {
     // The editor shows its form as soon as Home Assistant defines it.
   }
+}
+
+// Markup as the content of a part, apart from the page: nothing of it shows yet.
+export function madeApart(element, html) {
+  const apart = element.cloneNode(false);
+  apart.innerHTML = html;
+  return apart;
 }
 
 // The control in a part that takes the focus and its place by this key.

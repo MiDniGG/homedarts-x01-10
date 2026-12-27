@@ -36,8 +36,10 @@ export function pointsOf(moment) {
 // both before a leg however it was won.
 function fits(moment, fact) {
   const wanted = pointsOf(moment);
-  if (!wanted) return moment === fact.type ? 0 : -1;
-  const scored = fact.type === "visit" && fact.beds.length === 3 && !fact.bust ? (fact.scored ?? fact.points) : null;
+  // A trick has a name of its own, before the one for all of them.
+  if (!wanted) return moment === fact.trick ? 1000 : moment === fact.type ? 0 : -1;
+  // A film for points is none for a visit of Cricket, whose points count for nothing.
+  const scored = fact.type === "visit" && fact.beds.length === 3 && !fact.bust && fact.worth?.unit === "points" ? fact.worth.value : null;
   const points = wanted.finish ? (fact.type === "leg_won" ? fact.checkout : null) : scored;
   if (typeof points !== "number") return -1;
   if (points === wanted.points && !wanted.more) return 1000;
@@ -104,10 +106,13 @@ export class Films {
       if (once) throw new Error("the film brings its own sound");
       return (await this.read(url)).arrayBuffer();
     };
+    // A speaker of Home Assistant gets it from there.
+    data.address = url;
     return {
       addresses: [...(kept ? [kept.address] : []), url],
       picture,
       sound: picture || (!kept && film.size > MOST_READ) ? null : data,
+      heard: picture ? null : data,
     };
   }
 

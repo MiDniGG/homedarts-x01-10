@@ -54,27 +54,15 @@ export function readColors(colors, color, hint) {
   return { properties, pattern };
 }
 
-// Whether a color is light, as the browser reads it: rgb(), or for a color of a wider space
-// color(), or one that says its lightness itself.
-function light(card, value) {
-  const probe = card.shadowRoot.appendChild(document.createElement("i"));
-  probe.style.color = value;
-  const read = window.getComputedStyle(probe).color;
-  probe.remove();
-  const [first, ...more] = (read.replace(/^color\([\w-]+/, "").match(/[\d.]+/g) ?? []).map(Number);
-  if (/^(?:ok)?l(?:ab|ch)/.test(read)) return first / (read.startsWith("ok") ? 1 : 100) > 0.6;
-  // The brightness as the eye takes it (ITU-R BT.601).
-  const [green, blue] = more;
-  return (first * 299 + green * 587 + blue * 114) / (read.startsWith("color(") ? 1 : 255) > 500;
-}
-
-// What lies around a scene: by the text of the skin, or its ground, else by the dashboard.
-export function schemeOf(card, { properties, pattern }, dark) {
-  const words = properties[PROPERTIES.text] ?? properties[PROPERTIES.tileText];
-  const ground = properties[PROPERTIES.background];
-  if (words) return light(card, words) ? "dark" : "light";
-  if (ground && !pattern) return light(card, ground) ? "light" : "dark";
-  return dark ? "dark" : "light";
+// What lies around a scene: by the texts of the skin and the ground that they stand on, or by
+// one of them alone, else by the dashboard. `bright` says how bright a color is.
+export function schemeOf({ properties, pattern }, dark, bright) {
+  const { text, tileText, tile, background } = PROPERTIES;
+  const read = (property) => (property in properties ? bright(properties[property]) : null);
+  const words = read(text in properties ? text : tileText);
+  const ground = read(pattern ? tile : background);
+  if (words === null && ground === null) return dark ? "dark" : "light";
+  return (words ?? 0.5) > (ground ?? 0.5) ? "dark" : "light";
 }
 
 export function paint(card, { properties, pattern }, scheme) {
@@ -84,6 +72,8 @@ export function paint(card, { properties, pattern }, scheme) {
   }
   const { board } = card._el;
   board.classList.toggle("patterned", pattern && PROPERTIES.tile in properties);
+  // The pictures of the games take the accent, see GAME_PICTURES_CSS.
+  board.classList.toggle("tinted", PROPERTIES.accent in properties);
   // The fields of a form follow the ground that they stand on.
   board.style.colorScheme = Object.keys(properties).length ? scheme : "";
 }

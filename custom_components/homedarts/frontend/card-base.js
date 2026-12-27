@@ -29,12 +29,16 @@ import {
   PLAY_STATUSES,
   resolveKeys,
   usable,
+  visitBust,
+  visitOver,
   visitThrows,
 } from "./entities.js";
-import { chooseKeypad, keypadChoice, neighbours, onCast, scrollerOf, withFocus } from "./page.js";
+import { chooseKeypad, keypadChoice, madeApart, neighbours, onCast, onDark, scrollerOf, withFocus } from "./page.js";
+import { Hand } from "./hand.js";
+import { askForCards, cardComes, cardGoes } from "./new-version.js";
 import { BASE_CSS } from "./styles.js";
 import { hitLabel } from "./training.js";
-import { gameView } from "./games.js";
+import { gameView, playerName } from "./games.js";
 import { summaryView } from "./game-panels.js";
 import {
   boardPoint,
@@ -47,6 +51,7 @@ import {
   PAD_ZOOM_MOST,
   padViewBox,
   SCORE_ACTIONS,
+  SCORE_KEYS,
   scoreAnswer,
   scoreEntry,
   scoreHint,
@@ -86,6 +91,10 @@ export function cardBases(Base) {
       if (!containerQueries()) this._containers = new LegacyContainers(this.shadowRoot);
       this._watchedStates = [];
       this._confirm = null;
+      this._passing = null;
+      // What somebody presses or types right now, see hand.js.
+      this._hand = new Hand();
+      this._hand.watch(this.shadowRoot);
       this._initHints();
       // The control of the last tap, which keeps its place when it is drawn anew.
       this.shadowRoot.addEventListener("click", (event) => (this._tapped = event.target.closest("[data-focus]")), true);
@@ -153,7 +162,23 @@ export function cardBases(Base) {
     set hass(hass) {
       this._hass = hass;
       keepPageHass(hass);
+      askForCards(hass);
+      if (hass.themes !== this._themes) this._followTheme();
       this._render();
+    }
+
+    // What the browser draws itself, an open list, a date or a scroll bar, is light or dark as
+    // the card is. Home Assistant puts a theme on the dashboard only after the cards have heard
+    // of it, so this waits for the next frame.
+    _followTheme() {
+      this._themes = this._hass?.themes;
+      if (this._themeFrame || !this.isConnected) return;
+      this._themeFrame = window.requestAnimationFrame(() => {
+        this._themeFrame = null;
+        const dark = onDark(this);
+        const scheme = dark === null ? "" : dark ? "dark" : "light";
+        if (this.style.colorScheme !== scheme) this.style.colorScheme = scheme;
+      });
     }
 
     // Home Assistant sets this in the card editor and picker and in the edit mode of a
@@ -172,13 +197,16 @@ export function cardBases(Base) {
 
     // A pending confirmation ends with the card, so it shows no "Confirm?" when it returns.
     disconnectedCallback() {
+      cardGoes(this);
       window.removeEventListener("homedarts-keypad", this._keypadListener);
       this._keypadListener = null;
+      this._hand.goes();
       this._hideHint();
       clearTimeout(this._statusTimer);
       this._statusTimer = null;
       clearTimeout(this._confirmTimer);
       this._confirm = null;
+      this._passed();
       this._confirmChanged();
       clearTimeout(this._summaryTimer);
     }
@@ -186,6 +214,8 @@ export function cardBases(Base) {
     // A summary whose time ran out while the card was away is gone when it returns, and
     // the keypad shows as another card of the board chose it meanwhile.
     connectedCallback() {
+      cardComes(this);
+      this._followTheme();
       if (this._built && (this._summarySeen || this._el.keypadToggle)) this._update();
     }
 
@@ -238,7 +268,7 @@ export function cardBases(Base) {
     }
 
     _render() {
-      if (!this._config || !this._hass) return;
+      if (!this._config || !this._hass || this._held()) return;
       const hass = this._hass;
       const deviceId = this._config.device_id || homedartsDevices(hass)[0];
       // A deleted device must not be mistaken for an unreachable board.
@@ -256,6 +286,7 @@ export function cardBases(Base) {
       this._message = null;
       this._index = entityIndex(hass, deviceId);
       this._ids = resolveKeys(this._index, this.constructor.keys);
+      this._layer(deviceId);
       // The formats of the user profile change what the card shows as much as a state does, and
       // light and dark what a look draws.
       const states = [hass.locale, this._look && hass.themes, ...this._watched().map((id) => (id ? this._relevant(id, hass.states[id]) : undefined))];
@@ -277,6 +308,9 @@ export function cardBases(Base) {
       this._watchedStates = states;
       this._update();
     }
+
+    // What lies over the settings of the card, see the scoreboard.
+    _layer() {}
 
     _t(key) {
       return translate(this._hass, key);
@@ -318,6 +352,7 @@ export function cardBases(Base) {
         time: (moment) => formatClock(this._hass, moment).time,
         avatar: (name) => links.get(nameKey(name))?.picture ?? null,
         links,
+        byHand: this._byHand(),
       };
     }
 
@@ -350,6 +385,13 @@ export function cardBases(Base) {
     // A dartboard without Autodarts, whose darts are all entered by hand.
     _manualBoard() {
       return this._state("status")?.state === "manual";
+    }
+
+    // Whether no board sees the darts pulled, so that only a button passes the turn: on a
+    // dartboard without Autodarts, and while the board is away or its detection is off.
+    _byHand() {
+      const [status] = this._status();
+      return this._manualBoard() || status === "offline" || !detectionRunning((name) => this._state(name), status);
     }
 
     // A dartboard with Bluetooth, which enters its own darts: its connection tells it apart.
@@ -466,6 +508,23 @@ export function cardBases(Base) {
 
     _confirmChanged() {}
 
+    // Whether a tap passes the turn. In the middle of a visit it asks first; with the visit
+    // over, one tap does. A second one before Home Assistant has answered is a double tap: it
+    // would take the turn of the next player as well.
+    _passes() {
+      if (!this._oneTap) return this._confirmed("next");
+      if (this._passing) return false;
+      clearTimeout(this._confirmTimer);
+      this._confirm = null;
+      this._passing = setTimeout(() => this._passed(), 4000);
+      return true;
+    }
+
+    _passed() {
+      clearTimeout(this._passing);
+      this._passing = null;
+    }
+
     _moreInfo(entityId) {
       if (!entityId || this.preview) return;
       this.dispatchEvent(
@@ -478,6 +537,22 @@ export function cardBases(Base) {
       return !this._pointer;
     }
 
+    // Building block, a hand on the card: what comes by itself while somebody presses something
+    // here waits until the tap has found it. A card that isn't built has nothing to press.
+    _held() {
+      return this._built && this._hand.presses && this._hand.waits(this._again);
+    }
+
+    _again = () => {
+      this._watchedStates = [];
+      this._render();
+    };
+
+    // An answer or the clock changes the card, rather than a tap or a state of Home Assistant.
+    _came() {
+      if (!this._held()) this._update();
+    }
+
     // Replace markup only when it changes, so animations and focus survive updates.
     // A focused element with data-focus gets the focus back after a change, and a
     // text field what was typed in it and where the caret was, unless the markup says
@@ -488,19 +563,44 @@ export function cardBases(Base) {
     // empties a part that holds most of it, as the new game screen does.
     _setHtml(element, html) {
       if (!element || element._adHtml === html) return;
+      this._steady(element, () => {
+        element.textContent = "";
+        element.append(...madeApart(element, html).childNodes);
+      });
+      element._adHtml = html;
+    }
+
+    // The same for markup that is made of parts, each of which says so with data-part: those that
+    // are as they were stay, which spares a slow device most of the work after a tap.
+    _setParts(element, html) {
+      if (element._adHtml === html) return;
+      const next = madeApart(element, html);
+      const [before, after] = [element, next].map((root) => [...root.querySelectorAll("[data-part]")]);
+      this._parts ??= new WeakMap();
+      for (const part of after) this._parts.set(part, part.outerHTML);
+      const namesOf = (parts) => parts.map((part) => part.dataset.part).join();
+      this._steady(element, () => {
+        if (namesOf(before) !== namesOf(after)) {
+          element.textContent = "";
+          element.append(...next.childNodes);
+        } else before.forEach((part, index) => {
+          if (this._parts.get(part) !== this._parts.get(after[index])) part.replaceWith(after[index]);
+        });
+      });
+      element._adHtml = html;
+    }
+
+    // Keeps the focus, what is being typed and the place on the page through a change.
+    _steady(element, change) {
       const active = this.shadowRoot.activeElement;
       const focus = active && element.contains(active) ? active.dataset.focus : undefined;
       const typed = active?.tagName === "INPUT" ? [active.value, active.selectionStart, active.selectionEnd] : null;
       const near = focus && this._keyboard() ? neighbours(element, active) : [];
       const tapped = this._tapped && element.contains(this._tapped) ? this._tapped : null;
       const top = tapped?.getBoundingClientRect().top;
-      const parsed = element.cloneNode(false);
-      parsed.innerHTML = html;
-      element.textContent = "";
-      element.append(...parsed.childNodes);
-      element._adHtml = html;
+      change();
       if (top >= 0 && top < window.innerHeight) this._keepPlace(element, tapped.dataset.focus, top);
-      if (!focus) return;
+      if (!focus || active.isConnected) return;
       const target = withFocus(element, focus);
       if (!target || target.disabled) {
         near.map((key) => withFocus(element, key)).find((item) => item && !item.disabled)?.focus({ preventScroll: true });
@@ -661,7 +761,41 @@ export function cardBases(Base) {
             ask: this._asking,
           }
         : null;
-      return { dart: null, multiplier: this._multiplier, disabled, scoreable: Boolean(entry), score, ...extra, ...base };
+      const next = this._nextKey(view);
+      // Home Assistant takes no fourth dart, and none counts after a bust: a tap sends none,
+      // and the pad shows it. A bust takes no score either: only the next player or an undo.
+      const state = (name) => this._state(name);
+      const [full, bust] = [visitOver(state), visitBust(state)];
+      // In Golf the last dart counts, so to keep an early one is as good a choice as to throw on.
+      const kept = view.party?.kind === "golf" && view.party.visit.length > 0;
+      Object.assign(this, { _visitFull: full, _visitBust: bust, _oneTap: full || kept });
+      if (!this._oneTap) this._passed();
+      // The question goes when the third dart comes: one tap is enough from then on.
+      const confirm = this._oneTap && extra.confirm === "next" ? null : extra.confirm;
+      const up = this._nextUp(view, next);
+      return { dart: null, multiplier: this._multiplier, disabled, full, bust, scoreable: Boolean(entry), score, next, up, ...extra, confirm, ...base };
+    }
+
+    // What the button that ends the visit says: alone, nobody else throws next, and after the
+    // dart that wins a leg, the next leg begins. Once the game is over, there is no button.
+    _nextKey(view) {
+      const game = view.practice ?? view.cricket ?? view.party ?? view.drill;
+      const over = Number.isInteger(game?.winner) || game?.draw === true || game?.finished === true;
+      if (over && !visitThrows(this._state("visit")).length) return null;
+      if (game?.won === true) return "go_on";
+      return view.drill || game?.scores?.length === 1 ? "next_turn" : "next_player";
+    }
+
+    // Who throws next, with the picture, for the button that ends the visit: only where the
+    // integration knows it, and not after the dart that wins a leg.
+    _nextUp(view, next) {
+      const seat = next === "next_player" ? this._state("practice")?.attributes?.next_player : null;
+      const game = view.practice ?? view.cricket ?? view.party;
+      const score = Number.isInteger(seat) ? game?.scores?.find((item) => item.player === seat) : null;
+      if (!score) return null;
+      const ui = this._ui();
+      const name = playerName(ui, score, true);
+      return { name, picture: ui.avatar(name) };
     }
 
     // A score typed on the keypad goes in with what it takes besides itself.
@@ -872,6 +1006,12 @@ export function cardBases(Base) {
       this._el.loupe.hidden = true;
     }
 
+    // A finger that aims on the board takes its time, and the pad looks after itself: the darts
+    // around it go on, and the pad closes when somebody pulls them.
+    _held() {
+      return !this._gesture && super._held();
+    }
+
     // Fingers on the board keep the pad as it is until they let go. A pad that closes or
     // shows its keys ends what the fingers did, which no longer reach it.
     _keepPad(pad) {
@@ -885,6 +1025,8 @@ export function cardBases(Base) {
       const focus = this._padFocus(action);
       const pick = this._pick;
       const data = (extra) => ({ ...this._entryData(), ...extra });
+      if (!pick && this._visitFull && ["bed", "spot"].includes(action)) return;
+      if (this._visitBust && SCORE_KEYS.includes(action)) return;
       if (action === "multiplier") {
         if (pick) pick.multiplier = Number(value);
         else this._multiplier = Number(value);
@@ -924,8 +1066,8 @@ export function cardBases(Base) {
           this._pick = null;
           this._adding = null;
         }
-      } else if (this._confirmed(action)) {
-        // Passing the turn and undoing the last visit need a second tap.
+      } else if (action === "next" ? this._passes() : this._confirmed(action)) {
+        // Passing the turn before the visit is over and undoing the last one need a second tap.
         this._call("homedarts", action === "next" ? "next_player" : "undo_visit", data({}));
       }
       this._update();

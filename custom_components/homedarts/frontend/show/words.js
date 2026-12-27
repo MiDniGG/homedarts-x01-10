@@ -6,14 +6,14 @@
 const WORDS = 4000;
 
 // The large word of a moment and the small one, or null for a moment without them.
-function wordsOf(fact, { names, t }) {
+function wordsOf(fact, { names, t, greatOf, worthText }) {
   const name = names[fact.seat] ?? "";
   const winners = (fact.winners ?? []).map((seat) => names[seat]).filter(Boolean).join(" & ");
   if (fact.type === "match_won") return [winners || t("winner"), winners ? t("winner") : ""];
   if (fact.type === "leg_won") return [t("game_shot"), winners];
   if (fact.type === "player_out") return [name, t("out")];
-  const scored = fact.type === "visit" && fact.beds.length === 3 && !fact.bust ? (fact.scored ?? fact.points) : 0;
-  return scored >= 100 ? [String(scored), name] : null;
+  const whole = fact.type === "visit" && fact.beds.length === 3 && !fact.bust;
+  return whole && greatOf(fact.worth) ? [worthText(fact.worth, t), name] : null;
 }
 
 const WORDS_CSS = `

@@ -186,6 +186,12 @@
       "weekly_report_day": {
         "default": "mdi:calendar-week-begin"
       },
+      "practice_bot": {
+        "default": "mdi:robot-happy-outline"
+      },
+      "practice_bot_mood": {
+        "default": "mdi:emoticon-outline"
+      },
       "practice_golf_holes": {
         "default": "mdi:golf"
       },
@@ -435,6 +441,9 @@
       },
       "practice_bermuda_halve_on_miss": {
         "default": "mdi:division"
+      },
+      "practice_last_round": {
+        "default": "mdi:flag-checkered"
       }
     },
     "text": {
@@ -469,6 +478,9 @@
     "stop_plan": {
       "service": "mdi:stop-circle-outline"
     },
+    "new_evening": {
+      "service": "mdi:weather-night"
+    },
     "delete_player": {
       "service": "mdi:account-remove"
     },
@@ -489,6 +501,9 @@
     },
     "generate_voice_pack": {
       "service": "mdi:waveform"
+    },
+    "delete_voice_pack": {
+      "service": "mdi:delete-clock"
     },
     "link_player": {
       "service": "mdi:account-check"

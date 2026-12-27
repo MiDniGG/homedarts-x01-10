@@ -121,6 +121,8 @@ export function recentVisits(visits, limit = 5) {
     .map((visit) => ({
       score: Math.round(visit.score),
       segments: visit.segments.filter((segment) => typeof segment === "string"),
+      // What it was worth in its game; none for a visit without a game.
+      worth: visit.worth,
     }));
 }
 

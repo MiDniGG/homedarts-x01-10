@@ -6,51 +6,88 @@
  */
 
 import { containerQueries, LegacyContainers, styles } from "./older-browsers.js";
-import { cssColor, fill, formatNumber, formatPercent, language, pageText, translate } from "./texts.js";
+import { cssColor, documentation, fill, formatNumber, formatPercent, language, pageText, translate } from "./texts.js";
 import { dartKey, dartPoints, visitThrows } from "./entities.js";
-import { onCast } from "./page.js";
+import { brightness, onCast, onDark } from "./page.js";
+import { cardsVersion } from "./new-version.js";
 import { tileWords } from "./styles.js";
 import { hitLabel } from "./training.js";
 import {
   aimBeds,
+  botHunts,
+  botTitle,
   bullOffLeaders,
+  bustText,
   checksOut,
+  dartWorths,
   deadDarts,
   gameName,
+  greatOf,
   highestCheckout,
+  killerStep,
+  KNOWN_GAMES,
+  modeAtBoard,
   over,
+  pickedNumber,
+  pointsDecide,
+  shotKey,
   targetText,
   WORLD_TARGETS,
+  worthText,
+  worthView,
 } from "./games.js";
-import { planName } from "./plans.js";
+import { planName, planOfferWords, planResultWords } from "./plans.js";
+import { drawPictures, GAME_PICTURES_CSS, gamePicture } from "./game-pictures.js";
 
 const LOOK_TOOLS = {
   aimBeds,
+  botHunts,
+  botTitle,
+  brightness,
   bullOffLeaders,
+  bustText,
+  cardsVersion,
   checksOut,
   containerQueries,
   cssColor,
   dartKey,
   dartPoints,
+  dartWorths,
   deadDarts,
+  documentation,
+  drawPictures,
   fill,
   formatNumber,
   formatPercent,
+  GAME_PICTURES_CSS,
   gameName,
+  gamePicture,
+  greatOf,
   highestCheckout,
   hitLabel,
+  killerStep,
+  KNOWN_GAMES,
   language,
   LegacyContainers,
+  modeAtBoard,
   onCast,
+  onDark,
   over,
   pageText,
+  pickedNumber,
   planName,
+  planOfferWords,
+  planResultWords,
+  pointsDecide,
+  shotKey,
   styles,
   targetText,
   tileWords,
   translate,
   visitThrows,
   WORLD_TARGETS,
+  worthText,
+  worthView,
 };
 
 // How long the middle of a card stays empty for its look: the standard one would only flash.
@@ -100,6 +137,7 @@ export function lookAhead(card, until) {
   let timer;
   const stop = () => clearTimeout(timer);
   return {
+    fate: "loading",
     draw(middle) {
       stop();
       const left = until - Date.now();
@@ -113,5 +151,10 @@ export function lookAhead(card, until) {
     end: stop,
     off: stop,
     away() {},
+    pictureHtml: () => null,
+    // How many milliseconds the card still waits for it.
+    get coming() {
+      return Math.max(until - Date.now(), 0);
+    },
   };
 }

@@ -475,7 +475,7 @@ variables:
     {%- set name = event.get('name') or event.get('winner') or '' %}
     {%- if bot %}{{ bot_label }}
     {%- elif name %}{{ name | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
-    {%- elif event.get('players', 1) > 1 and player > 0 %}{{ player_label ~ ' ' ~ player }}
+    {%- elif event.get('players', 1) > 1 and player > 0 %}{{ player_label ~ ' ' ~ event.get('place', player) }}
     {%- endif %}
   moment: >-
     {% set event = (trigger.to_state | default(example)).attributes %}

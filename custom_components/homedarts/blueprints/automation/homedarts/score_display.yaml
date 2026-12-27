@@ -223,8 +223,10 @@ blueprint:
             text: {}
         bot_label:
           name: Word for the bot
-          description: The `who` of the practice game's bot.
-          default: "Bot"
+          description: >-
+            The `who` of the practice game's bot. Empty, it is the name that the
+            scoreboard shows, for example "Alex (Bot)".
+          default: ""
           selector:
             text: {}
 
@@ -290,9 +292,15 @@ variables:
   name: >-
     {{ ((trigger.to_state.attributes.get('name') if moment else '') or '')
        | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
+  # The bot as the scoreboard shows it, such as Alex (Bot).
+  bot_name: >-
+    {% set own = ((trigger.to_state.attributes.get('bot_name') if moment else '') or '')
+       | regex_replace('[{}%#\x00-\x1f]+', '') | trim %}
+    {{- bot_label or (own ~ ' (Bot)' if own else 'Bot') }}
   who: >-
-    {{ bot_label if moment and trigger.to_state.attributes.get('bot', false)
-       else name if name else (label ~ ' ' ~ player if players > 1 else '') }}
+    {% set number = trigger.to_state.attributes.get('place', player) if moment else player %}
+    {{- bot_name if moment and trigger.to_state.attributes.get('bot', false)
+       else name if name else (label ~ ' ' ~ number if players > 1 else '') }}
   team: >-
     {{ ((trigger.to_state.attributes.get('team_name') if moment else '') or '')
        | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
@@ -374,9 +382,14 @@ actions:
             name: >-
               {{ (state_attr(practice, 'name') or '')
                  | regex_replace('[{}%#\x00-\x1f]+', '') | trim }}
+            bot: "{{ state_attr(practice, 'bot') or {} }}"
+            bot_name: >-
+              {% set own = (bot.get('name') or '') | regex_replace('[{}%#\x00-\x1f]+', '') | trim %}
+              {{- bot_label or (own ~ ' (Bot)' if own else 'Bot') }}
             who: >-
-              {{ bot_label if (state_attr(practice, 'bot') or {}).get('player') == player
-                 else name if name else (label ~ ' ' ~ player if players > 1 else '') }}
+              {% set number = state_attr(practice, 'place') or player %}
+              {{- bot_name if bot.get('player') == player
+                 else name if name else (label ~ ' ' ~ number if players > 1 else '') }}
             score_text: !input score_message
             # A text such as 501 comes out of the template as a number.
             text: >-

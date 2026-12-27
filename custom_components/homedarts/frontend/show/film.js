@@ -24,10 +24,12 @@ function loud(video) {
 
 // `addresses` are where the film is, the best first, as not every browser plays one from
 // memory. `sound` is what the page's audio plays with it, or null for a silent one. `black`
-// as "clear" shows what is below through the black of the film, over a dark ground.
-export function film({ addresses, picture = false, sound = null, over = "screen", ms, fit = "contain", black = "keep" }) {
+// as "clear" shows what is below through the black of the film, over a dark ground. `heard` is
+// its sound for a speaker of Home Assistant, which reads it there.
+export function film({ addresses, picture = false, sound = null, heard = sound, over = "screen", ms, fit = "contain", black = "keep" }) {
   return {
     over,
+    heard,
     ms: ms ?? (picture ? PICTURE : LONGEST),
     mount({ root, room, signal, play }) {
       const left = [...addresses];
@@ -61,8 +63,8 @@ export function film({ addresses, picture = false, sound = null, over = "screen"
             "playing",
             () => {
               clearTimeout(late);
-              const heard = sound && play(sound, { from: () => shown.currentTime }).heard;
-              heard?.then((plays) => plays === false && !signal.aborted && loud(shown));
+              const plays = sound && play(sound, { from: () => shown.currentTime }).heard;
+              plays?.then((does) => does === false && !signal.aborted && loud(shown));
             },
             { once: true }
           );

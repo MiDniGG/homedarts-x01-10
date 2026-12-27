@@ -18,18 +18,32 @@ from __future__ import annotations
 
 import copy
 import random
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, cast
 
-from .board import distance_mm
-from .bot import DEFAULT_DELAY, MAX_DELAY, valid_level
+from .board import bounced_off, measured_mm
+from .bot import (
+    BOT_DARTS,
+    DEFAULT_DELAY,
+    MAX_DELAY,
+    SLOWER,
+    STEADY,
+    aim_dart,
+    figure_of,
+    steps,
+    valid_level,
+)
+from .bot_names import BotName, called
 from .cricket import CRICKET_GAMES, CRICKET_NUMBERS
+from .darts import EARLY, HOT, LATE, ROBOT, apart, shown
 from .doubles import DoubleHits, DoubleStats
 from .drill_match import DrillMatch
 from .drills import DRILLS, CheckoutDrill, Drill, make_drill
+from .evening import Evening, Seat, Share, key_of
 from .facts import Teller, names_seat, seats_without
+from .form import Effort, Form, Levels
 from .modes import (
     PARTY_RULES,
     STATS_KEYS,
@@ -58,7 +72,10 @@ from .party import (
     make_party,
     valid_gotcha_target,
 )
+from .party_bot import Goal
 from .profiles import Profiles, clean_name, renamed_seats
+from .rival import CLOSEST, EVEN, MOODS, WAITS, Rival
+from .sayings import CALM, CHAT, Sayings, tension
 from .scoring import (
     BULL_25_50,
     BULL_MODES,
@@ -75,8 +92,10 @@ from .scoring import (
     unwinnable_rules,
 )
 from .scoring import average as _average
+from .standing import standing
 from .summary import HIGH_VISITS, Tally
 from .training import hit_key
+from .tricks import Tricks
 
 GAMES = (101, 301, 501, 701, 901, 1001)
 LEG_HISTORY = 10
@@ -105,6 +124,7 @@ OPTIONS = (
     "manual_entry",
     "three_in_a_bed",
     "bermuda_halve_on_miss",
+    "last_round",
 )
 # The games to choose from, as the practice game select and start_game offer them.
 GAME_OPTIONS = (*(str(game) for game in GAMES), *CRICKET_GAMES, *PARTY_GAMES, *DRILLS)
@@ -135,6 +155,15 @@ SEAT_MODES = (FOLLOW_GAME, *MODES)
 SEAT_RULES = {"in_mode": "in_modes", "out_mode": "out_modes"}
 # A leg with a round limit ends after this many rounds at most.
 ROUND_LIMIT = 50
+
+
+def seats_of(game: str, limit: int = MAX_PLAYERS) -> int:
+    """The seats of a game that the bot plays as well, by its option: as many as the
+    limit, Practice max players, in X01 and the Cricket games, and at least eight in a
+    party game; none in a training game or without one."""
+    if game in PARTY_GAMES:
+        return max(PARTY_PLAYERS, limit)
+    return limit if game.isdigit() or game in CRICKET_GAMES else 0
 
 
 def valid_start(value: object) -> bool:
@@ -220,6 +249,7 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
     ):
         return None
     kept = ("players", "bot_level", "legs_to_win", "sets_to_win", *MATCH_RULES)
+    mood = saved.get("bot_mood")
     # Up to version 1.12, double in and double out were the In and Out mode.
     rules = {
         **DEFAULT_RULES,
@@ -234,6 +264,9 @@ def valid_settings(saved: object) -> dict[str, Any] | None:
             rule: saved[rule] if valid_rule(rule, saved.get(rule)) else rules[rule]
             for rule in X01_RULES
         },
+        # Up to version 2.20, no bot adapted to the players.
+        "bot_adapts": saved.get("bot_adapts") is True and saved["bot_level"] > 0,
+        "bot_mood": mood if mood in MOODS else EVEN,
         "names": [clean_name(name) for name in names]
         + [""] * (PARTY_PLAYERS - len(names)),
         "starts": list(starts),
@@ -346,9 +379,29 @@ class PracticeGame:
         # often leave it out.
         self.three_in_a_bed = True
         # The bot's 3-dart average, 0 without it, and the seconds between its
-        # darts. In X01 and the Cricket games, it takes the last seat.
+        # darts. It takes the last seat in every game but the training games.
         self.bot_level = 0
         self.bot_delay = DEFAULT_DELAY
+        # Whether it has a seat in the match: players come first, and where they take
+        # them all, it sits the match out. In the party games, somebody has to invite
+        # it: a bot left over from X01 joins none unasked.
+        self.bot_sits = False
+        self.bot_invited = False
+        # A bot that adapts to the players, see rival.py: its level is the one that it
+        # plays now, and changes with their visits.
+        self.bot_adapts = False
+        self.rival = Rival()
+        # Its first name, another one in every match, see bot_names.py.
+        self.bot_names = BotName()
+        # The players and the bots of the other boards, which the coordinator knows.
+        self.names_elsewhere: Callable[[], Iterable[str]] = tuple
+        # The visits in a row in which the bot got nowhere, for the steps closer to the
+        # board, and whether a player did since its last one.
+        self.bot_tries = 0
+        self._moved = False
+        # The time now, for what happens without a dart; without a clock, no evening is
+        # over before its next one.
+        self.clock: Callable[[], datetime] | None = None
         # A start score of their own per player; 0 plays the game's.
         self.starts = [0] * MAX_PLAYERS
         # An In and Out mode of their own per player in X01, FOLLOW_GAME for
@@ -361,6 +414,8 @@ class PracticeGame:
         # Bermuda halves the score of a visit without a hit, as play.autodarts.io
         # does; Round the World goes round in an order; Gotcha counts up to this.
         self.bermuda_halve_on_miss = True
+        # Whether the open games also have a last round among people, see OpenGame.
+        self.last_round = False
         self.round_the_world_order = ASCENDING
         self.gotcha_target = GOTCHA_TARGET
         # The bull-off before a match of several players, while it runs.
@@ -408,12 +463,20 @@ class PracticeGame:
         # after it, or with the next change of a setting.
         self.hold = False
         self.resume: dict[str, Any] | None = None
+        # What Home Assistant calls the room of the board, if it knows it.
+        self.room: Callable[[], str | None] = lambda: None
         self._visit: list[dict[str, Any]] = []
         # Board positions of the visit's darts, where the board reports them.
         self._positions: list[tuple[float, float] | None] = []
         # What happened in the game, visit by visit, for whoever can't tell it from
         # the states of the board, see facts.py.
         self.facts = Teller(self)
+        # What the evening has brought so far, over all its games, see evening.py.
+        self.evening = Evening()
+        # The small surprises of the visits, see tricks.py.
+        self.tricks = Tricks(self.evening)
+        # What the caller has to say besides the numbers, see sayings.py.
+        self.sayings = Sayings(self.evening, self._luck)
         # The number of the visit at the board, which grows with every visit and leg
         # and comes back with an undo, and that of the first visit of the match.
         self.visit_id = 1
@@ -428,7 +491,25 @@ class PracticeGame:
         self._places = [1]
         # Darts of the current visit thrown before the leg began.
         self._skip = 0
+        # Who threw them, where a player left with darts in the board: the name, or ""
+        # for a guest.
+        self._gone: str | None = None
         self._announced: str | None = None
+
+    def _luck(self, visit: int) -> random.Random:
+        """Chance for the sayings of a visit, the same however often it is asked."""
+        self.tricks.rolls(visit)
+        return random.Random(f"{self.tricks.seed}.{visit}.saying")
+
+    @property
+    def goes_on(self) -> bool:
+        """Whether a game or a training game is played, also one that waits for darts."""
+        return self.played != "" and not self.over
+
+    def at_the_board(self) -> list[str]:
+        """The names of the players of the game that goes on, none between games."""
+        seats = range(len(self.players)) if self.goes_on else ()
+        return [name for seat in seats if (name := self._name(seat))]
 
     @property
     def over(self) -> bool:
@@ -486,6 +567,14 @@ class PracticeGame:
         self.draws = saved.get("draws") is True
         level, delay = saved.get("bot_level"), saved.get("bot_delay")
         self.bot_level = level if type(level) is int and valid_level(level) else 0
+        # Up to version 2.20, no bot adapted to the players or stepped closer.
+        rival = saved.get("rival")
+        kept = rival if isinstance(rival, dict) else {}
+        self.rival.restore(kept)
+        self.bot_adapts = kept.get("adapts") is True and self.bot_level > 0
+        self.bot_tries = bounded_count(kept.get("tries"), 0, 10**6, 0)
+        self.bot_names.restore(saved.get("bot_names"))
+        self._moved = kept.get("moved") is True
         self.bot_delay = (
             float(delay)
             if isinstance(delay, int | float) and valid_delay(delay)
@@ -523,6 +612,15 @@ class PracticeGame:
         slots = self.mode.slots()
         self.players = [Player.restored(player, slots) for player in players]
         last = len(self.players) - 1
+        # Before the bot played the party games, the store didn't say whether it had a
+        # seat: it had one in X01 and Cricket, and none in a party game.
+        sits = saved.get("bot_sits")
+        self.bot_sits = (
+            sits
+            if isinstance(sits, bool)
+            else self.bot_level > 0 and self.mode.bot and self.mode.party is None
+        )
+        self.bot_invited = saved.get("bot_invited") is True
         self.current = bounded_count(saved.get("current"), 0, last, 0)
         self.leg_visits = bounded_count(saved.get("leg_visits"), 0, 10**6, 0)
         self.starter = bounded_count(saved.get("starter"), 0, last, 0)
@@ -616,6 +714,13 @@ class PracticeGame:
         self.serial = serial if type(serial) is int and serial >= 0 else 0
         # Up to version 2.11, nobody counted visits and legs, and nothing was told.
         self.facts.restore(saved.get("moments"))
+        tricks = saved.get("tricks")
+        self.tricks.restore(tricks)
+        self.sayings.restore(saved.get("sayings"))
+        if "evening" in saved:
+            self.evening.restore(saved["evening"])
+        else:
+            self.evening.adopt(tricks)
         self.visit_id = bounded_count(saved.get("visit_id"), 1, 10**9, 1)
         self._first_visit = bounded_count(
             saved.get("first_visit"), 1, self.visit_id, self.visit_id
@@ -650,6 +755,15 @@ class PracticeGame:
             "three_in_a_bed": self.three_in_a_bed,
             "bot_level": self.bot_level,
             "bot_delay": self.bot_delay,
+            "bot_sits": self.bot_sits,
+            "bot_invited": self.bot_invited,
+            "rival": {
+                "adapts": self.bot_adapts,
+                "tries": self.bot_tries,
+                "moved": self._moved,
+                **self.rival.stored(),
+            },
+            "bot_names": self.bot_names.stored(),
             # Kept only when set, so that a store of four players stays as it was.
             **(
                 {"max_players": self.max_players}
@@ -659,6 +773,7 @@ class PracticeGame:
             "golf_holes": self.golf_holes,
             "count_up_rounds": self.count_up_rounds,
             "bermuda_halve_on_miss": self.bermuda_halve_on_miss,
+            "last_round": self.last_round,
             **{rule: getattr(self, rule) for rule in PARTY_RULES},
             "drawn": own["drawn"],
             "doubles": self.doubles.stored(),
@@ -689,6 +804,9 @@ class PracticeGame:
             "match_started": self.match_started,
             "serial": self.serial,
             "moments": self.facts.stored(),
+            "tricks": self.tricks.stored(),
+            "sayings": self.sayings.stored(),
+            "evening": self.evening.stored(),
             "visit_id": self.visit_id,
             "first_visit": self._first_visit,
             "leg": self.leg_number,
@@ -711,16 +829,25 @@ class PracticeGame:
     # -- settings --------------------------------------------------------------
 
     def play(
-        self, game: int | str, players: int | None = None, alone: bool = False
+        self,
+        game: int | str,
+        players: int | None = None,
+        bot: bool | None = None,
+        alone: bool = False,
     ) -> None:
         """Start a match of X01, a Cricket or party game, or a training game,
         with this many players besides the bot or as many as before.
 
-        0 stops playing. With alone, a training game is for player 1, and the
-        others keep their seats for the next match.
+        `bot` says whether somebody asked for the bot, which a party game needs to have
+        it; where nobody says anything, it stays in the party games once it is there. 0
+        stops playing. With alone, a training game is for player 1, and the others keep
+        their seats for the next match.
         """
         self._resume()
         humans = self.humans if players is None else players
+        if bot is None:
+            bot = self.bot_invited and self.mode.party is not None
+        self.bot_invited = bot
         self.mode = self._mode(game, humans, alone)
         # The bot joins the games it plays, and leaves the others.
         self.set_players(humans)
@@ -814,18 +941,25 @@ class PracticeGame:
         return max(PARTY_PLAYERS, self.max_players)
 
     def set_players(self, count: int) -> None:
-        """Players besides the bot; the bot takes a seat of its own after them."""
+        """Players besides the bot; the bot takes a seat of its own after them, if they
+        leave it one."""
         self._resume()
-        bot = int(self._bot_plays())
-        humans = min(bounded_count(count, 1, NAME_SLOTS, 1), self.seats - bot)
+        humans = min(bounded_count(count, 1, NAME_SLOTS, 1), self.seats)
         mode = self.mode
         if isinstance(mode, DrillMatchMode):
             # A second player makes a training game a match, and the last one ends it.
             self.mode = self._mode(mode.kind, humans)
         elif isinstance(mode, DrillMode) and not mode.alone:
             self.mode = self._mode(mode.drill, humans)
-        self.players = [Player() for _ in range(humans + bot)]
+        self.bot_sits = self._bot_joins(humans)
+        self.players = [Player() for _ in range(humans + self.bot_sits)]
         self.new_match()
+
+    def _bot_joins(self, humans: int) -> bool:
+        """Whether the bot plays the game with so many players: once it has a level, if
+        they leave it a seat, and in a party game if somebody invited it."""
+        invited = self.bot_invited or self.mode.party is None
+        return self.bot_level > 0 and self.mode.bot and invited and humans < self.seats
 
     def set_max_players(self, count: int) -> None:
         """The most players of X01, the Cricket and the party games, the bot's
@@ -840,16 +974,46 @@ class PracticeGame:
             self.set_players(self.humans)
 
     def set_bot(self, level: int) -> None:
-        """The bot's level, 0 without the bot. A bot that joins or leaves the
-        game being played starts a new match; otherwise the new level plays
-        from the bot's next dart."""
+        """The bot's level, 0 without the bot, which it keeps from now on. A bot that
+        joins or leaves the game being played starts a new match; otherwise the new
+        level plays from the bot's next dart."""
         self._resume()
-        if not valid_level(level) or level == self.bot_level:
+        if not valid_level(level):
             return
-        humans, playing = self.humans, self._bot_plays()
-        self.bot_level = level
-        if self._bot_plays() != playing:
-            self.set_players(humans)
+        new = not self.bot_level
+        self.bot_adapts, self.bot_level = False, level
+        self._bot_comes(new)
+
+    def adapt_bot(self) -> None:
+        """A bot that adapts to the players from now on. Like a new level, it starts a
+        new match only where the bot joins the game."""
+        self._resume()
+        new = not self.bot_level
+        self.bot_adapts = True
+        self._meet()
+        self._bot_comes(new)
+
+    def _bot_comes(self, new: bool) -> None:
+        """Another bot is set, or none any more. One that nobody had set before, or that
+        comes before the first dart, joins the game being played, also a party game; one
+        that sits the match out goes on doing so."""
+        comes = self.bot_level > 0 and (new or self.fresh)
+        self.bot_invited = self.bot_invited or comes
+        joins = self._bot_joins(self.humans)
+        if joins != self.bot_sits and (comes or self.bot_sits):
+            self.set_players(self.humans)
+
+    def set_mood(self, mood: str) -> None:
+        """How the bot that adapts plays against its players, also for the next one."""
+        self._resume()
+        self.rival.mood = mood
+        if self.bot_adapts:
+            self._meet()
+
+    def _meet(self) -> None:
+        """The bot that adapts looks at its players, before their next visit."""
+        self.rival.meet(self.levels(), self.mode.skill)
+        self.bot_level = self.rival.level(self.mode.skill)
 
     def set_format(self, legs: int | None = None, sets: int | None = None) -> None:
         """Legs to win a set and sets to win the match, which start the match
@@ -1088,6 +1252,12 @@ class PracticeGame:
         if 0 <= index < NAME_SLOTS:
             self.names.extend([""] * (index + 1 - len(self.names)))
             self.names[index] = clean_name(name)
+            if self.bot_adapts and self.fresh:
+                self._meet()
+            if self.names[index]:
+                # A guest's dart waits for nobody else.
+                self.evening.waiting.pop(index, None)
+            self.bot_makes_room()
 
     def rename(self, index: int, name: str) -> bool:
         """Name one seat, as *Practice player N* does; whether it took the name.
@@ -1108,8 +1278,38 @@ class PracticeGame:
             return False
         for seat in twins:
             self.names[seat] = ""
+        if key and index < len(self.players) and index != self.bot_seat:
+            self._called(index, clean_name(name))
         self.set_name(index, name)
         return True
+
+    def _called(self, index: int, name: str) -> None:
+        """Another name for a seat in the middle of a match, or while its result still
+        shows: for the evening, a guest who gets a name stays the same person, and so
+        does a name that was mistyped, which has finished no leg. The dart that somebody
+        dressed goes along, also when nobody has thrown yet."""
+        old, fresh = self.names[index], self.fresh
+        profiles = self.profiles
+        if not old:
+            waiting, _ = self.evening.waiting.get(index, ({}, None))
+            here = {} if fresh else self.evening.dart_of(Seat(index, None))
+            profiles.hand_dart(name, waiting or here)
+            if not fresh:
+                self.evening.name(index, name)
+            return
+        profile = profiles.players.get(key_of(old))
+        mistyped = not fresh and (profile is None or not profile.legs_played)
+        if mistyped:
+            self.evening.rename(old, name)
+        if profile is None or key_of(old) == key_of(name):
+            return
+        # A name that nobody ever threw under was one for its dart alone.
+        alone = profiles.only_dressed(old)
+        if mistyped or (alone and key_of(name) not in profiles.players):
+            profiles.hand_dart(name, profile.dart)
+            profile.dart = {}
+            if alone:
+                del profiles.players[key_of(old)]
 
     def seat_first(self, name: str) -> None:
         """Give the first seat to a player, for a training game: whoever sat there
@@ -1120,17 +1320,23 @@ class PracticeGame:
         for seat, other in enumerate(self.names[1:], 1):
             if key and other.casefold() == key:
                 self.names[seat] = first
+                self.evening.move({0: seat, seat: 0})
         self.names[0] = clean_name(name)
+
+    def new_evening(self) -> None:
+        """Begins the evening anew, without the darts that are still on the board."""
+        self.evening.clear(self.visit_id if self._thrown() else None)
 
     def forget(self, name: str) -> None:
         """Clear the player slots with this name, in any upper and lower case,
         also in the settings a tournament left to come back to."""
-        key = name.strip().casefold()
+        key = key_of(name)
 
         def cleared(names: list[str]) -> list[str]:
             return ["" if slot.casefold() == key else slot for slot in names]
 
         self.names = cleared(self.names)
+        self.evening.forget(name)
         if self.resume:
             self.resume["names"] = cleared(self.resume["names"])
 
@@ -1146,6 +1352,7 @@ class PracticeGame:
         if names is None:
             return False
         self.names = names
+        self.evening.rename(name, new_name)
         if self.resume:
             self.resume["names"] = renamed_slots(
                 self.resume["names"], (name, new_name), new_name
@@ -1175,6 +1382,8 @@ class PracticeGame:
                 else {}
             ),
             "bot_level": self.bot_level,
+            "bot_adapts": self.bot_adapts,
+            "bot_mood": self.rival.mood,
             "legs_to_win": self.legs_to_win,
             "sets_to_win": self.sets_to_win,
             **{rule: self.setting(rule) for rule in MATCH_RULES},
@@ -1188,6 +1397,7 @@ class PracticeGame:
             return
         self.names, self.starts = list(saved["names"]), list(saved["starts"])
         self.bot_level = saved["bot_level"]
+        self.bot_adapts, self.rival.mood = saved["bot_adapts"], saved["bot_mood"]
         self.legs_to_win = saved["legs_to_win"]
         self.sets_to_win = saved["sets_to_win"]
         self.draws = False
@@ -1200,10 +1410,12 @@ class PracticeGame:
                 setattr(self, key, list(saved[key]))
         self.set_players(saved["players"])
 
-    def new_match(self) -> None:
+    def new_match(self, same_bot: bool = False) -> None:
         """Everybody starts from zero legs and sets; player 1 throws first,
-        unless a bull-off decides it."""
+        unless a bull-off decides it. After a match that saw a dart, another bot
+        sits down, by its name."""
         self._resume()
+        another_bot = self.match_started is not None and not same_bot
         self.serial += 1
         self.players = [Player() for _ in self.players]
         self.tallies = [Tally() for _ in self.players]
@@ -1217,19 +1429,46 @@ class PracticeGame:
         )
         self.leg_number, self.last_leg = 1, None
         self._places = list(range(1, len(self.players) + 1))
+        if self.bot_adapts:
+            self._meet()
+        if self.bot_seat is None:
+            self.bot_names.leaves()
+        elif another_bot:
+            self.name_bot()
+        else:
+            self.bot_makes_room()
         self._next_leg()
         self._first_visit = self.visit_id
 
     def rematch(self) -> None:
-        """A new match of the same players, who all move up one seat: the second one
-        throws first, and partners stay partners."""
-        humans = self.humans
-        seats = min(humans, MAX_PLAYERS)
-        teamed = self._teamed()
-        starts = [self.starts[seat % 2 if teamed else seat] for seat in range(seats)]
-        self.names[:humans] = [*self.names[1:humans], self.names[0]]
-        self.starts[:seats] = [*starts[1:], starts[0]]
-        self.new_match()
+        """A new match of the same players: the next one in the order throws first, and
+        partners stay partners. The bot keeps its seat and its name."""
+        order = self._next_order()
+        self.names[: len(order)] = [self.names[seat] for seat in order]
+        self.evening.move({seat: place for place, seat in enumerate(order)})
+        starts = dict(enumerate(self.starts))
+        self.starts = [
+            starts.get(seat, 0) for seat in order[:MAX_PLAYERS]
+        ] + self.starts[len(order) :]
+        self.new_match(same_bot=True)
+
+    def _next_order(self) -> list[int]:
+        """The seats in the order of a rematch, in which everybody moves up by one.
+        Beside a bot, which has the last seat, its two opponents change places. Where
+        partners have different start scores, whoever's their team plays from stays its
+        first player, so that both teams keep theirs."""
+        order = list(range(self.humans))
+        if not self._teamed():
+            return [*order[1:], order[0]]
+        same = self.starts[0] == self.starts[2]
+        if self.bot_seat is not None:
+            return [2, 1, 0] if same else order
+        return [1, 2, 3, 0] if same else [1, 0, 3, 2]
+
+    def share_starts(self, given: int) -> None:
+        """Start scores for two teams, one each, are those of both partners."""
+        if self._teamed() and given <= TEAM_PLAYERS // 2:
+            self.starts[2:] = self.starts[:2]
 
     def new_leg(self) -> None:
         """Start the leg again from the full score: what it added to the
@@ -1265,29 +1504,63 @@ class PracticeGame:
         for index, player in enumerate(self.players):
             player.new_leg(self.mode.start(index), slots)
         self.mode.new_leg()
+        if self.bot_adapts:
+            self.rival.leg()
+        self.bot_tries, self._moved = 0, False
         self.current = self.starter
-        self._skip = len(self._visit)
+        self._skip, self._gone = len(self._visit), None
         self._announced = None
 
     # -- play ------------------------------------------------------------------
 
     def _name(self, index: int) -> str | None:
-        """The name of the player in a seat; the bot has none of its own."""
+        """The name of the player in a seat; that of the bot is no player's, see
+        bot_name."""
         if index == self.bot_seat or index >= len(self.names):
             # Seats beyond the eighth have a name once one was given.
             return None
         return self.names[index] or None
 
-    def _bot_plays(self) -> bool:
-        """The bot plays X01 and the Cricket games once it has a level."""
-        return self.bot_level > 0 and self.mode.bot
+    @property
+    def bot_name(self) -> str | None:
+        """The first name of the bot that plays, as a caller says it."""
+        return None if self.bot_seat is None else self.bot_names.name
+
+    def taken_names(self, players: Iterable[str] = ()) -> set[str]:
+        """The names that the bot can't have, as `called` writes them: those of the
+        players of the game and of `players`, and of everybody with a profile, here and
+        on the other boards, with the bots there."""
+        around = (*self.known_names, *self.names_elsewhere(), *players)
+        return {called(name) for name in around if name}
+
+    @property
+    def known_names(self) -> list[str]:
+        """The players of the game and everybody with a profile."""
+        return [*self.names, *(one.name for one in self.profiles.players.values())]
+
+    def name_bot(self) -> None:
+        """Another name for the bot that plays, see BotName.meet."""
+        if self.bot_seat is not None:
+            self.bot_names.meet(self.taken_names())
+
+    def offer_bot_name(self, players: Iterable[str], another: bool) -> str | None:
+        """The name of the bot in the next match, against `players`, or another one."""
+        return self.bot_names.offer(self.taken_names(players), another)
+
+    def bot_makes_room(self) -> None:
+        """The bot takes another name where a player has its own now."""
+        if self.bot_seat is not None:
+            self.bot_names.stays(self.taken_names())
+
+    def _bot_mark(self) -> dict[str, Any]:
+        """What tells the bot from a player, wherever the game shows a seat."""
+        return {"bot": True, "bot_name": self.bot_name}
 
     @property
     def bot_seat(self) -> int | None:
         """The bot's seat, the last one, while it plays."""
-        if not self._bot_plays() or len(self.players) < 2:
-            return None
-        return len(self.players) - 1
+        plays = self.bot_sits and self.mode.bot and len(self.players) > 1
+        return len(self.players) - 1 if plays else None
 
     @property
     def bot_up(self) -> bool:
@@ -1296,6 +1569,70 @@ class PracticeGame:
         if seat is None or self.over:
             return False
         return self.up == seat
+
+    def levels(self) -> list[Levels]:
+        """How well the players throw now, those of whom anybody knows something; their
+        doubles alone say enough where the game is about them."""
+        forms = [
+            self._form(seat)
+            for seat in range(len(self.players))
+            if seat != self.bot_seat
+        ]
+        doubles = self.mode.skill == "doubles"
+        return [
+            form.levels() for form in forms if form.known or (doubles and form.tries)
+        ]
+
+    def _form(self, index: int) -> Form:
+        """The form of the player in a seat: what the evening says, unless it is over,
+        and where it says nothing yet, the statistics."""
+        seat = self.seated(index)
+        over = self.clock is not None and self.evening.over(self.clock())
+        share = None if over else self.evening.known(seat)
+        form = Form.restored(share.form if share else {})
+        profile = self.profiles.players.get(key_of(seat.name or ""))
+        if profile:
+            form.learn(profile)
+        return form
+
+    @property
+    def bot_throws(self) -> float:
+        """The level of the bot's next dart. One that adapts throws at a double as its
+        players do, and has good and bad spells."""
+        if not self.bot_adapts:
+            return self.bot_level
+        double = self.mode.at_a_double()
+        return self.rival.throws("doubles" if double else self.mode.skill)
+
+    def bot_aim(self, thrown: int) -> Goal | None:
+        """Where the bot at the board aims after so many darts of its visit; None once
+        the visit is over."""
+        if self.bulling:
+            return None if thrown else Goal(aim_dart(self.snapshot()).bed)
+        return None if thrown >= BOT_DARTS else self.mode.bot_goal()
+
+    @property
+    def bot_marks(self) -> bool:
+        """Whether the bot throws with the scatter that brings the marks of its level in
+        the Cricket games."""
+        return self.mode.skill == "marks"
+
+    @property
+    def bot_closer(self) -> float:
+        """How many steps closer to the board the bot stands."""
+        marks = self.mode.skill == "marks"
+        if not self.bot_adapts:
+            return steps(self.bot_level, self.bot_tries, marks)
+        mood = self.rival.mood
+        closer = steps(self.bot_level, self.bot_tries, marks, WAITS[mood])
+        return min(closer, CLOSEST[mood])
+
+    @property
+    def bot_pause(self) -> float:
+        """The seconds before the bot's next dart: whoever has hardly ever thrown takes
+        a little more time, and in a long leg of a party game a little less."""
+        slower = SLOWER if self.bot_level < STEADY else 1
+        return self.bot_delay * slower * self.mode.pace
 
     def _teamed(self) -> bool:
         """Four players of X01 or a Cricket game play as two teams."""
@@ -1340,8 +1677,9 @@ class PracticeGame:
     @property
     def set_aside(self) -> bool:
         """Whether the darts on the board count for no visit of the game: the
-        leg, the match or the game began after them."""
-        return bool(self._visit) and self._skip >= len(self._visit)
+        leg, the match or the game began after them, or they are those of who left,
+        and one more that landed on three of them."""
+        return bool(self._visit) and not self._thrown()
 
     @property
     def kind(self) -> int | str | None:
@@ -1367,11 +1705,23 @@ class PracticeGame:
             return None
         return self._name(self.up)
 
+    def throws(self, dart: int | None = None) -> dict[str, str | None]:
+        """Who throws the darts of an event: the name, if they have one, and that of
+        the bot at the board. A `dart` of the visit, from 1, can be of a player who has
+        left the match since then, and of who begins the next one with it. Between two
+        matches of a tournament, it is nobody's."""
+        if dart is not None and self._gone is not None and dart <= self._skip:
+            return {"name": self._gone or None}
+        if dart is not None and self.mode.playing and self.over:
+            return {"name": None if self.hold else self._name(0)}
+        bot = self.mode.playing and self.up == self.bot_seat
+        return {"name": self.thrower, **({"bot_name": self.bot_name} if bot else {})}
+
     def lineup(self) -> dict[str, Any]:
         """The game set up on the board as game_started tells it: the game, the
         players by seat with their names, the start scores in X01, the format,
-        and the seat and the level of the bot. A training game without a match is
-        for player 1 alone."""
+        and the seat, the level and the name of the bot. A training game without a
+        match is for player 1 alone."""
         training = self.drill is not None
         seats = 1 if training else len(self.players)
         bot = self.bot_seat
@@ -1384,6 +1734,7 @@ class PracticeGame:
             "sets": None if training else self.sets_to_win,
             "bot_player": None if bot is None else bot + 1,
             "bot_level": None if bot is None else self.bot_level,
+            "bot_name": self.bot_name,
         }
 
     def victor(self) -> dict[str, Any]:
@@ -1395,6 +1746,7 @@ class PracticeGame:
         return {
             "winner": who.get("team_name") or who["name"],
             "player": self.winner + 1,
+            **self._guest(self.winner),
         }
 
     def _who(self, index: int) -> dict[str, Any]:
@@ -1403,9 +1755,10 @@ class PracticeGame:
             "player": index + 1,
             "name": self._name(index),
             "players": len(self.players),
+            **self._guest(index),
         }
         if index == self.bot_seat:
-            who["bot"] = True
+            who.update(self._bot_mark())
         if self._teamed():
             who["team"] = index % 2 + 1
             who["team_name"] = self._team_name(index % 2)
@@ -1475,11 +1828,24 @@ class PracticeGame:
         ]
 
     def _seat(self, index: int) -> dict[str, Any]:
-        """The team of a seat and whether the bot sits there, where that applies."""
+        """The team of a seat, whether the bot sits there and the number of a guest,
+        where that applies."""
         seat: dict[str, Any] = {"team": index % 2 + 1} if self._teamed() else {}
         if index == self.bot_seat:
-            seat["bot"] = True
-        return seat
+            seat.update(self._bot_mark())
+        return {**seat, **self._guest(index)}
+
+    def number_of(self, index: int) -> int:
+        """The number that a player without a name is called by, on the scoreboard and by
+        the caller: the seat that they began the match in, also once somebody has left and
+        the seats moved up."""
+        return self._places[index]
+
+    def _guest(self, index: int) -> dict[str, int]:
+        """This number, where it isn't the one of the seat."""
+        number = self.number_of(index)
+        nameless = self._name(index) is None and index != self.bot_seat
+        return {"place": number} if nameless and number != index + 1 else {}
 
     def _won(
         self, winner: int, leg: dict[str, Any], won_match: dict[str, Any]
@@ -1574,8 +1940,7 @@ class PracticeGame:
             if self.match_started is None and self._thrown():
                 self.match_started = stamp(now)
         events = [] if self.bulling else self.mode.track()
-        self.facts.follow(now)
-        return events
+        return [*events, *self.facts.follow(now)]
 
     def score_visit(
         self,
@@ -1605,6 +1970,19 @@ class PracticeGame:
             return {}
         return self.mode.visit_result()
 
+    def worth(self, ended: bool = False) -> dict[str, Any] | None:
+        """What the visit on the board is worth in the game so far, see facts.Worth, with
+        each of its darts where one is worth something else than its bed; with `ended`,
+        what the whole visit was worth, now that its darts are pulled. None in a bull-off
+        and for darts thrown before the game started."""
+        if self.bulling or not self._thrown():
+            return None
+        count = self.mode.count(ended)
+        if count is None or count.worth is None:
+            return None
+        each = {} if ended else {"darts": [dart.told() for dart in count.each]}
+        return {**count.worth.told(), **each}
+
     def finish_visit(self, empty: bool = False, *, now: datetime) -> Events:
         """Book the visit whose darts were pulled; then the next player throws.
 
@@ -1618,15 +1996,63 @@ class PracticeGame:
         if not self.bot_up:
             self.double_hits.record(self._thrown())
         played = self.drill is not None or (self.mode.playing and not self.over)
-        booked = played and bool(self._thrown() or (empty and self.passes()))
-        ended = self.facts.end() if booked else None
+        # The last one of Killer wins with the darts of those who left.
+        ends = bool(self._thrown()) or self.last_one or (empty and self.passes())
+        booked = played and ends
+        # What the visit says of its player has to be asked before it is booked.
+        seat, ending = self.up, self.mode.ending()
+        effort = self.mode.effort() if booked and not self.bulling else None
+        leg = self.serial, self.leg_number
+        ended = self.facts.end(now) if booked else None
         if not self.mode.playing:
             events = self.mode.book(now)
         elif booked:
             events = self._book_bull_off() if self.bulling else self.mode.book(now)
-        self.facts.book(ended, events, now)
+        events = [*self.facts.book(ended, events, now), *events]
+        if effort and seat == self.bot_seat:
+            self._bot_threw(effort, leg == (self.serial, self.leg_number), now)
+        elif effort:
+            self._player_threw(seat, effort, ending, now)
         self._visit, self._skip, self._announced = [], 0, None
+        self._gone = None
         return self._summarized(events, True, now)
+
+    def _bot_threw(self, effort: Effort, goes_on: bool, now: datetime) -> None:
+        """The bot has thrown, in a leg that goes on or has ended with it: whether it
+        stands closer to the board from now on."""
+        before = self.bot_closer
+        if goes_on and effort.nowhere and not (self.bot_adapts and self._moved):
+            self.bot_tries += 1
+        elif goes_on and self.mode.steps_back:
+            # A mark or a hit more, and it steps back again.
+            self.bot_tries = 0
+        self._moved = False
+        if self.bot_adapts:
+            self.rival.threw()
+        if self.bot_closer > before == 0:
+            self._tell_of_bot("bot_closer", {}, now)
+
+    def _player_threw(
+        self, seat: int, effort: Effort, ending: bool, now: datetime
+    ) -> None:
+        """A player has thrown: the evening keeps the form, and the bot that adapts goes
+        along with it."""
+        self._moved = self._moved or not effort.nowhere
+        form = self._form(seat)
+        form.follow(effort)
+        if share := self.evening.known(self.seated(seat)):
+            share.form = form.stored()
+        if not self.bot_adapts or self.bot_seat is None:
+            return
+        skill = self.mode.skill
+        turn = self.rival.follow(self.levels(), skill, ending)
+        self.bot_level = self.rival.level(skill)
+        if turn:
+            self._tell_of_bot("bot_pace", turn._asdict(), now)
+
+    def _tell_of_bot(self, kind: str, details: dict[str, Any], now: datetime) -> None:
+        assert self.bot_seat is not None
+        self.facts.tell_of_bot(self.bot_seat + 1, kind, details, now)
 
     # -- what a card can't tell from two states ----------------------------------
 
@@ -1672,6 +2098,33 @@ class PracticeGame:
         if not self.mode.playing or self.over or self.bulling or not self.darts_left:
             return None
         return self.decision(self.current)[0] if self.mode.decisive() else None
+
+    def stakes_of(self, seat: int) -> str | None:
+        """The same for a player who throws later, from the seat, as if nothing changed
+        until then: the darts on the board don't count."""
+        now = self.current, self._visit, self._skip
+        self.current, self._visit, self._skip = seat, [], 0
+        try:
+            return self.stakes()
+        finally:
+            self.current, self._visit, self._skip = now
+
+    def tension(self, progress: float) -> int:
+        """How tense the match is before the next dart, from 0 to 4, once so much of the
+        leg is played, see sayings.tension. Calm, where nobody plays, and relaxed, where
+        somebody plays alone."""
+        if not self.mode.playing or self.over:
+            return CALM
+        seats = range(len(self.players))
+        if len(seats) == 1:
+            return CHAT
+        wins = {self.decision(seat)[0] == "match" for seat in seats}
+        return tension(
+            self.stakes(),
+            progress,
+            decides="some" if len(wins) > 1 else "all" if True in wins else "none",
+            legs=max(self.legs_to_win, self.sets_to_win) > 1,
+        )
 
     def winning_beds(self) -> list[str]:
         """Every bed with which the next dart decides what is at stake."""
@@ -1740,12 +2193,14 @@ class PracticeGame:
 
     def seat_of(self, name: str) -> int | None:
         """The seat of a player of the match, in any upper and lower case; a player
-        without a name goes by the number of the seat."""
+        without a name goes by the number that they began with."""
         key = clean_name(name).casefold()
         seats = [seat for seat in range(len(self.players)) if seat != self.bot_seat]
         named = [seat for seat in seats if key and self.names[seat].casefold() == key]
         guests = [
-            seat for seat in seats if not self.names[seat] and key == str(seat + 1)
+            seat
+            for seat in seats
+            if not self.names[seat] and key == str(self.number_of(seat))
         ]
         return next(iter([*named, *guests]), None)
 
@@ -1762,15 +2217,26 @@ class PracticeGame:
         What they have thrown in the leg counts for no statistic, like a leg that
         nobody ends, and their darts on the board count for no visit."""
         players = len(self.players)
-        who = {"game": self.mode.kind, "name": self._name(seat), "player": seat + 1}
+        who = {
+            "game": self.mode.kind,
+            "name": self._name(seat),
+            "player": seat + 1,
+            **self._guest(seat),
+        }
         up = self.up == seat
+        gone = (self._name(self.up) or "") if self._thrown() else self._gone
         if self.mode.leave(seat):
+            self.evening.number(self.seated(seat))
             # The name stays in the first seat that nobody plays from now on.
             self.names.insert(players - 1, self.names.pop(seat))
+            behind = {other: other - 1 for other in range(seat + 1, players)}
+            self.evening.move({seat: players - 1, **behind})
             if players <= MAX_PLAYERS:
                 self.starts.insert(players - 1, self.starts.pop(seat))
             del self.players[seat], self.tallies[seat], self._places[seat]
             self.facts.leave(seat + 1, self._first_visit)
+            self.tricks.leave(seat + 1)
+            self.sayings.leave(seat + 1)
             self._leave_last_leg(seat + 1)
             self.set_starter = seat_after(self.set_starter, seat, players)
             self.starter = seat_after(self.starter, seat, players)
@@ -1779,14 +2245,13 @@ class PracticeGame:
                 # Who throws first is decided anew among those who stay.
                 self.bulling = BullOff(list(range(players - 1)))
                 up = True
-            if up:
-                self._skip = len(self._visit)
-                self.visit_id += 1
-        elif up and not self._thrown():
+        elif up:
+            # Out of Killer. The last one has won once the darts are pulled.
             assert self.party is not None
             self.current = self.party.next(seat)
-            self.visit_id += 1
         if up:
+            self._skip, self._gone = len(self._visit), gone
+            self.visit_id += 1
             # What another player's darts have won or bust is announced already.
             self._announced = None
         events: Events = [("player_left", {**who, "players": len(self.players)})]
@@ -1815,12 +2280,40 @@ class PracticeGame:
 
     # -- bull-off ----------------------------------------------------------------
 
-    def _book_bull_off(self) -> Events:
-        """The first dart of the visit counts; the closest dart starts the match."""
+    @property
+    def bull_dart(self) -> int | None:
+        """Which dart of the visit counts in the bull-off, by its index: the first one
+        that stayed in the board. One that bounced off is thrown again, as the WDF wants
+        (12.03). None while there is none."""
+        return next(
+            (
+                index
+                for index, dart in enumerate(self._thrown())
+                if not bounced_off(dart, self._position(index))
+            ),
+            None,
+        )
+
+    @property
+    def bull_follower(self) -> int | None:
+        """The seat that the next dart at the bull belongs to, once the player at the
+        board has thrown theirs, which stays in the board where it missed the bull
+        (WDF 21). None before that and for the last player; the bot waits for the
+        takeout."""
         bulling = self.bulling
+        if bulling is None or self.bull_dart is None:
+            return None
+        return None if bulling.follower == self.bot_seat else bulling.follower
+
+    def _book_bull_off(self) -> Events:
+        """The dart that counts is booked; the closest dart starts the match."""
+        bulling, counted = self.bulling, self.bull_dart
         assert bulling is not None
+        if counted is None:
+            # Every dart bounced off: the same player throws again.
+            return [self._turn()]
         winner = bulling.book(
-            self._thrown()[0], self._position(0), self.bull_off_distance
+            self._thrown()[counted], self._position(counted), self.bull_off_distance
         )
         if winner is None:
             return [self._turn()]
@@ -1834,14 +2327,18 @@ class PracticeGame:
         bulling = self.bulling
         if bulling is None:
             return None
-        thrown = self._thrown()
-        live = {
-            "distance": distance_mm(self._position(0)) if thrown else None,
-            "hit": hit_key(thrown[0]) if thrown else None,
-        }
+        thrown, counted = self._thrown(), self.bull_dart or 0
+        live: dict[str, Any] = {"distance": None, "hit": None}
+        if thrown:
+            dart = thrown[counted]
+            live = {
+                "distance": measured_mm(dart, self._position(counted)),
+                "hit": hit_key(dart),
+            }
         return {
             "player": bulling.thrower + 1,
             "name": self._name(bulling.thrower),
+            **self._guest(bulling.thrower),
             "rethrow": bulling.rethrow,
             "by_distance": self.bull_off_distance,
             "throws": [
@@ -2021,6 +2518,7 @@ class PracticeGame:
                             "player": index + 1,
                             "name": self._name(index),
                             "points": scored,
+                            **self._seat(index),
                         }
                         for index, scored in enumerate(points)
                     ],
@@ -2074,24 +2572,37 @@ class PracticeGame:
             "darts": player.match_darts,
         }
         if index == self.bot_seat:
-            entry["bot"] = True
+            entry.update(self._bot_mark())
+        entry.update(self._guest(index))
         entry.update(self.mode.summary_entry(index, player, tally))
         return entry
 
-    def _settled(self, now: datetime) -> list[dict[str, Any]]:
-        """Every player's numbers of the summary once the visit that decides
-        the match is booked: a scratch copy of the game books it."""
-        # The copy must not touch the profiles and doubles of the players.
+    def _booked_ahead(self, now: datetime) -> PracticeGame:
+        """A scratch copy of the game that has booked the visit on the board."""
+        # The copy must not touch the profiles and doubles of the players, nor Home
+        # Assistant, nor copy the other boards.
         memo: dict[int, Any] = {
+            id(self.names_elsewhere): tuple,
+            id(self.room): lambda: None,
             id(self.profiles): Profiles(),
             id(self.doubles): DoubleStats(),
             id(self.double_hits): DoubleHits(),
         }
         scratch = copy.deepcopy(self, memo)
         scratch.finish_visit(now=now)
-        assert scratch.summary is not None
-        players: list[dict[str, Any]] = scratch.summary["players"]
+        return scratch
+
+    def _settled(self, now: datetime) -> list[dict[str, Any]]:
+        """Every player's numbers of the summary once the visit that decides
+        the match is booked."""
+        summary = self._booked_ahead(now).summary
+        assert summary is not None
+        players: list[dict[str, Any]] = summary["players"]
         return players
+
+    def leg_ahead(self, now: datetime) -> dict[str, Any]:
+        """The leg that the darts on the board win, as its booking will note it."""
+        return self._booked_ahead(now).legs[0]
 
     def _summarized(self, events: Events, booked: bool, now: datetime) -> Events:
         """A won or drawn match announces every player's numbers of its summary."""
@@ -2121,8 +2632,8 @@ class PracticeGame:
         they store is a copy but for the matches of the history, which never
         change and are most of the store, see Profiles.stored."""
         stored = self.stored()
-        # The facts never change either.
-        kept = {key: stored.pop(key) for key in ("profiles", "moments")}
+        # The facts and what the evening keeps of them never change either.
+        kept = {key: stored.pop(key) for key in ("profiles", "moments", "evening")}
         return {**copy.deepcopy(stored), **kept, **self.stored_visit()}
 
     def rewind(
@@ -2139,13 +2650,21 @@ class PracticeGame:
         booked, and what follows goes on after the last one that was told.
         """
         self.mode = GameMode(self)
+        # Whoever dressed a dart since then keeps it.
+        named = {one.name: one.dart for one in self.profiles.players.values()}
+        dresses = self.evening.dresses()
         self.restore(checkpoint)
+        for name, dart in named.items():
+            self.profiles.dress(name, dart)
+        self.evening.dress_again(dresses, now)
         self.resume_visit(checkpoint, visit, positions, now)
 
     def stored_visit(self) -> dict[str, Any]:
         """What the game knows of the visit on the board besides its darts: how
-        many of them were there when the leg or the training game began."""
-        return {"on_board": self._skip, **self.mode.checkpoint()}
+        many of them were there when the leg or the training game began, and who threw
+        those before leaving."""
+        gone = {} if self._gone is None else {"gone": self._gone}
+        return {"on_board": self._skip, **gone, **self.mode.checkpoint()}
 
     def resume_visit(
         self,
@@ -2157,15 +2676,151 @@ class PracticeGame:
         """The visit that was on the board when the game was stored, thrown
         again. Darts that counted for no visit then count for none now."""
         on_board = bounded_count(saved.get("on_board"), 0, len(visit), 0)
+        gone = saved.get("gone")
         self._visit, self._skip = [], on_board
+        self._gone = gone if isinstance(gone, str) else None
         self._announced = None
         self.mode.rewind(saved)
         self.track(visit, positions, now=now)
 
     # -- state -----------------------------------------------------------------
 
+    @property
+    def played(self) -> int | str:
+        """The game or the training game that is played, for the evening."""
+        return self.drill or self.kind or ""
+
+    def seated(self, index: int) -> Seat:
+        """Who sits in a seat, for the evening."""
+        bot = index == self.bot_seat
+        return Seat(index, self._name(index), bot, self.number_of(index))
+
+    @property
+    def seats_taken(self) -> list[Seat]:
+        """Who sits in each seat."""
+        return [self.seated(index) for index in range(len(self.players))]
+
+    # -- the darts of the players, see darts.py --------------------------------------
+
+    def dress(
+        self, name: str | None, place: int, dart: dict[str, str], now: datetime
+    ) -> None:
+        """What a player chose of the dart from now on, or the guest in this seat, from 0;
+        nothing for the first one again."""
+        if name:
+            self.profiles.dress(name, dart)
+        else:
+            self.evening.dress(place, dart, now)
+
+    def keeps_dart(self, seat: Seat) -> bool:
+        """Whether there is somebody to keep a dart for: a player with a profile or in the
+        game, or a guest in the game or in the evening."""
+        key = key_of(seat.name or "")
+        if seat.name and key in self.profiles.players:
+            return True
+        if seat.name is None and self.evening.known(seat):
+            return True
+        playing = self.mode.playing or self.drill is not None
+        return playing and any(
+            key_of(one.name) == key if seat.name and one.name else one[:3] == seat[:3]
+            for one in self.seats_taken
+        )
+
+    def looks(
+        self, players: Sequence[tuple[str | None, dict[str, str] | None]], playing: int
+    ) -> list[dict[str, Any]]:
+        """The darts of players who would take these seats, as the game will show them:
+        what each of them `own`s of it by choice, and the `first` one, without that. A
+        guest can bring a choice along that nobody knows yet. The first `playing` of them
+        play together, and the others rest."""
+        seats = [Seat(place, name) for place, (name, _) in enumerate(players)]
+        shares = [self.evening.known(seat) for seat in seats]
+        found = [
+            (key, own if brought is None else brought)
+            for (key, own), (_, brought) in zip(
+                map(self._own_dart, seats, shares), players, strict=True
+            )
+        ]
+
+        def look(place: int, own: dict[str, str]) -> dict[str, Any]:
+            mine = (found[place][0], own)
+            highest = self._highest(seats[place], shares[place])
+            if place >= playing:
+                return shown(apart([mine])[0], highest)
+            beside = [*found[:place], mine, *found[place + 1 : playing]]
+            return shown(apart(beside)[place], highest)
+
+        return [
+            {
+                "dart": look(place, own),
+                "own": own,
+                "first": look(place, {}),
+                "known": self.keeps_dart(seats[place]),
+            }
+            for place, (_, own) in enumerate(found)
+        ]
+
+    def _own_dart(self, seat: Seat, share: Share | None) -> tuple[str, dict[str, str]]:
+        """A key of the player for the first dart, and what they chose of theirs."""
+        if seat.bot:
+            return "", ROBOT
+        if seat.name is None:
+            place = share.seat if share and share.seat else seat.place + 1
+            return f"#{place}", self.evening.dart_of(seat) or (
+                share.dart if share else {}
+            )
+        key = key_of(seat.name)
+        profile = self.profiles.players.get(key)
+        return key, profile.dart if profile else {}
+
+    def _highest(self, seat: Seat, share: Share | None) -> int:
+        """The best visit of somebody, as far as anybody knows."""
+        profile = self.profiles.players.get(key_of(seat.name or ""))
+        return max(
+            share.highest if share else 0, profile.highest_visit if profile else 0
+        )
+
+    def _worn(self, seat: Seat, share: Share) -> dict[str, Any]:
+        """The dart of somebody who is no part of the game."""
+        return shown(
+            apart([self._own_dart(seat, share)])[0], self._highest(seat, share)
+        )
+
+    def _likes(self, seat: Seat, bust: bool) -> list[str]:
+        """What the dart in this seat is like now."""
+        if seat.bot:
+            return []
+        own = self.tricks.story(self.serial, seat.place + 1)
+        if own.busts or (bust and seat.place == self.up):
+            return ["plaster"]
+        if own.good >= HOT:
+            return ["hot"]
+        hour = self.facts.hour
+        late = hour is not None and (hour >= LATE or hour < EARLY)
+        return ["sleepy"] if late and not own.awake else []
+
+    def _show_darts(self, game: dict[str, Any], evening: Evening) -> None:
+        """The darts of the seats, and of everybody in the evening."""
+        bust = bool((game["drill"] or game).get("bust"))
+        found = [(seat, evening.known(seat)) for seat in self.seats_taken]
+        worn = apart([self._own_dart(seat, share) for seat, share in found])
+        game["darts_worn"] = [
+            shown(dart, self._highest(seat, share), self._likes(seat, bust))
+            for dart, (seat, share) in zip(worn, found, strict=True)
+        ]
+        for one in game["evening"]["players"]:
+            share = evening.shares[one["key"]]
+            # Somebody who isn't in the game has no seat, and nobody beside them.
+            nowhere = Seat(-1, share.name or None, share.bot)
+            one["dart"] = (
+                game["darts_worn"][one["player"] - 1]
+                if one["player"]
+                else self._worn(nowhere, share)
+            )
+
     def snapshot(self) -> dict[str, Any]:
         seat = self.bot_seat
+        evening = self.facts.evening()
         common = {
             "double_out": self.double_out,
             **{rule: getattr(self, rule) for rule in X01_RULES},
@@ -2193,6 +2848,7 @@ class PracticeGame:
             "next_player": None,
             "last_leg": self.last_leg,
             "moments": list(self.facts.told),
+            "evening": evening.snapshot(self.seats_taken),
             # Copies: Home Assistant keeps the attributes of every state it wrote.
             "legs": [dict(leg) for leg in self.legs],
             "summary": copy.deepcopy(self.summary),
@@ -2201,11 +2857,49 @@ class PracticeGame:
             "double_in": self.double_in,
             "bull_off": self._bull_off_snapshot(),
             "teams": self._teams_snapshot(),
-            "bot": None
-            if seat is None
-            else {"player": seat + 1, "level": self.bot_level},
+            "bot": None if seat is None else self._bot_snapshot(seat),
         }
-        return self.mode.snapshot(common)
+        game = {**self.mode.snapshot(common), **self._guest(self.current)}
+        trained = self.drills[self.drill].done if self.drill else None
+        if isinstance(match := self.party, DrillMatch):
+            trained = match.share(self.current, self._thrown())
+        ahead, game["leg_progress"] = standing(game, trained)
+        for score, lead in zip(game.get("scores", []), ahead, strict=False):
+            score["lead"] = lead
+        game["tension"] = self.tension(game["leg_progress"] or 0)
+        # What the visit is worth in the game, which its beds don't say.
+        game["worth"] = self.worth()
+        self._show_darts(game, evening)
+        return game
+
+    def _bot_snapshot(self, seat: int) -> dict[str, Any]:
+        """The bot in its seat: its name, the level it plays now and the player that this
+        is, if it is one of them; whether it adapts, in which mood, and whether it has
+        just sped up or slackened; and whether it stands closer to the board."""
+        adapts = self.bot_adapts
+        return {
+            "player": seat + 1,
+            "name": self.bot_name,
+            "level": self.bot_level,
+            "figure": None if adapts else figure_of(self.bot_level),
+            "adapts": adapts,
+            "mood": self.rival.mood if adapts else None,
+            "trend": self.rival.trend if adapts else None,
+            "closer": self.bot_closer > 0,
+            **self._bot_aims(),
+        }
+
+    def _bot_aims(self) -> dict[str, Any]:
+        """In a party game, the bed that the bot at the board aims at, and the player
+        whose life or points the dart is to cost."""
+        if self.party is None:
+            return {}
+        goal = self.mode.bot_goal() if self.bot_up and not self.bulling else None
+        after = goal.after if goal else None
+        return {
+            "aim": goal.bed if goal else None,
+            "after": None if after is None else after + 1,
+        }
 
     # -- analysis ----------------------------------------------------------------
 
@@ -2234,8 +2928,9 @@ class PracticeGame:
         if self.bulling:
             booking.player = self.bulling.thrower
             booking.game = "bull_off"
-            booking.end = booking.start + 1
-            booking.aims[booking.start] = "BULL"
+            booking.end = booking.start + (self.bull_dart or 0) + 1
+            for index in range(booking.start, booking.end):
+                booking.aims[index] = "BULL"
         else:
             self.mode.booking(booking, thrown)
         booking.name = None if booking.player is None else self._name(booking.player)

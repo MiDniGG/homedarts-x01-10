@@ -148,7 +148,8 @@ const TRAINING_CSS = `${BASE_CSS}${DIALOG_CSS}
   .heat-caption {
     position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px;
     font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none; color: var(--primary-text-color);
-    background: var(--ha-card-background, var(--card-background-color, #fff)); box-shadow: 0 1px 4px rgba(0,0,0,.25);
+    --ad-card-fill: var(--ha-card-background, var(--card-background-color, #fff));
+    background: linear-gradient(var(--ad-card-fill), var(--ad-card-fill)), var(--primary-background-color, #fff); box-shadow: 0 1px 4px rgba(0,0,0,.25);
   }
   .heat-caption:empty { opacity: 0; }
   .heat-bed { stroke: rgba(0,0,0,.25); stroke-width: .6; }
@@ -670,7 +671,7 @@ export function trainingCard(CardBase) {
         const running = this._state("session")?.state === "on";
         const confirming = running && this._confirm === "end_session";
         toggle.hidden = !this._ids.session;
-        toggle.textContent = this._t(confirming ? "confirm" : running ? "end_session" : "start_session");
+        toggle.textContent = this._t(confirming ? "confirm_session" : running ? "end_session" : "start_session");
         toggle.classList.toggle("primary", !running);
         toggle.classList.toggle("confirm", confirming);
       }

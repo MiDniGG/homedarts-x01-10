@@ -4,7 +4,7 @@
 
 import { escapeHtml, fill } from "./texts.js";
 import { avatarHtml, finite, IDLE_PANELS, named } from "./entities.js";
-import { gameName } from "./games.js";
+import { botOf, gameName, nameHtml, playerName } from "./games.js";
 import { factsBlock, factsHtml } from "./game-panels.js";
 import { bestsHtml, historyScore } from "./players.js";
 import { tournamentPanelHtml } from "./tournament.js";
@@ -65,7 +65,8 @@ function lastMatchHtml(data, ui) {
   if (!match) return "";
   const rows = match.players
     .map((player, index) => {
-      const name = named(player.name) ?? `${t("score_player")} ${index + 1}`;
+      const who = { ...botOf(player), name: named(player.name), player: index + 1 };
+      const name = playerName(ui, who, true);
       // Both partners of the team that won, as in the players card.
       const winner = match.winners.includes(index + 1);
       const numbers = [
@@ -75,7 +76,7 @@ function lastMatchHtml(data, ui) {
         finite(player.mpr) === null ? "" : `${t("cricket_mpr")} ${format(player.mpr, 2)}`,
       ];
       return (
-        `<li class="${winner ? "winner" : ""}">${avatarHtml(ui.avatar(name))}<span class="who">${escapeHtml(name)}</span>` +
+        `<li class="${winner ? "winner" : ""}">${avatarHtml(ui.avatar(name))}<span class="who">${nameHtml(ui, who, true)}</span>` +
         `<span class="score">${escapeHtml(numbers[0])}</span>` +
         `<span class="muted">${escapeHtml(numbers.slice(1).filter(Boolean).join(" · "))}</span>` +
         `${winner ? '<span class="trophy" aria-hidden="true">🏆</span>' : ""}</li>`

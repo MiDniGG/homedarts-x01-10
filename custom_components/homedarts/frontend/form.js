@@ -102,7 +102,7 @@ function nextHtml(view, ui, confirm) {
     `<div class="form-next"><div class="form-words"><b>${escapeHtml(title)}</b>` +
     [why, games].filter(Boolean).map((text) => `<span class="muted">${escapeHtml(text)}</span>`).join("") +
     `</div><button type="button" class="action primary${confirm ? " confirm" : ""}" data-form-start data-focus="form-start">` +
-    `${escapeHtml(ui.t(confirm ? "confirm" : "form_start"))}</button></div>`
+    `${escapeHtml(ui.t(confirm ? "confirm_running" : "form_start"))}</button></div>`
   );
 }
 

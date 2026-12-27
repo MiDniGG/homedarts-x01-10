@@ -129,13 +129,41 @@ blueprint:
       selector:
         text:
           multiple: true
+    bot_player:
+      name: Bot
+      description: >-
+        Who the bot is when a sentence ends in "bot": one that adapts to you and
+        plays about as well as you do, or a player from "First time ever" to "Pro".
+        An older version of the integration knows only the level below: update it
+        first if Assist answers that it doesn't know the bot.
+      default: level
+      selector:
+        select:
+          options:
+            - label: The bot level below
+              value: level
+            - label: Adapts to you
+              value: adaptive
+            - label: First time ever
+              value: first_time
+            - label: Beginner
+              value: beginner
+            - label: Pub player
+              value: pub
+            - label: Club player
+              value: club
+            - label: Pro
+              value: pro
     bot_level:
       name: Bot level
-      description: The 3-dart average the bot plays in X01 when a sentence ends in "bot".
+      description: >-
+        The 3-dart average the bot plays when a sentence ends in "bot", with "The bot
+        level below" as the bot. Below 20 it plays like a real beginner, with an
+        integration that is up to date.
       default: 60
       selector:
         number:
-          min: 20
+          min: 5
           max: 120
           step: 5
           mode: slider
@@ -164,6 +192,7 @@ triggers:
     command: !input join_sentences
 
 variables:
+  bot_player: !input bot_player
   bot_level: !input bot_level
   board: !input board
   target: "{{ dict(config_entry_id=board) if board else {} }}"
@@ -213,7 +242,9 @@ actions:
     default:
       - action: homedarts.start_game
         data: >-
-          {{ dict(game=game, bot_level=(bot_level | int if bot else 0))
-             | combine(dict(spoken_players=players | string) if players else {}, target) }}
+          {{ dict(game=game)
+             | combine(dict(bot=bot_player) if bot and bot_player != 'level'
+                       else dict(bot_level=(bot_level | int if bot else 0)),
+                       dict(spoken_players=players | string) if players else {}, target) }}
         response_variable: result
       - set_conversation_response: "{{ result.message }}"

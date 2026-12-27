@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 
+from .darts import by_name, shown, valid
 from .doubles import DoubleStats
 from .moments import stamp
 from .rating import DIGITS, RECENT_LEGS, START_RATING, rating_changes
@@ -155,6 +156,8 @@ class Profile:
     last_played: str | None = None
     # The Home Assistant person this player is, for the picture and presence.
     person: str | None = None
+    # The dart as the player dressed it, see darts.py; empty where the name decides.
+    dart: dict[str, str] = field(default_factory=dict)
     # The strength of the player, and the matches that moved it.
     rating: float = START_RATING
     rated_matches: int = 0
@@ -208,6 +211,7 @@ class Profile:
             count[1] += hits
         self.last_played = max(self.last_played or "", other.last_played or "") or None
         self.person = self.person or other.person
+        self.dart = self.dart or other.dart
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -227,6 +231,9 @@ class Profile:
             "doubles": self.double_stats().snapshot(),
             "last_played": self.last_played,
             "person": self.person,
+            "dart": shown(
+                {**by_name(_key(self.name)), **self.dart}, self.highest_visit
+            ),
             # No rating before the first match that moves it.
             "rating": self.rating if self.rated_matches else None,
             "rated_matches": self.rated_matches,
@@ -259,6 +266,7 @@ class Profile:
         if isinstance(saved.get("last_played"), str):
             profile.last_played = saved["last_played"]
         profile.person = _person(saved.get("person"))
+        profile.dart = valid(saved.get("dart")) or {}
         rating = saved.get("rating")
         if (
             isinstance(rating, int | float)
@@ -487,6 +495,28 @@ class Profiles:
         wins = self.head_to_head.setdefault(f"{first}\x00{second}", [0, 0])
         wins[0 if first == champion else 1] += 1
 
+    def seasoned(self, name: str | None) -> bool:
+        """Whether somebody with this name has finished a match here before."""
+        profile = self.players.get(_key(name or ""))
+        return profile is not None and profile.matches_played > 0
+
+    def unknown(self, name: str | None) -> bool:
+        """Whether nobody with this name has ever thrown a dart of a game here."""
+        return _key(name or "") not in self.players
+
+    def strangers(self, first: str | None, second: str | None) -> bool:
+        """Whether two players who have both played matches never had one together."""
+        both = {_key(first or ""), _key(second or "")}
+        return (
+            self.seasoned(first)
+            and self.seasoned(second)
+            and not any(both == set(pair.split("\x00")) for pair in self.head_to_head)
+            and not any(
+                both <= {_key(entry.get("name") or "") for entry in match["players"]}
+                for match in self.matches
+            )
+        )
+
     def delete(self, name: str) -> bool:
         """Forget a player and their head-to-head records; matches stay."""
         key = _key(name)
@@ -566,6 +596,28 @@ class Profiles:
         profile = self.players.setdefault(key, Profile(name=name))
         profile.person = person
         return True
+
+    def dress(self, name: str, dart: dict[str, str]) -> None:
+        """What a player chose of the dart, nothing for that of the name; a player who has
+        not played yet gets a profile for it, as with a person."""
+        if dart:
+            made = Profile(name=clean_name(name))
+            self.players.setdefault(_key(name), made).dart = dart
+        elif profile := self.players.get(_key(name)):
+            profile.dart = {}
+
+    def hand_dart(self, name: str, dart: dict[str, str]) -> None:
+        """The dart of somebody who has this name now, unless the player has one."""
+        profile = self.players.get(_key(name))
+        if dart and not (profile and profile.dart):
+            self.dress(name, dart)
+
+    def only_dressed(self, name: str) -> bool:
+        """Whether a profile holds nothing but a dart."""
+        profile = self.players.get(_key(name))
+        return profile is not None and profile == Profile(
+            name=profile.name, dart=profile.dart
+        )
 
     def unlink(self, name: str) -> bool:
         """Forget which person a player is; False when there is no such profile."""

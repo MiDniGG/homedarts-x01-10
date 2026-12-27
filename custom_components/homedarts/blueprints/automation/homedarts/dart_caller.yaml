@@ -185,7 +185,8 @@ variables:
   # "5" and M "Miss", and a visit of 180 "One hundred and eighty!". An older
   # version of the integration gives none; then it is English.
   call: >-
-    {% set said = (trigger.to_state | default(example)).attributes.get('call') %}
+    {% set event = (trigger.to_state | default(example)).attributes %}
+    {%- set said = event.get('spoken') or event.get('call') %}
     {%- set bed = segment | string %}
     {%- if said is string %}{{ said }}
     {%- elif trigger.id != 'dart' %}{{ 'One hundred and eighty!' if score == 180 else (score if score else 'No score') }}

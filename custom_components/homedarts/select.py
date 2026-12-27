@@ -8,8 +8,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .bot import ADAPTIVE, FIGURES, OFF, OWN_LEVEL, USUAL_LEVEL, figure_of
 from .const import DOMAIN
-from .cricket import CRICKET_GAMES
 from .entity import AutodartsBoardEntity, AutodartsStoredEntity
 from .games_coordinator import AutodartsGamesCoordinator
 from .local_api import STANDBY_MINUTES
@@ -17,6 +17,7 @@ from .local_coordinator import AutodartsLocalCoordinator
 from .party import GOLF_HOLES, WORLD_ORDERS
 from .practice import GAME_OPTIONS, MAX_PLAYERS, SEAT_MODES, SEAT_RULES
 from .report import WEEKDAYS
+from .rival import MOODS
 from .runtime import AutodartsConfigEntry
 from .scoring import BULL_MODES, MODES
 from .tournament import FORMATS, TOURNAMENT_GAMES
@@ -44,6 +45,8 @@ async def async_setup_entry(
                 AutodartsX01Rule(coordinator, rule)
                 for rule in ("in_mode", "out_mode", "bull_mode")
             ),
+            AutodartsBot(coordinator),
+            AutodartsBotMood(coordinator),
             *(
                 AutodartsSeatRule(coordinator, rule, index)
                 for rule in SEAT_RULES
@@ -99,16 +102,6 @@ class AutodartsPracticeGame(AutodartsStoredEntity, SelectEntity):
         return str(practice.game) if practice.game else "off"
 
     async def async_select_option(self, option: str) -> None:
-        practice = self.coordinator.games.practice
-        if (
-            practice.bot_level
-            and practice.humans >= practice.max_players
-            and (option.isdigit() or option in CRICKET_GAMES)
-        ):
-            # The bot would take the seat of the last player.
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="bot_seat"
-            )
         if option == "off":
             await self.coordinator.async_play(0)
         elif option.isdigit():
@@ -144,6 +137,53 @@ class AutodartsX01Rule(AutodartsStoredEntity, SelectEntity):
                 translation_domain=DOMAIN, translation_key="unwinnable_start"
             )
         await self.coordinator.async_set_x01_rule(self._rule, option)
+
+
+class AutodartsBot(AutodartsStoredEntity, SelectEntity):
+    """Who the bot is in X01 and the Cricket games: one that adapts to the players, or a
+    player from somebody who throws for the first time to a pro. A level between them,
+    which the number of the bot level sets, is one of its own."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: AutodartsGamesCoordinator) -> None:
+        super().__init__(coordinator, "practice_bot")
+        self._attr_options = [OFF, ADAPTIVE, *FIGURES, OWN_LEVEL]
+
+    @property
+    def current_option(self) -> str:
+        practice = self.coordinator.games.practice
+        if practice.bot_adapts:
+            return ADAPTIVE
+        if not practice.bot_level:
+            return OFF
+        return figure_of(practice.bot_level) or OWN_LEVEL
+
+    async def async_select_option(self, option: str) -> None:
+        practice = self.coordinator.games.practice
+        # A level of its own is the one that the bot has now.
+        level = {OFF: 0, OWN_LEVEL: practice.bot_level or USUAL_LEVEL, **FIGURES}
+        await self.coordinator.async_set_bot(
+            level=level.get(option), adapts=option == ADAPTIVE
+        )
+
+
+class AutodartsBotMood(AutodartsStoredEntity, SelectEntity):
+    """How the bot that adapts plays against its players: it lets them win more often,
+    plays even or challenges them."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: AutodartsGamesCoordinator) -> None:
+        super().__init__(coordinator, "practice_bot_mood")
+        self._attr_options = list(MOODS)
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.games.practice.rival.mood
+
+    async def async_select_option(self, option: str) -> None:
+        await self.coordinator.async_set_bot(mood=option)
 
 
 class AutodartsSeatRule(AutodartsStoredEntity, SelectEntity):

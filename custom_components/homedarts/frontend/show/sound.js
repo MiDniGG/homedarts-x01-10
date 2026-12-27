@@ -26,6 +26,8 @@ export class Sounds {
     this.played = new Map();
     // What is decoded already, by the function that brings it: a hit has to come with its picture.
     this.decoded = new WeakMap();
+    // What is to be decoded once somebody wants to hear something.
+    this.wanted = new Set();
     this.listening = null;
     // What goes round and round and can't sound yet, such as before the first tap.
     this.held = new Set();
@@ -98,14 +100,28 @@ export class Sounds {
     this.playing.add(played);
     this.listen();
     source.start(when, at);
+    this.awake();
     return true;
   }
 
-  // Decodes a sound before anybody needs it, also before the tap that unlocks the audio of the page:
-  // the hit of a dart that is decoded only when it sounds comes late.
+  // Decodes a sound before anybody needs it: the hit of a dart that is decoded only when it sounds
+  // comes late. Decoded, the sounds of a skin take twenty times the room of their files, so where the
+  // sound is off, they wait until it is on.
   ahead(sound) {
-    const context = this.card.callerAudio.context ?? (window.OfflineAudioContext && new window.OfflineAudioContext(1, 1, 48000));
-    if (context) this.decode(sound, context).catch(() => {});
+    this.wanted.add(sound);
+    this.awake();
+  }
+
+  // One after the other, so that a sound that is needed at once waits for one of them at most.
+  async awake() {
+    const { unlocked, context } = this.card.callerAudio;
+    if (!unlocked || !context || this.waking) return;
+    this.waking = true;
+    for (const sound of this.wanted) {
+      this.wanted.delete(sound);
+      await this.decode(sound, context).catch(() => {});
+    }
+    this.waking = false;
   }
 
   decode(sound, context) {
@@ -138,6 +154,11 @@ export class Sounds {
   fade(played, value, seconds) {
     played.loud = Math.max(0, value);
     if (played.source) played.gain.gain.setTargetAtTime(played.loud, this.card.callerAudio.context.currentTime, seconds / 3);
+  }
+
+  // A card that is gone, or built anew, has no sound any more that others would have to leave to it.
+  release(owner) {
+    for (const [once, who] of this.played) if (who === owner) this.played.delete(once);
   }
 
   stop(played) {

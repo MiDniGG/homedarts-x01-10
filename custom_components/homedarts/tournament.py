@@ -1459,6 +1459,13 @@ class TournamentDirector:
             number for number, seat in enumerate(tournament.seats) if seat.key == board
         )
 
+    def entrants(self) -> list[str]:
+        """The names of the players of the tournament being played."""
+        tournament = self.tournament
+        if not self.running or tournament is None:
+            return []
+        return list(tournament.players)
+
     def guests(self) -> list[str]:
         """The keys of the other boards of the tournament being played."""
         tournament = self.tournament
@@ -1753,7 +1760,7 @@ class TournamentDirector:
         """Take a deleted player off the setup of the next tournament; a player
         of the tournament being played cannot be deleted."""
         self.check(name)
-        key = name.strip().casefold()
+        key = clean_name(name).casefold()
         self.setup.players = [
             player for player in self.setup.players if player.casefold() != key
         ]
@@ -1847,7 +1854,7 @@ class TournamentDirector:
             )
         practice.hold = False
         # Tournaments are for the players: the bot sits them out.
-        practice.bot_level = 0
+        practice.bot_adapts, practice.bot_level = False, 0
         practice.set_players(len(names))
         practice.set_format(tournament.legs_to_win, tournament.sets_to_win)
         practice.draws = tournament.draws_in(tournament.matches[index])

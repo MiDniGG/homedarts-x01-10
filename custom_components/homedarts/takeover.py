@@ -43,9 +43,10 @@ from homeassistant.util.hass_dict import HassKey
 
 from .card import async_remove_modules
 from .const import CLOUD_KEYS, CLOUD_SENSORS, CONF_BOARD_ID, DOMAIN
+from .pack_files import MARK
 from .report import REPORT_STORES, report_store
 from .storage import TrainingStore
-from .voices import MARK, VOICES
+from .voices import VOICES
 
 _LOGGER = logging.getLogger(__name__)
 

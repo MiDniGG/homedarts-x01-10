@@ -125,6 +125,22 @@ class DrillMatch(PartyGame):
         drill.track(darts)
         return drill
 
+    def share(self, player: int, darts: list[dict[str, Any]]) -> float:
+        """The share of the leg that is done, with the darts of the visit: in a race by
+        whoever has come furthest, in the others by everybody."""
+        if self.tied:
+            return 1
+        shares = [
+            self._share(self.live(seat, darts) if seat == player else drill)
+            for seat, drill in enumerate(self.drills)
+        ]
+        return max(shares) if self.race else sum(shares) / len(shares)
+
+    def _share(self, drill: Drill) -> float:
+        if self.kind in ATTEMPT_DRILLS:
+            return min(1, self._progress(drill.snapshot()) / self.targets)
+        return drill.done
+
     def _rank(self, player: int) -> tuple[bool, int]:
         """Who is lost at Bob's 27 comes last, the one who lasted longer first."""
         points = self.points[player]

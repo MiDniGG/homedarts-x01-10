@@ -9,9 +9,13 @@ repository; only the lines that are comments stay behind, a fifth of what it wou
 to load.
 
 The files of skins/ make a module of their own in the same way, which only a card with a
-look of somebody else loads, and those of show/ another one, for a scoreboard with something
-to show at its big moments. They get what they need of the cards as an argument (looks.js
-and showtime.js): an import would bring a second copy of them.
+look of somebody else loads, those of show/ another one, for a scoreboard with something
+to show at its big moments, those of tricks/ a third one, with the pictures of the small
+surprises, and those of sound/ a fourth one, the page "Sound & show" that a tap opens.
+They get what they need of the cards as an argument (looks.js, showtime.js and
+sound-button.js): an import would bring a second copy of them. The pictures of the games
+are a file alone, homedarts-pictures.js, for the first new game screen of a page. The small
+module of every page, homedarts-strategy.js, is one alone too, which only loses its comments.
 
 A file of the cards keeps to this, which tests/test_card_bundle.py checks:
 
@@ -36,6 +40,9 @@ from pathlib import PurePosixPath
 ENTRY = "homedarts-card.js"
 SKINS = "homedarts-skins.js"
 SHOW = "homedarts-show.js"
+TRICKS = "homedarts-tricks.js"
+PICTURES = "homedarts-pictures.js"
+SOUND_PAGE = "homedarts-sound.js"
 # A statement that takes something from another file, or hands on all of it.
 _IMPORT = re.compile(r'^(?:import|export \*)[^;"]*"\./([^"]+)";\n', re.MULTILINE)
 _EXPORT = re.compile(

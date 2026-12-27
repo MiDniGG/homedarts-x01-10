@@ -41,6 +41,7 @@ from PIL import Image, ImageOps
 
 from .const import DOMAIN
 from .highlights import HIGHLIGHTS, highlight_folder
+from .speakers import MEDIA, SPEAKER_URL
 
 THUMBNAIL_URL = "/api/homedarts/highlights/{name}"
 # The longer side of a thumbnail, in pixels; the media browser shows them
@@ -471,8 +472,13 @@ class HighlightSource(MediaSource):
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         """A photo or a clip by its plain file name; nothing outside the folder
-        resolves."""
+        resolves. A sound for a speaker by its name, which only the player knows."""
         name = item.identifier
+        if name.startswith(MEDIA):
+            # A sound for a speaker, see speakers.py. With a question at its end, Home
+            # Assistant doesn't sign the address, which would hold for a day.
+            token = name.removeprefix(MEDIA)
+            return PlayMedia(f"{SPEAKER_URL.format(token=token)}?once", "audio/wav")
         found = highlight_folder(self.hass)
         if found is None or not _media_name(name):
             raise Unresolvable(f"Invalid highlight: {name}")

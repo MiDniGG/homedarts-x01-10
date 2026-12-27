@@ -240,6 +240,10 @@ class WeeklyReport:
             self.bests.insert(0, best)
             del self.bests[REPORT_BESTS:]
 
+    def take_back(self) -> None:
+        """A dart that counted was none. The week may have begun since."""
+        self.counts["darts"] = max(self.counts["darts"] - 1, 0)
+
     def booked(self, kind: str) -> None:
         """A leg or match the practice game booked. The live leg_won and
         match_won of a winning dart can be corrected away; a booking stays,
@@ -362,13 +366,15 @@ class WeeklyReport:
         valid = isinstance(last_leg, str) and (not last_leg or _moment(last_leg))
         self.last_leg = last_leg if valid and isinstance(last_leg, str) else None
 
-    def rewind(self, saved: dict[str, Any]) -> bool:
-        """Back to the counters stored before an undone visit was booked; a
-        week that ended meanwhile stays as it was reported. Whether it rewound."""
-        if _moment(saved.get("started")) != self.started:
-            return False
-        self._restore_counts(saved)
-        return True
+    def rewind(self, saved: dict[str, Any]) -> None:
+        """Back to the counters stored before an undone visit was booked. A week that
+        ended meanwhile stays as it was reported, and the one that runs has nothing
+        left: all it counted came after the visit. A daily goal was announced and stays
+        one of the week, which hears of it once a day."""
+        goals = self.counts["daily_goals"]
+        same = _moment(saved.get("started")) == self.started
+        self._restore_counts(saved if same else {"last_leg": saved.get("last_leg")})
+        self.counts["daily_goals"] = goals
 
     def forget(self, name: str) -> None:
         """Remove a player's name from the bests of this and the last week."""
@@ -512,6 +518,11 @@ class BoardReports:
         if synced or plans:
             self._save_journal()
 
+    def take_back(self) -> None:
+        """A dart was none, see WeeklyReport.take_back."""
+        self.report.take_back()
+        self._save_report()
+
     def _save_report(self) -> None:
         self._report_dirty = True
         self._report_store.async_delay_save(self.report.stored, SAVE_DELAY)
@@ -534,8 +545,8 @@ class BoardReports:
 
     def rewind(self, checkpoint: dict[str, Any]) -> None:
         """Back to the checkpoint, as when the undone visit never counted."""
-        if self.report.rewind(checkpoint["report"]):
-            self._save_report()
+        self.report.rewind(checkpoint["report"])
+        self._save_report()
         if self.journal.rewind(checkpoint["match"]):
             self._save_journal()
 

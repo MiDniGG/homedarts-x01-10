@@ -41,18 +41,25 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
+from .deleted_packs import async_clean_packs
 from .errors import AutodartsApiError
 from .games_coordinator import AutodartsGamesCoordinator, board_deleted
 from .local_api import AutodartsLocalClient
 from .local_coordinator import ISSUES, AutodartsLocalCoordinator
 from .manual_coordinator import AutodartsManualCoordinator
 from .online import async_setup_bridge
+from .pack_recording import async_bring_back
 from .report import BoardReports
 from .runtime import AutodartsConfigEntry, AutodartsRuntimeData
 from .sensor import SYSTEM_SENSORS
 from .services import async_setup_services
 from .shipped_blueprints import async_install_blueprints
+from .speaker_api import async_setup_speakers
 from .storage import TrainingStore
+from .voice_names import async_load_names, async_remove_names
+from .voice_notices import async_forget_notices, async_watch_voices
+from .voice_recorder import async_follow_players
+from .voice_takes import takes
 from .websocket import async_setup_websocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -72,9 +79,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Provide the dashboard card, the actions, the positions for the cards and
     the blueprints once, independent of entries."""
     await async_register_card(hass)
+    await async_load_names(hass)
     async_setup_services(hass)
     async_setup_websocket(hass)
+    await async_setup_speakers(hass)
+    await async_bring_back(hass)
+    async_clean_packs(hass)
     await async_install_blueprints(hass)
+    async_watch_voices(hass)
     # The repair of what still uses the former name of the integration follows
     # the user's changes from one start to the next.
     async_at_started(hass, takeover.async_check_references)
@@ -151,6 +163,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AutodartsConfigEntry) ->
             _remove_other_generation(hass, entry, local.board_manager_2)
     # Moments of online matches arrive as board events, if switched on.
     runtime.bridge = await async_setup_bridge(hass, entry, local)
+    async_follow_players(hass, entry, local)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     local.async_start()
     return True
@@ -247,8 +260,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: AutodartsConfigEntry) -
 
 async def async_remove_entry(hass: HomeAssistant, entry: AutodartsConfigEntry) -> None:
     """Deleting a board deletes its stores once a backup of them is written,
-    and deleting its last board the dashboard resources of the cards. The other
-    boards of a tournament on several boards play on without it."""
+    and deleting its last board the dashboard resources of the cards and the names that
+    the voices know ahead of time. The other boards of a tournament on several boards
+    play on without it."""
     store = TrainingStore(hass, entry.entry_id)
     stored = None
     # A store of a newer version can't be read: its backup fails below, too, and
@@ -277,6 +291,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: AutodartsConfigEntry) -
         for other in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
     ):
         await async_remove_card_resources(hass)
+        await async_remove_names(hass)
+        await takes(hass).async_remove()
+        async_forget_notices(hass)
 
 
 def _delete_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:

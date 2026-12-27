@@ -250,6 +250,16 @@ export const BASE_CSS = `
   }
   .note { font-weight: 800; color: var(--ad-secondary); }
   .note.won { color: var(--ad-ok-text); }
+  /* "(Bot)" stays where a narrow place cuts a name. */
+  .bot-name { display: inline-flex; max-width: 100%; vertical-align: bottom; white-space: nowrap; }
+  .bot-name > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bot-name > :last-child { flex: none; margin-inline-start: .28em; }
+  /* In a narrow column of Cricket, it stands below the name, as a long name has two lines too. */
+  .cricket .bot-name { flex-wrap: wrap; justify-content: center; }
+  /* The bot that adapts speeds up or slackens. */
+  .bot-trend { font-size: .7em; vertical-align: .12em; }
+  .bot-trend.up { color: var(--ad-ok-text); }
+  .bot-trend.down { color: var(--ad-error-text); }
   .note.bust { color: var(--ad-error-text); }
   .note.rethrow { color: var(--ad-warn-text); }
   .message { padding: 18px; color: var(--ad-secondary); }
@@ -283,7 +293,7 @@ export const BASE_CSS = `
 // accent of the card's settings.
 const OWN_SECONDARY = "var(--ad-own-secondary, var(--ad-own-text, var(--secondary-text-color)))";
 const OWN_TILES =
-  ":is(.pill, .caller-toggle, .keypad-toggle, .lobby-toggle, .fullscreen-toggle, .awake-hint, .banner, .waits, .dart, .sum, .pad button, .pad .segmented)";
+  ":is(.pill, .caller-toggle, .keypad-toggle, .lobby-toggle, .fullscreen-toggle, .page-button, .awake-hint, .voice-hint, .banner, .dart, .sum, .pad button, .pad .segmented)";
 // The colours of the text on a part that is such a tile.
 export const tileWords = (selector) => `
   ${selector} {
@@ -306,9 +316,9 @@ export const OWN_COLOURS_CSS = `
   }
   ${plainOf(".scoreboard:not(.overlay)", "--ad-own-text")}
   ${tileWords(`.scoreboard:not(.overlay) ${OWN_TILES}`)}
-  /* The words of the status and of a notice lie on a tile a little larger than they are, so
-     that nothing moves with it; the dot keeps the colour of the status. */
-  .scoreboard :is(.pill > span, .waits) {
+  /* The words of the status lie on a tile a little larger than they are, so that nothing moves
+     with it; the dot keeps the colour of the status. */
+  .scoreboard .pill > span {
     border-radius: 6px; background: var(--ad-own-tile, none); box-shadow: 0 0 0 5px var(--ad-own-tile, transparent);
   }
   .scoreboard:not(.overlay) .pill {
@@ -359,7 +369,9 @@ export const PAD_CSS = `
   .pad button[aria-pressed="true"] {
     color: #fff; background: var(--ad-accent-fill); border-color: var(--ad-accent-fill);
   }
-  .pad .multiplier { min-width: 56px; }
+  /* The letter as the beds have it, and below it what it stands for. */
+  .pad .multiplier { display: grid; align-content: center; justify-items: center; min-width: 56px; padding: 0 4px; line-height: 1.1; }
+  .pad .multiplier small { font-size: max(.62em, 11px); font-weight: 600; }
   .pad .zoom {
     display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%;
     background: var(--ad-own-tile, var(--ha-card-background, var(--card-background-color, #fff)));
@@ -394,6 +406,11 @@ export const PAD_CSS = `
   .pad-extra { display: flex; flex-wrap: wrap; gap: 6px; }
   .pad-extra button { flex: 1 1 5.5em; }
   .pad .secondary { color: var(--ad-accent-text); border-color: var(--ad-accent); background: var(--ad-own-tile, none); }
+  /* A long name takes two lines at most and ends in dots. */
+  .pad .up {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; line-height: 1.3;
+  }
+  .pad .secondary.go { color: #fff; background: var(--ad-accent-fill); border-color: var(--ad-accent-fill); }
   /* The board instead of the keys: a tap says where the dart is. Zoomed in, it draws
      only within its own box, never over the keys and the edge of the card. */
   .pad .view { margin-left: auto; }
@@ -404,6 +421,9 @@ export const PAD_CSS = `
     stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
   }
   .pad .segmented.view svg .dots { fill: currentColor; stroke: none; }
+  /* On a phone up to 389 pixels wide, the names of the views stand closer together: beside S, D
+     and T with their words they would take a second row, whose height the scores would lose. */
+  @container (max-width: 389px) { .pad .pad-head .segmented.view button { padding: 0 4px; } }
   /* A pad narrower than S, D, T and the three names of the views, as on a 360 pixel
      phone, shows the views as icons. */
   @container (max-width: 369px) {
@@ -461,7 +481,8 @@ export const DIALOG_CSS = `
   .manage-dialog {
     width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border-radius: 16px;
     border: 1px solid var(--divider-color, rgba(127,127,127,.3)); color: var(--primary-text-color);
-    background: var(--card-background-color, var(--ha-card-background, #fff));
+    --ad-card-fill: var(--card-background-color, var(--ha-card-background, #fff));
+    background: linear-gradient(var(--ad-card-fill), var(--ad-card-fill)), var(--primary-background-color, #fff);
   }
   .manage-dialog::backdrop { background: rgba(0,0,0,.45); }
   .manage-dialog h2 { margin: 0 0 12px; font-size: 18px; }

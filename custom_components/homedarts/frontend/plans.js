@@ -44,29 +44,103 @@ export function planMeta(plan, ui) {
   return [planName(plan, ui), limit].filter(Boolean).join(" · ");
 }
 
-// Skip and Stop, each with a second tap: neither can be undone.
+// Skip and Stop, each with a second tap, which asks for what it does: neither can be undone.
+const SURE = { plan_skip: "confirm_skip", plan_stop: "confirm_stop" };
 export function planButtons(ui, confirm) {
   const button = (action, key) =>
     `<button type="button" data-plan="${action}" data-focus="plan:${action}">` +
-    `${escapeHtml(ui.t(confirm === key ? "confirm" : key))}</button>`;
+    `${escapeHtml(ui.t(confirm === key ? SURE[key] : key))}</button>`;
   return `<div class="plan-buttons">${button("skip", "plan_skip")}${button("stop", "plan_stop")}</div>`;
 }
 
-// One tap starts the plan of the day, whose games say what it is, or the training for the
-// weakest skill of a player, with the reason.
-export function planOfferHtml(offer, ui) {
-  if (!offer) return "";
+// The training on offer in words: the plan of the day, whose games say what it is, or the training
+// for the weakest skill of a player, with the reason.
+export function planOfferWords(offer, ui) {
   const label = offer.skill
     ? [offer.player, fill(ui.t("form_next"), { skill: ui.t(`skill_${offer.skill}`) })].filter(Boolean).join(" · ")
     : fill(ui.t(offer.done ? "plan_done" : "plan_of_the_day"), { name: planName(offer, ui) });
   const line = offer.skill
     ? weakestText(offer.level, offer.best, ui)
     : offer.drills.map((drill) => ui.t(`drill_${drill}`)).join(" · ");
+  return { label, line };
+}
+
+// One tap starts it.
+export function planOfferHtml(offer, ui) {
+  if (!offer) return "";
+  const { label, line } = planOfferWords(offer, ui);
   return (
     `<button type="button" class="plan-offer" data-plan="start"` +
     ` data-value="${escapeHtml(offer.key)}" data-player="${escapeHtml(offer.player ?? "")}" data-focus="plan:start">` +
     `<span class="plan-offer-name">${escapeHtml(label)}</span>` +
     `<span class="plan-offer-games">${escapeHtml(line)}</span></button>`
+  );
+}
+
+// What a plan brought --------------------------------------------------------------
+
+const UNIT_WORDS = { darts: "leg_darts", hits: "drill_hits", successes: "drill_checked", score: "drill_points" };
+
+// The number of a step as it reads on the board: 18, or 4 / 10 for the finishes checked out.
+export const stepValue = (step, ui) =>
+  [step.value, ...(step.unit === "successes" && step.attempts !== null ? [step.attempts] : [])]
+    .map((number) => ui.format(number, 0))
+    .join(" / ");
+
+// The number of a step against the best before it.
+function stepBest(step, ui) {
+  const best = step.best === null ? "" : ui.format(step.best, 0);
+  if (step.newBest) return [ui.t("best_new"), fill(ui.t("best_before"), { value: best })];
+  if (step.skipped) return [ui.t("plan_skipped"), ""];
+  if (step.stopped) return [ui.t("plan_broken_off"), ""];
+  // Nothing is known of the player: the record of the board says so.
+  const shown = best && `${ui.t(step.boardBest ? "plan_board_best" : "drill_best")} ${best}`;
+  return step.first ? [ui.t("plan_first"), shown] : [shown, ""];
+}
+
+const counted = (key, value, { t, format }) => fill(t(key), { value: format(value, 0) });
+
+// Who did which training, and what it took: the title, the line below it and the banner.
+export function planResultWords(result, ui) {
+  const { t, format } = ui;
+  const done = result.steps.filter((step) => !step.skipped && !step.stopped).length;
+  const all = result.completed && done === result.steps.length;
+  return {
+    title: planName(result, ui),
+    meta: [
+      counted("unit_darts", result.darts, ui),
+      result.minutes === null ? "" : counted("unit_minutes", result.minutes, ui),
+      result.streak > 1 ? `${format(result.streak, 0)} ${t("streak_days")}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    banner: all
+      ? fill(t(result.player ? "plan_result_done_by" : "plan_result_done"), { name: result.player ?? "" })
+      : fill(t(done ? "plan_result_steps" : "plan_result_begun"), { done, steps: result.count }),
+  };
+}
+
+// How each step of a plan went, with a row for each: in one table, or in two that stand side by
+// side where there is the width for them.
+const MOST_ROWS = 6;
+export function planResultHtml(result, ui) {
+  const { t, percent } = ui;
+  const rows = result.steps.map((step) => {
+    const [best, before] = stepBest(step, ui);
+    const thrown = [counted("unit_darts", step.darts, ui), step.hitRate === null ? "" : percent(step.hitRate)];
+    return (
+      `<tr class="${step.newBest ? "new-best" : step.skipped ? "skipped" : ""}"><th scope="row">${escapeHtml(t(`drill_${step.drill}`))}` +
+      `<small>${step.skipped ? "" : escapeHtml(thrown.filter(Boolean).join(" · "))}</small></th>` +
+      `<td>${step.skipped ? "–" : escapeHtml(stepValue(step, ui))}` +
+      `<small>${step.skipped ? "" : escapeHtml(t(UNIT_WORDS[step.unit]))}</small></td>` +
+      `<td class="compare">${escapeHtml(best)}<small>${escapeHtml(before)}</small></td></tr>`
+    );
+  });
+  const half = rows.length > MOST_ROWS ? Math.ceil(rows.length / 2) : rows.length;
+  const tables = [rows.slice(0, half), rows.slice(half)].filter((part) => part.length);
+  return (
+    `<div class="plan-results${tables.length > 1 ? " two" : ""}" style="--steps:${rows.length};--rows:${half}">` +
+    `${tables.map((part) => `<table class="plan-result"><tbody>${part.join("")}</tbody></table>`).join("")}</div>`
   );
 }
 

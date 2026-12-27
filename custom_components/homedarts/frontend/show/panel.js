@@ -247,9 +247,13 @@ export class Panel {
 }
 
 export const PANEL_CSS = `
+  /* The card's ground lies on that of the page, or it is the one of the skin: nothing of the game shines
+     through, also with a theme whose cards are see-through. */
   .films-panel {
+    --ad-card-fill: var(--ha-card-background, var(--card-background-color, #fff));
     position: absolute; inset: 0; z-index: 6; overflow-y: auto; box-sizing: border-box; padding: var(--ad-pad, 16px);
-    border-radius: inherit; background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color);
+    border-radius: inherit; background: var(--ad-own-background, linear-gradient(var(--ad-card-fill), var(--ad-card-fill)), var(--primary-background-color, #fff));
+    color: var(--ad-text);
   }
   .films-panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .films-panel h2 { margin: 0; font-size: clamp(18px, 3cqi, 32px); }
@@ -258,26 +262,26 @@ export const PANEL_CSS = `
   .films-panel li em { grid-column: 1 / -1; color: var(--ad-error-text); font-style: normal; font-size: 14px; }
   .films-panel .film {
     display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: center; text-align: start; font: inherit; color: inherit;
-    padding: 8px 12px; min-height: 44px; border-radius: 12px; border: 1px solid var(--divider-color, rgba(127,127,127,.4)); background: none;
+    padding: 8px 12px; min-height: 44px; border-radius: 12px; border: 1px solid var(--ad-line, rgba(127,127,127,.4)); background: none;
   }
   .films-panel .film > span { grid-row: 1 / span 2; color: var(--ad-accent-text); }
   .films-panel span.film { grid-template-columns: minmax(0, 1fr); border-style: dashed; }
   .films-panel .film :is(b, small) { overflow-wrap: anywhere; }
   .films-panel .film small { color: var(--ad-muted-text); }
   .films-panel :is([data-close], [data-remove]) {
-    min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--divider-color, rgba(127,127,127,.4));
+    min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--ad-line, rgba(127,127,127,.4));
     background: none; color: inherit; font: inherit;
   }
   .films-panel [data-remove].confirm { color: #fff; background: var(--ad-danger-fill, #c62828); }
   .films-panel fieldset {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; margin: 16px 0 0; padding: 12px;
-    border-radius: 12px; border: 1px solid var(--divider-color, rgba(127,127,127,.4));
+    border-radius: 12px; border: 1px solid var(--ad-line, rgba(127,127,127,.4));
   }
   .films-panel legend { font-weight: 700; padding: 0 6px; }
   .films-panel label { display: grid; gap: 4px; align-content: end; }
   .films-panel :is(select, input) {
     font: inherit; min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 10px; border-radius: 10px; color: inherit;
-    border: 1px solid var(--divider-color, rgba(127,127,127,.4)); background: var(--secondary-background-color, transparent);
+    border: 1px solid var(--ad-line, rgba(127,127,127,.4)); background: var(--ad-own-tile, var(--secondary-background-color, transparent));
   }
   .films-panel .films-file {
     position: relative; align-self: end; place-content: center; text-align: center; min-height: 44px; border-radius: 12px; cursor: pointer; font-weight: 700;
