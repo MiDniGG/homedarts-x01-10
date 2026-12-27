@@ -1,4 +1,4 @@
-From 9d8459927e6ff3a3ef0eba422867579d8a15f5e2 Mon Sep 17 00:00:00 2001
+From 4ab4665fc3519b6555b5bab2f22dbc77decaf656 Mon Sep 17 00:00:00 2001
 From: Andreas Pries <6615476+MiDniGG@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 10:39:03 +0100
 Subject: [PATCH] =?UTF-8?q?:sparkles:=20X01,=20Cricket=20und=20Party-Spiel?=
@@ -28,10 +28,13 @@ Content-Transfer-Encoding: 8bit
 - Board, das mit einer Hand in der leeren Entnahme hängt, nach 5 s zurücksetzen;
   „Nächster Spieler“ mit einem Tipp, auch ohne Darts und während der Entnahme
 - Offene Seiten laden nach einem Update die neuen Karten selbst
+
+- Round the World, Around the Clock und Doppeltraining: jeder Spieler sieht sein
+  nächstes Ziel, nicht nur der am Board
 ---
  .github/labeler.yml                           |   1 +
  custom_components/homedarts/bot.py            |  13 +-
- custom_components/homedarts/drill_match.py    | 383 ++++++++++++++
+ custom_components/homedarts/drill_match.py    | 390 ++++++++++++++
  custom_components/homedarts/drills.py         |   6 +-
  custom_components/homedarts/export.py         |  14 +-
  .../homedarts/frontend/caller.js              |  36 +-
@@ -39,8 +42,8 @@ Content-Transfer-Encoding: 8bit
  .../homedarts/frontend/dashboard.js           |  84 ++-
  .../homedarts/frontend/editors.js             |  25 +-
  .../homedarts/frontend/entities.js            |  26 +
- .../homedarts/frontend/game-panels.js         |  44 +-
- custom_components/homedarts/frontend/games.js |  45 +-
+ .../homedarts/frontend/game-panels.js         |  52 +-
+ custom_components/homedarts/frontend/games.js |  47 +-
  .../homedarts/frontend/homedarts-card.js      |   9 +-
  .../homedarts/frontend/keypad.js              |  22 +-
  .../homedarts/frontend/live-card.js           |  27 +-
@@ -62,7 +65,7 @@ Content-Transfer-Encoding: 8bit
  custom_components/homedarts/manual.py         | 188 ++++++-
  custom_components/homedarts/modes.py          | 236 ++++++---
  custom_components/homedarts/number.py         |  34 +-
- custom_components/homedarts/party.py          |   2 +
+ custom_components/homedarts/party.py          |   8 +-
  custom_components/homedarts/plans.py          |   2 +-
  custom_components/homedarts/practice.py       | 288 +++++++++--
  custom_components/homedarts/progress.py       |  18 +-
@@ -80,11 +83,11 @@ Content-Transfer-Encoding: 8bit
  .../homedarts/translations/nl.json            |  59 ++-
  docs/cards.de.md                              |   2 +-
  docs/cards.md                                 |   2 +-
- docs/entities.de.md                           |  10 +-
- docs/entities.md                              |  10 +-
+ docs/entities.de.md                           |  12 +-
+ docs/entities.md                              |  12 +-
  docs/games.de.md                              |   4 +-
  docs/games.md                                 |   4 +-
- docs/playground/games.json                    | 354 ++++++-------
+ docs/playground/games.json                    | 434 ++++++++--------
  docs/security.de.md                           |   2 +-
  docs/security.md                              |   2 +-
  docs/skins/homedarts-skin.d.ts                |  22 +-
@@ -92,14 +95,14 @@ Content-Transfer-Encoding: 8bit
  tests/__snapshots__/test_diagnostics.ambr     |   4 +
  tests/__snapshots__/test_local_setup.ambr     |  13 +
  tests/__snapshots__/test_manual_board.ambr    |  13 +
- tests/fixtures/game_states.json               |  45 +-
+ tests/fixtures/game_states.json               |  47 +-
  tests/fixtures/moments.json                   |  52 +-
  tests/fixtures/skin_api_1.json                |   5 +-
  tests/frontend/building-blocks.test.mjs       |   8 +-
  tests/frontend/caller-voice.test.mjs          |  96 ++++
  tests/frontend/come-and-go.test.mjs           |   2 +-
  tests/frontend/editors.test.mjs               |  55 +-
- tests/frontend/game-view.mjs                  |  30 +-
+ tests/frontend/game-view.mjs                  |  36 +-
  tests/frontend/game-view.test.mjs             |   3 +-
  tests/frontend/languages.test.mjs             |   6 +-
  tests/frontend/live-card.test.mjs             |  10 +-
@@ -107,6 +110,7 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/lobby.test.mjs                 | 166 +++++-
  tests/frontend/more-games-cards.test.mjs      |   2 +-
  tests/frontend/more-players.test.mjs          |  93 ++++
+ tests/frontend/official-games.test.mjs        |  19 +-
  tests/frontend/play-comfort.test.mjs          | 119 ++++-
  tests/frontend/player-modes.test.mjs          | 190 +++++++
  tests/frontend/practice.test.mjs              |  30 +-
@@ -120,7 +124,7 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/training-match.test.mjs        |  81 +++
  tests/frontend/update-reload.test.mjs         |  49 ++
  tests/test_board_manager_2_1.py               |  22 +-
- tests/test_drill_match.py                     | 377 ++++++++++++++
+ tests/test_drill_match.py                     | 379 ++++++++++++++
  tests/test_events.py                          |   4 +-
  tests/test_facts.py                           |   2 +
  tests/test_game_states.py                     |  12 +
@@ -129,6 +133,7 @@ Content-Transfer-Encoding: 8bit
  tests/test_match_summary.py                   |   2 +-
  tests/test_modes.py                           |  15 +-
  tests/test_more_players.py                    | 236 +++++++++
+ tests/test_official_games.py                  |   8 +-
  tests/test_party_players.py                   |  12 +-
  tests/test_play_comfort.py                    |  39 +-
  tests/test_player_modes.py                    | 481 ++++++++++++++++++
@@ -146,7 +151,7 @@ Content-Transfer-Encoding: 8bit
  tests/test_tournament.py                      |   2 +-
  tests/test_training_undo.py                   |  48 +-
  tests/test_visit_by_hand.py                   | 364 +++++++++++++
- 117 files changed, 6305 insertions(+), 811 deletions(-)
+ 119 files changed, 6397 insertions(+), 863 deletions(-)
  create mode 100644 custom_components/homedarts/drill_match.py
  create mode 100644 custom_components/homedarts/frontend/update-reload.js
  create mode 100644 tests/frontend/more-players.test.mjs
@@ -204,10 +209,10 @@ index 5d0fc9de..7f376019 100644
      )
 diff --git a/custom_components/homedarts/drill_match.py b/custom_components/homedarts/drill_match.py
 new file mode 100644
-index 00000000..73ecd885
+index 00000000..06f63a89
 --- /dev/null
 +++ b/custom_components/homedarts/drill_match.py
-@@ -0,0 +1,383 @@
+@@ -0,0 +1,390 @@
 +"""The training games as matches of several players.
 +
 +Every player plays a training game of their own, visit by visit in turn, and
@@ -526,14 +531,21 @@ index 00000000..73ecd885
 +        return target
 +
 +    def details(self, player: int) -> dict[str, Any]:
-+        return {
++        details: dict[str, Any] = {
 +            "progress": self._progress(self.drills[player].snapshot()),
 +            "finished": self.done(player),
 +        }
++        if self.race:
++            # In a race everybody is at a target of their own.
++            details["target"] = self.target(player)
++        return details
 +
 +    def live_details(self, player: int, result: Visit) -> dict[str, Any]:
 +        details = self.details(player)
 +        if result.progress:
++            if self.race and result.progress[player] != details["progress"]:
++                # Only the darts of the player at the board move a target.
++                details["target"] = self.live_target(player, result)
 +            details["progress"] = result.progress[player]
 +        return details
 +
@@ -1219,7 +1231,7 @@ index 1f34a5c4..6b0a4576 100644
  export function detectionRunning(stateOf, status) {
    const detection = stateOf("detection");
 diff --git a/custom_components/homedarts/frontend/game-panels.js b/custom_components/homedarts/frontend/game-panels.js
-index 6993a85c..e983b19a 100644
+index 6993a85c..b042257f 100644
 --- a/custom_components/homedarts/frontend/game-panels.js
 +++ b/custom_components/homedarts/frontend/game-panels.js
 @@ -8,20 +8,24 @@ import { avatarHtml, finite, named } from "./entities.js";
@@ -1283,7 +1295,15 @@ index 6993a85c..e983b19a 100644
          })),
          details: matchScore(practice, first, t),
        };
-@@ -180,6 +190,12 @@ function partyNote(party, ui) {
+@@ -174,18 +184,26 @@ function legNote(game, ui) {
+   return note(`${playerName(ui, winner, true)} · ${shot}`, "won");
+ }
+ 
++const targetChip = (target, ui) => `<span class="bed">${escapeHtml(targetText(ui, target))}</span>`;
++
+ // What the player at the board aims at in a party game.
+ function partyNote(party, ui) {
+   const { t } = ui;
    const killer = party.kind === "killer";
    const current = party.scores.find((score) => score.player === party.player);
    if (party.needsPlayers) return note(t("needs_players"));
@@ -1296,7 +1316,21 @@ index 6993a85c..e983b19a 100644
    if (killer && party.phase === "choose") {
      // The number of the dart on the board that somebody else has: it picks nothing.
      const number = party.taken;
-@@ -203,8 +219,10 @@ function partyPlayers(party, ui) {
+     return note(number ? fill(t("killer_taken"), { number }) : t("killer_choose"), number ? "taken" : "");
+   }
+-  if (party.target) return `<span class="bed">${escapeHtml(targetText(ui, party.target))}</span>`;
++  if (party.target) return targetChip(party.target, ui);
+   if (current?.left !== null && current?.left !== undefined) return note(fill(t("gotcha_left"), { points: current.left }));
+   if (killer && current?.killer) return note(t("killer_hunt"));
+   return "";
+@@ -199,12 +217,16 @@ function partyPlayers(party, ui) {
+   const winners = legWinners(party);
+   const noteOf = (score, active) => {
+     if (winners.length) return winners.includes(score.player) ? note(t("game_shot"), "won") : "";
+-    return active ? partyNote(party, ui) : "";
++    if (active) return partyNote(party, ui);
++    // The others see what they need next, too, where everybody has a target of their own.
++    return party.winner === null && score.target ? targetChip(score.target, ui) : "";
    };
    return party.scores.map((score) => {
      const active = party.winner === null && score.player === party.player;
@@ -1309,7 +1343,7 @@ index 6993a85c..e983b19a 100644
      const lives = score.lives ?? 0;
      return {
        name: playerName(ui, score, match),
-@@ -222,7 +240,7 @@ function partyPlayers(party, ui) {
+@@ -222,7 +244,7 @@ function partyPlayers(party, ui) {
          ...(match ? matchScore(party, score, t) : []),
          killer && score.killer && !out ? t("party_killer") : "",
          killer && out ? t("out") : "",
@@ -1318,7 +1352,7 @@ index 6993a85c..e983b19a 100644
          // The points to go of the others; the winner has none.
          !score.left || active ? "" : fill(t("gotcha_left"), { points: score.left }),
        ],
-@@ -249,9 +267,11 @@ function bullOffPlayers(bullOff, ui) {
+@@ -249,9 +271,11 @@ function bullOffPlayers(bullOff, ui) {
    }));
  }
  
@@ -1332,7 +1366,7 @@ index 6993a85c..e983b19a 100644
  
  // The partners of a team, the one at the board in bold.
  const membersHtml = (members) =>
-@@ -455,6 +475,8 @@ function scorecardTable(party, ui) {
+@@ -455,6 +479,8 @@ function scorecardTable(party, ui) {
  function partyRound(party, t) {
    if (!party.rounds || party.round === null) return "";
    const name = t({ golf: "golf_hole", baseball: "baseball_inning" }[party.kind] ?? "drill_round");
@@ -1341,7 +1375,7 @@ index 6993a85c..e983b19a 100644
    if (party.playoff) return `${t("playoff")} · ${name} ${party.target ?? party.round}`;
    return `${name} ${party.round}/${party.rounds}`;
  }
-@@ -788,7 +810,7 @@ export function scoreboardHtml(view, ui) {
+@@ -788,7 +814,7 @@ export function scoreboardHtml(view, ui) {
    // A tie plays the leg again, which the banner tells like one of the bull-off.
    const tied = game.tied && !over(game);
    return {
@@ -1350,7 +1384,7 @@ index 6993a85c..e983b19a 100644
        `${t("practice")} ${game.game ?? ""}`.trim(),
      meta: [round, hint ? t(hint) : "", ...(view.mode === "x01" ? x01Rules(game, t) : []), ...matchFormat(game, t)]
        .filter(Boolean)
-@@ -858,7 +880,7 @@ export function livePanel(view, ui) {
+@@ -858,7 +884,7 @@ export function livePanel(view, ui) {
      const current = party.scores.find((score) => score.player === party.player);
      const killer = party.kind === "killer";
      return {
@@ -1360,7 +1394,7 @@ index 6993a85c..e983b19a 100644
        big: killer ? (party.phase === "choose" ? "?" : String(current?.number ?? "–")) : String(party.points),
        route:
 diff --git a/custom_components/homedarts/frontend/games.js b/custom_components/homedarts/frontend/games.js
-index 474ea6d5..b684c347 100644
+index 474ea6d5..8a5c664b 100644
 --- a/custom_components/homedarts/frontend/games.js
 +++ b/custom_components/homedarts/frontend/games.js
 @@ -72,6 +72,9 @@ export const inModeOf = (board) =>
@@ -1425,16 +1459,18 @@ index 474ea6d5..b684c347 100644
    const scores = (Array.isArray(attributes.scores) ? attributes.scores : [])
      .filter((score) => score && Number.isInteger(score.player))
      .map((score) => ({
-@@ -324,6 +350,8 @@ export function partyView(state) {
+@@ -324,6 +350,10 @@ export function partyView(state) {
        // Round the World: the targets done; Gotcha: the points left to the target score.
        progress: Number.isInteger(score.progress) ? score.progress : null,
        left: Number.isInteger(score.left) ? score.left : null,
++      // What the player aims at next, where everybody is at a target of their own.
++      target: typeof score.target === "string" && score.target ? score.target : null,
 +      // A training game: whether the player has played it to its end.
 +      finished: score.finished === true,
      }));
    return {
      kind: attributes.game,
-@@ -357,6 +385,13 @@ export function partyView(state) {
+@@ -357,6 +387,13 @@ export function partyView(state) {
      // While Killer's numbers are chosen: the number of the dart on the board, when somebody
      // else has it and it picks nothing.
      taken: takenNumber(attributes, scores),
@@ -1448,7 +1484,7 @@ index 474ea6d5..b684c347 100644
    };
  }
  
-@@ -416,10 +451,14 @@ export function targetBeds(target) {
+@@ -416,10 +453,14 @@ export function targetBeds(target) {
    return ["S", "T", "D"].flatMap((bed) => hitBeds(`${bed}${target}`));
  }
  
@@ -4535,7 +4571,7 @@ index 8a92286d..97fb3ec6 100644
      """Rounds of Count-Up; a change starts a game of Count-Up anew."""
  
 diff --git a/custom_components/homedarts/party.py b/custom_components/homedarts/party.py
-index b26a4757..355128e5 100644
+index b26a4757..a3507a47 100644
 --- a/custom_components/homedarts/party.py
 +++ b/custom_components/homedarts/party.py
 @@ -232,6 +232,8 @@ class Visit:
@@ -4547,6 +4583,24 @@ index b26a4757..355128e5 100644
  
  
  class PartyGame(ABC):
+@@ -807,13 +809,15 @@ class RoundTheWorld(PartyGame):
+         del self.progress[player]
+ 
+     def details(self, player: int) -> dict[str, Any]:
+-        return {"progress": self.progress[player]}
++        """The targets done, and the one that the player aims at next."""
++        return {"progress": self.progress[player], "target": self.target(player)}
+ 
+     def live_target(self, player: int, result: Visit) -> str | None:
+         return self._name(result.progress[player])
+ 
+     def live_details(self, player: int, result: Visit) -> dict[str, Any]:
+-        return {"progress": result.progress[player]}
++        done = result.progress[player]
++        return {"progress": done, "target": self._name(done)}
+ 
+     def stored(self) -> dict[str, Any]:
+         return {
 diff --git a/custom_components/homedarts/plans.py b/custom_components/homedarts/plans.py
 index 634b927c..c9b15981 100644
 --- a/custom_components/homedarts/plans.py
@@ -6452,7 +6506,7 @@ index 210f8425..8ef735f9 100644
  - **Options:** for X01 the in and out mode, *Straight*, *Double* or *Master*, the bull mode *25/50* or *50/50* and *Max rounds* in steps up to 50, a tournament straight or double in and out alone; and the bull-off for a match, with bull-off by distance where the board offers it. With four players of X01 or a Cricket game, *Teams* plays 1 and 3 against 2 and 4. In X01, *Fair start* works the [start scores](games.md#fair-start) out from the averages.
  - **Start:** starts the game with [`homedarts.start_game`](entities.md#start-a-practice-game-homedartsstart_game), and the scoreboard shows it as soon as the integration started it. If the integration refuses the start, the screen stays with its players and shows why above the button. If detection is stopped, the start switches it on once the game started, because no dart counts without it; the screen says so above the button, as it does while the board reports an error. The start stays at the bottom of the screen while the page scrolls. On a phone, where the players are below all the games, it says who plays, and a tap on the names goes there. While a game is being played, it says that the start ends it.
 diff --git a/docs/entities.de.md b/docs/entities.de.md
-index e3403aae..4f193f17 100644
+index e3403aae..2dc9fd5c 100644
 --- a/docs/entities.de.md
 +++ b/docs/entities.de.md
 @@ -477,7 +477,7 @@ Die [Spielerkarte](cards.de.md#spielerkarte) zeigt alles davon, und ihr Menü be
@@ -6473,12 +6527,21 @@ index e3403aae..4f193f17 100644
  
  | Entität | Typ | Beschreibung |
  | --- | --- | --- |
+@@ -594,7 +594,7 @@ Im Einzelnen:
+ 
+ <img src="images/de/golf.webp" alt="Animation: Golf für Alex und Sam auf der Anzeigetafel. Nach jeder Aufnahme füllt sich die Scorekarte: Alex spielt 2, 3 und 1, Sam 4, 5 und 5, und das vierte Loch läuft" width="760">
+ 
+-Bei Shanghai und Halve-It entscheidet bei Punktgleichheit die Zahl der Treffer; ist auch die gleich, wird das Leg neu gespielt, was `leg_tied` meldet. Bei Golf, Baseball und Count-Up spielen die Gleichauf-Liegenden an der Spitze Zusatzrunden, bis einer von ihnen nach einer Runde vorn liegt. Shanghai und Killer gewinnt ein einzelner Dart; spätere Darts der Aufnahme zählen nicht. [Alle Regeln](games.de.md#partyspiele). *Übungsspiel Restpunkte* bleibt *unbekannt*; seine Attribute tragen `game`, `round`, `rounds`, `target` (`D` und `T` stehen für ein beliebiges Double und Triple), `phase` (bei Killer `choose` oder `play`), `playoff` (die Spieler der Zusatzrunden nach einem Gleichstand, sonst keins), `halve_on_miss` (ob eine Aufnahme ohne Treffer die Punkte halbiert, wie bei Halve-It und bei Bermuda, wenn du es nicht ausgeschaltet hast), `goal` (die Zielpunkte von Gotcha, sonst keine), `points` und `scores` mit `points`, `legs`, `sets`, bei Killer `number`, `lives` und `killer` und bei Golf und Baseball der `scorecard` mit dem Ergebnis jeder Runde, bei Round the World dem `progress` der geschafften Ziele und bei Gotcha den noch fehlenden Punkten `left` jedes Spielers. Solange Darts im Board stecken, ist `scored`, was die Aufnahme bisher gebracht hat, und `bust`, ob eine Gotcha-Aufnahme zu weit ging. *Übungsspiel Ziel* zeigt das Ziel, bei Killer das eigene Double, bis du Killer bist. Partyspiele zählen nicht für die X01-Statistik.
++Bei Shanghai und Halve-It entscheidet bei Punktgleichheit die Zahl der Treffer; ist auch die gleich, wird das Leg neu gespielt, was `leg_tied` meldet. Bei Golf, Baseball und Count-Up spielen die Gleichauf-Liegenden an der Spitze Zusatzrunden, bis einer von ihnen nach einer Runde vorn liegt. Shanghai und Killer gewinnt ein einzelner Dart; spätere Darts der Aufnahme zählen nicht. [Alle Regeln](games.de.md#partyspiele). *Übungsspiel Restpunkte* bleibt *unbekannt*; seine Attribute tragen `game`, `round`, `rounds`, `target` (`D` und `T` stehen für ein beliebiges Double und Triple), `phase` (bei Killer `choose` oder `play`), `playoff` (die Spieler der Zusatzrunden nach einem Gleichstand, sonst keins), `halve_on_miss` (ob eine Aufnahme ohne Treffer die Punkte halbiert, wie bei Halve-It und bei Bermuda, wenn du es nicht ausgeschaltet hast), `goal` (die Zielpunkte von Gotcha, sonst keine), `points` und `scores` mit `points`, `legs`, `sets`, bei Killer `number`, `lives` und `killer` und bei Golf und Baseball der `scorecard` mit dem Ergebnis jeder Runde, bei Round the World dem `progress` der geschafften Ziele und dem nächsten `target` und bei Gotcha den noch fehlenden Punkten `left` jedes Spielers. Solange Darts im Board stecken, ist `scored`, was die Aufnahme bisher gebracht hat, und `bust`, ob eine Gotcha-Aufnahme zu weit ging. *Übungsspiel Ziel* zeigt das Ziel, bei Killer das eigene Double, bis du Killer bist. Partyspiele zählen nicht für die X01-Statistik.
+ 
+ ## Trainingsspiele
+ 
 @@ -626,7 +626,7 @@ Im Einzelnen:
  
  [Alle Regeln der Trainingsspiele](games.de.md#trainingsspiele).
  
 -Trainingsspiele sind für einen Spieler; *Übungsspiel Spielerzahl* gilt für X01, die Cricket-Spiele und die Partyspiele und bleibt nach einem Trainingsspiel oder einem [Trainingsplan](games.de.md#trainingspläne) für das nächste Match.
-+*Übungsspiel Spielerzahl* gilt auch für Trainingsspiele: Ab zwei Spielern sind sie ein Match, dessen `game`, `scores` mit `points`, `progress` und `finished`, `targets` und `playoff` wie bei einem Partyspiel Attribute von *Übungsspiel Restpunkte* sind. Ein [Trainingsplan](games.de.md#trainingspläne) ist für Spieler 1 allein und lässt die Spielerzahl für das nächste Match stehen.
++*Übungsspiel Spielerzahl* gilt auch für Trainingsspiele: Ab zwei Spielern sind sie ein Match, dessen `game`, `scores` mit `points`, `progress`, `finished` und, bei Around the Clock und dem Doppeltraining, dem nächsten `target`, `targets` und `playoff` wie bei einem Partyspiel Attribute von *Übungsspiel Restpunkte* sind. Ein [Trainingsplan](games.de.md#trainingspläne) ist für Spieler 1 allein und lässt die Spielerzahl für das nächste Match stehen.
  
  ## Turniere
  
@@ -6495,7 +6558,7 @@ index e3403aae..4f193f17 100644
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="images/de/stuck-takeout-dark.png">
 diff --git a/docs/entities.md b/docs/entities.md
-index dd8ee0b6..1049a5cf 100644
+index dd8ee0b6..39edb2a2 100644
 --- a/docs/entities.md
 +++ b/docs/entities.md
 @@ -477,7 +477,7 @@ The [players card](cards.md#players-card) shows all of it, and its menu renames,
@@ -6516,12 +6579,21 @@ index dd8ee0b6..1049a5cf 100644
  
  | Entity | Type | Description |
  | --- | --- | --- |
+@@ -594,7 +594,7 @@ In detail:
+ 
+ <img src="images/en/golf.webp" alt="Animation: Golf for Alex and Sam on the scoreboard. After every visit the scorecard fills: Alex plays 2, 3 and 1, Sam 4, 5 and 5, and the fourth hole is under way" width="760">
+ 
+-In Shanghai and Halve-It, a tie in points goes to the player with more hits; if that is equal too, the leg is played again, which `leg_tied` announces. In Golf, Baseball and Count-Up, a tie at the top plays extra rounds among the tied players until one of them leads after a round. Shanghai and Killer are won by a single dart; later darts of the visit do not count. [All rules](games.md#party-games). *Practice remaining score* stays *unknown*; its attributes carry `game`, `round`, `rounds`, `target` (`D` and `T` mean any double and any triple), `phase` (`choose` or `play` in Killer), `playoff` (the players of the extra rounds after a tie, otherwise none), `halve_on_miss` (whether a visit without a hit halves the points, as in Halve-It and in Bermuda unless you switched it off), `goal` (the target score of Gotcha, otherwise none), `points` and `scores` with `points`, `legs`, `sets` and, in Killer, `number`, `lives` and `killer`, in Golf and Baseball the `scorecard` with the score of every round, in Round the World the `progress` of targets done and in Gotcha the points `left`, of every player. While darts are on the board, `scored` is what the visit has scored so far and `bust` whether a Gotcha visit went too far. *Practice target* shows the target, in Killer the own double until you are a killer. Party games do not count for the X01 statistics.
++In Shanghai and Halve-It, a tie in points goes to the player with more hits; if that is equal too, the leg is played again, which `leg_tied` announces. In Golf, Baseball and Count-Up, a tie at the top plays extra rounds among the tied players until one of them leads after a round. Shanghai and Killer are won by a single dart; later darts of the visit do not count. [All rules](games.md#party-games). *Practice remaining score* stays *unknown*; its attributes carry `game`, `round`, `rounds`, `target` (`D` and `T` mean any double and any triple), `phase` (`choose` or `play` in Killer), `playoff` (the players of the extra rounds after a tie, otherwise none), `halve_on_miss` (whether a visit without a hit halves the points, as in Halve-It and in Bermuda unless you switched it off), `goal` (the target score of Gotcha, otherwise none), `points` and `scores` with `points`, `legs`, `sets` and, in Killer, `number`, `lives` and `killer`, in Golf and Baseball the `scorecard` with the score of every round, in Round the World the `progress` of targets done and the `target` to hit next and in Gotcha the points `left`, of every player. While darts are on the board, `scored` is what the visit has scored so far and `bust` whether a Gotcha visit went too far. *Practice target* shows the target, in Killer the own double until you are a killer. Party games do not count for the X01 statistics.
+ 
+ ## Training games
+ 
 @@ -626,7 +626,7 @@ In detail:
  
  [All rules of the training games](games.md#training-games).
  
 -Training games are for one player; *Practice players* applies to X01, the Cricket games and the party games, and stays for the next match after a training game or a [training plan](games.md#training-plans).
-+*Practice players* applies to training games, too: with two or more, they are played as a match, whose `game`, `scores` with `points`, `progress` and `finished`, `targets` and `playoff` are attributes of *Practice remaining score*, as in a party game. A [training plan](games.md#training-plans) is for player 1 alone and leaves the number of players for the next match.
++*Practice players* applies to training games, too: with two or more, they are played as a match, whose `game`, `scores` with `points`, `progress`, `finished` and, in Around the Clock and the doubles training, the `target` to hit next, `targets` and `playoff` are attributes of *Practice remaining score*, as in a party game. A [training plan](games.md#training-plans) is for player 1 alone and leaves the number of players for the next match.
  
  ## Tournaments
  
@@ -6582,7 +6654,7 @@ index f9b5413c..a08c3246 100644
  ## Statistics
  
 diff --git a/docs/playground/games.json b/docs/playground/games.json
-index 5d2d187c..dc003d5e 100644
+index 5d2d187c..3dce764e 100644
 --- a/docs/playground/games.json
 +++ b/docs/playground/games.json
 @@ -4,194 +4,194 @@
@@ -6997,6 +7069,109 @@ index 5d2d187c..dc003d5e 100644
  {"beds":["S1"],"game":{"state":"320","moments":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20],"visit":["S1"],"darts":4,"average":135.75},"rows":{"1":{"remaining":320,"average":135.75}}},
  {"beds":["S1","T20"],"game":{"state":"260","moments":[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21],"visit":["S1","T20"],"darts":5,"average":144.6},"rows":{"1":{"remaining":260,"average":144.6}}},
  {"beds":["S1","T20","T20"],"game":{"state":"200","moments":[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23],"setup":{"route":"T20 T20 T16","leave":32},"visit":["S1","T20","T20"],"darts":6,"average":150.5},"rows":{"1":{"remaining":200,"average":150.5}}},
+@@ -3422,62 +3422,62 @@
+ {"id":1790884800097,"visit":15,"seat":2,"type":"match_won","dart":3,"winners":[2]},
+ {"id":1790884800098,"visit":15,"seat":2,"type":"personal_best","dart":null,"record":"highest_visit","value":128,"previous":119,"previous_name":null}
+ ],"moves":[
+-{"beds":[],"game":{"state":"unknown","game":"round_the_world","double_out":true,"in_mode":"straight","out_mode":"double","bull_mode":"25_50","max_rounds":0,"players":2,"legs_to_win":1,"sets_to_win":1,"draws":false,"draw":false,"match":1,"fresh":true,"visit_id":2,"leg":1,"starter":1,"result":null,"stakes":null,"stakes_beds":[],"next_player":2,"last_leg":null,"moments":[],"double_in":false,"bull_off":null,"teams":null,"bot":null,"player":1,"name":"Alex","winner":null,"checkout":null,"target":"1","bust":false,"won":false,"visit":[],"scored":0,"darts":0,"average":null,"points":0,"round":null,"rounds":null,"playoff":null,"phase":"play","needs_players":null,"halve_on_miss":false,"goal":null},"rows":{"0":{"player":1,"name":"Alex","points":0,"legs":0,"sets":0,"match_legs":0,"key":"1.1","progress":0},"1":{"player":2,"name":"Sam","points":0,"legs":0,"sets":0,"match_legs":0,"key":"1.2","progress":0}}},
+-{"beds":["D1"],"game":{"fresh":false,"moments":[0,1],"target":"2","visit":["D1"],"scored":2,"darts":1,"points":2},"rows":{"0":{"points":2,"progress":1}}},
+-{"beds":["D1","D2"],"game":{"moments":[0,1,2,3],"target":"3","visit":["D1","D2"],"scored":6,"darts":2,"points":6},"rows":{"0":{"points":6,"progress":2}}},
+-{"beds":["D1","D2","T3"],"game":{"moments":[0,1,2,3,4,5,6],"target":"4","visit":["D1","D2","T3"],"scored":15,"darts":3,"points":15},"rows":{"0":{"points":15,"progress":3}}},
++{"beds":[],"game":{"state":"unknown","game":"round_the_world","double_out":true,"in_mode":"straight","out_mode":"double","bull_mode":"25_50","max_rounds":0,"players":2,"legs_to_win":1,"sets_to_win":1,"draws":false,"draw":false,"match":1,"fresh":true,"visit_id":2,"leg":1,"starter":1,"result":null,"stakes":null,"stakes_beds":[],"next_player":2,"last_leg":null,"moments":[],"double_in":false,"bull_off":null,"teams":null,"bot":null,"player":1,"name":"Alex","winner":null,"checkout":null,"target":"1","bust":false,"won":false,"visit":[],"scored":0,"darts":0,"average":null,"points":0,"round":null,"rounds":null,"playoff":null,"phase":"play","needs_players":null,"halve_on_miss":false,"goal":null},"rows":{"0":{"player":1,"name":"Alex","points":0,"legs":0,"sets":0,"match_legs":0,"key":"1.1","progress":0,"target":"1"},"1":{"player":2,"name":"Sam","points":0,"legs":0,"sets":0,"match_legs":0,"key":"1.2","progress":0,"target":"1"}}},
++{"beds":["D1"],"game":{"fresh":false,"moments":[0,1],"target":"2","visit":["D1"],"scored":2,"darts":1,"points":2},"rows":{"0":{"points":2,"progress":1,"target":"2"}}},
++{"beds":["D1","D2"],"game":{"moments":[0,1,2,3],"target":"3","visit":["D1","D2"],"scored":6,"darts":2,"points":6},"rows":{"0":{"points":6,"progress":2,"target":"3"}}},
++{"beds":["D1","D2","T3"],"game":{"moments":[0,1,2,3,4,5,6],"target":"4","visit":["D1","D2","T3"],"scored":15,"darts":3,"points":15},"rows":{"0":{"points":15,"progress":3,"target":"4"}}},
+ {"beds":[],"game":{"visit_id":3,"next_player":1,"player":2,"name":"Sam","target":"1","visit":[],"scored":0,"darts":0,"points":0}},
+-{"beds":["S1"],"game":{"moments":[0,1,2,3,4,5,6,7,8],"target":"2","visit":["S1"],"scored":1,"darts":1,"points":1},"rows":{"1":{"points":1,"progress":1}}},
+-{"beds":["S1","T2"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10],"target":"3","visit":["S1","T2"],"scored":7,"darts":2,"points":7},"rows":{"1":{"points":7,"progress":2}}},
+-{"beds":["S1","T2","S3"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10,11,12,13],"target":"4","visit":["S1","T2","S3"],"scored":10,"darts":3,"points":10},"rows":{"1":{"points":10,"progress":3}}},
++{"beds":["S1"],"game":{"moments":[0,1,2,3,4,5,6,7,8],"target":"2","visit":["S1"],"scored":1,"darts":1,"points":1},"rows":{"1":{"points":1,"progress":1,"target":"2"}}},
++{"beds":["S1","T2"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10],"target":"3","visit":["S1","T2"],"scored":7,"darts":2,"points":7},"rows":{"1":{"points":7,"progress":2,"target":"3"}}},
++{"beds":["S1","T2","S3"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10,11,12,13],"target":"4","visit":["S1","T2","S3"],"scored":10,"darts":3,"points":10},"rows":{"1":{"points":10,"progress":3,"target":"4"}}},
+ {"beds":[],"game":{"visit_id":4,"next_player":2,"player":1,"name":"Alex","visit":[],"scored":0,"points":15}},
+-{"beds":["T4"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"target":"5","visit":["T4"],"scored":12,"darts":4,"points":27},"rows":{"0":{"points":27,"progress":4}}},
++{"beds":["T4"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"target":"5","visit":["T4"],"scored":12,"darts":4,"points":27},"rows":{"0":{"points":27,"progress":4,"target":"5"}}},
+ {"beds":["T4","T12"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"visit":["T4","T12"],"darts":5}},
+-{"beds":["T4","T12","S5"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19],"target":"6","visit":["T4","T12","S5"],"scored":17,"darts":6,"points":32},"rows":{"0":{"points":32,"progress":5}}},
++{"beds":["T4","T12","S5"],"game":{"moments":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19],"target":"6","visit":["T4","T12","S5"],"scored":17,"darts":6,"points":32},"rows":{"0":{"points":32,"progress":5,"target":"6"}}},
+ {"beds":[],"game":{"visit_id":5,"next_player":1,"player":2,"name":"Sam","target":"4","visit":[],"scored":0,"darts":3,"points":10}},
+-{"beds":["S4"],"game":{"moments":[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21],"target":"5","visit":["S4"],"scored":4,"darts":4,"points":14},"rows":{"1":{"points":14,"progress":4}}},
+-{"beds":["S4","S5"],"game":{"moments":[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23],"target":"6","visit":["S4","S5"],"scored":9,"darts":5,"points":19},"rows":{"1":{"points":19,"progress":5}}},
+-{"beds":["S4","S5","S6"],"game":{"moments":[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26],"target":"7","visit":["S4","S5","S6"],"scored":15,"darts":6,"points":25},"rows":{"1":{"points":25,"progress":6}}},
++{"beds":["S4"],"game":{"moments":[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21],"target":"5","visit":["S4"],"scored":4,"darts":4,"points":14},"rows":{"1":{"points":14,"progress":4,"target":"5"}}},
++{"beds":["S4","S5"],"game":{"moments":[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23],"target":"6","visit":["S4","S5"],"scored":9,"darts":5,"points":19},"rows":{"1":{"points":19,"progress":5,"target":"6"}}},
++{"beds":["S4","S5","S6"],"game":{"moments":[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26],"target":"7","visit":["S4","S5","S6"],"scored":15,"darts":6,"points":25},"rows":{"1":{"points":25,"progress":6,"target":"7"}}},
+ {"beds":[],"game":{"visit_id":6,"next_player":2,"player":1,"name":"Alex","target":"6","visit":[],"scored":0,"points":32}},
+ {"beds":["S10"],"game":{"moments":[8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27],"visit":["S10"],"darts":7}},
+-{"beds":["S10","T6"],"game":{"moments":[10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],"target":"7","visit":["S10","T6"],"scored":18,"darts":8,"points":50},"rows":{"0":{"points":50,"progress":6}}},
++{"beds":["S10","T6"],"game":{"moments":[10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],"target":"7","visit":["S10","T6"],"scored":18,"darts":8,"points":50},"rows":{"0":{"points":50,"progress":6,"target":"7"}}},
+ {"beds":["S10","T6","S19"],"game":{"moments":[12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31],"visit":["S10","T6","S19"],"darts":9}},
+ {"beds":[],"game":{"visit_id":7,"next_player":1,"player":2,"name":"Sam","visit":[],"scored":0,"darts":6,"points":25}},
+-{"beds":["S7"],"game":{"moments":[14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33],"target":"8","visit":["S7"],"scored":7,"darts":7,"points":32},"rows":{"1":{"points":32,"progress":7}}},
+-{"beds":["S7","S8"],"game":{"moments":[16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35],"target":"9","visit":["S7","S8"],"scored":15,"darts":8,"points":40},"rows":{"1":{"points":40,"progress":8}}},
+-{"beds":["S7","S8","S9"],"game":{"moments":[19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38],"target":"10","visit":["S7","S8","S9"],"scored":24,"darts":9,"points":49},"rows":{"1":{"points":49,"progress":9}}},
++{"beds":["S7"],"game":{"moments":[14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33],"target":"8","visit":["S7"],"scored":7,"darts":7,"points":32},"rows":{"1":{"points":32,"progress":7,"target":"8"}}},
++{"beds":["S7","S8"],"game":{"moments":[16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35],"target":"9","visit":["S7","S8"],"scored":15,"darts":8,"points":40},"rows":{"1":{"points":40,"progress":8,"target":"9"}}},
++{"beds":["S7","S8","S9"],"game":{"moments":[19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38],"target":"10","visit":["S7","S8","S9"],"scored":24,"darts":9,"points":49},"rows":{"1":{"points":49,"progress":9,"target":"10"}}},
+ {"beds":[],"game":{"visit_id":8,"next_player":2,"player":1,"name":"Alex","target":"7","visit":[],"scored":0,"points":50}},
+-{"beds":["S7"],"game":{"moments":[21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40],"target":"8","visit":["S7"],"scored":7,"darts":10,"points":57},"rows":{"0":{"points":57,"progress":7}}},
+-{"beds":["S7","T8"],"game":{"moments":[23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42],"target":"9","visit":["S7","T8"],"scored":31,"darts":11,"points":81},"rows":{"0":{"points":81,"progress":8}}},
+-{"beds":["S7","T8","S9"],"game":{"moments":[26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45],"target":"10","visit":["S7","T8","S9"],"scored":40,"darts":12,"points":90},"rows":{"0":{"points":90,"progress":9}}},
++{"beds":["S7"],"game":{"moments":[21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40],"target":"8","visit":["S7"],"scored":7,"darts":10,"points":57},"rows":{"0":{"points":57,"progress":7,"target":"8"}}},
++{"beds":["S7","T8"],"game":{"moments":[23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42],"target":"9","visit":["S7","T8"],"scored":31,"darts":11,"points":81},"rows":{"0":{"points":81,"progress":8,"target":"9"}}},
++{"beds":["S7","T8","S9"],"game":{"moments":[26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45],"target":"10","visit":["S7","T8","S9"],"scored":40,"darts":12,"points":90},"rows":{"0":{"points":90,"progress":9,"target":"10"}}},
+ {"beds":[],"game":{"visit_id":9,"next_player":1,"player":2,"name":"Sam","visit":[],"scored":0,"darts":9,"points":49}},
+-{"beds":["D10"],"game":{"moments":[28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47],"target":"11","visit":["D10"],"scored":20,"darts":10,"points":69},"rows":{"1":{"points":69,"progress":10}}},
+-{"beds":["D10","S11"],"game":{"moments":[30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49],"target":"12","visit":["D10","S11"],"scored":31,"darts":11,"points":80},"rows":{"1":{"points":80,"progress":11}}},
+-{"beds":["D10","S11","S12"],"game":{"moments":[33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52],"target":"13","visit":["D10","S11","S12"],"scored":43,"darts":12,"points":92},"rows":{"1":{"points":92,"progress":12}}},
++{"beds":["D10"],"game":{"moments":[28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47],"target":"11","visit":["D10"],"scored":20,"darts":10,"points":69},"rows":{"1":{"points":69,"progress":10,"target":"11"}}},
++{"beds":["D10","S11"],"game":{"moments":[30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49],"target":"12","visit":["D10","S11"],"scored":31,"darts":11,"points":80},"rows":{"1":{"points":80,"progress":11,"target":"12"}}},
++{"beds":["D10","S11","S12"],"game":{"moments":[33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52],"target":"13","visit":["D10","S11","S12"],"scored":43,"darts":12,"points":92},"rows":{"1":{"points":92,"progress":12,"target":"13"}}},
+ {"beds":[],"game":{"visit_id":10,"next_player":2,"player":1,"name":"Alex","target":"10","visit":[],"scored":0,"points":90}},
+-{"beds":["S10"],"game":{"moments":[35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54],"target":"11","visit":["S10"],"scored":10,"darts":13,"points":100},"rows":{"0":{"points":100,"progress":10}}},
+-{"beds":["S10","T11"],"game":{"moments":[37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56],"target":"12","visit":["S10","T11"],"scored":43,"darts":14,"points":133},"rows":{"0":{"points":133,"progress":11}}},
+-{"beds":["S10","T11","T12"],"game":{"moments":[40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59],"target":"13","visit":["S10","T11","T12"],"scored":79,"darts":15,"points":169},"rows":{"0":{"points":169,"progress":12}}},
++{"beds":["S10"],"game":{"moments":[35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54],"target":"11","visit":["S10"],"scored":10,"darts":13,"points":100},"rows":{"0":{"points":100,"progress":10,"target":"11"}}},
++{"beds":["S10","T11"],"game":{"moments":[37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56],"target":"12","visit":["S10","T11"],"scored":43,"darts":14,"points":133},"rows":{"0":{"points":133,"progress":11,"target":"12"}}},
++{"beds":["S10","T11","T12"],"game":{"moments":[40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59],"target":"13","visit":["S10","T11","T12"],"scored":79,"darts":15,"points":169},"rows":{"0":{"points":169,"progress":12,"target":"13"}}},
+ {"beds":[],"game":{"visit_id":11,"next_player":1,"player":2,"name":"Sam","visit":[],"scored":0,"darts":12,"points":92}},
+-{"beds":["S13"],"game":{"moments":[42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61],"target":"14","visit":["S13"],"scored":13,"darts":13,"points":105},"rows":{"1":{"points":105,"progress":13}}},
+-{"beds":["S13","T14"],"game":{"moments":[44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63],"target":"15","visit":["S13","T14"],"scored":55,"darts":14,"points":147},"rows":{"1":{"points":147,"progress":14}}},
+-{"beds":["S13","T14","S15"],"game":{"moments":[47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66],"target":"16","visit":["S13","T14","S15"],"scored":70,"darts":15,"points":162},"rows":{"1":{"points":162,"progress":15}}},
++{"beds":["S13"],"game":{"moments":[42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61],"target":"14","visit":["S13"],"scored":13,"darts":13,"points":105},"rows":{"1":{"points":105,"progress":13,"target":"14"}}},
++{"beds":["S13","T14"],"game":{"moments":[44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63],"target":"15","visit":["S13","T14"],"scored":55,"darts":14,"points":147},"rows":{"1":{"points":147,"progress":14,"target":"15"}}},
++{"beds":["S13","T14","S15"],"game":{"moments":[47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66],"target":"16","visit":["S13","T14","S15"],"scored":70,"darts":15,"points":162},"rows":{"1":{"points":162,"progress":15,"target":"16"}}},
+ {"beds":[],"game":{"visit_id":12,"next_player":2,"player":1,"name":"Alex","target":"13","visit":[],"scored":0,"points":169}},
+-{"beds":["S13"],"game":{"moments":[49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68],"target":"14","visit":["S13"],"scored":13,"darts":16,"points":182},"rows":{"0":{"points":182,"progress":13}}},
+-{"beds":["S13","S14"],"game":{"moments":[51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70],"target":"15","visit":["S13","S14"],"scored":27,"darts":17,"points":196},"rows":{"0":{"points":196,"progress":14}}},
+-{"beds":["S13","S14","S15"],"game":{"moments":[54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73],"target":"16","visit":["S13","S14","S15"],"scored":42,"darts":18,"points":211},"rows":{"0":{"points":211,"progress":15}}},
++{"beds":["S13"],"game":{"moments":[49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68],"target":"14","visit":["S13"],"scored":13,"darts":16,"points":182},"rows":{"0":{"points":182,"progress":13,"target":"14"}}},
++{"beds":["S13","S14"],"game":{"moments":[51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70],"target":"15","visit":["S13","S14"],"scored":27,"darts":17,"points":196},"rows":{"0":{"points":196,"progress":14,"target":"15"}}},
++{"beds":["S13","S14","S15"],"game":{"moments":[54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73],"target":"16","visit":["S13","S14","S15"],"scored":42,"darts":18,"points":211},"rows":{"0":{"points":211,"progress":15,"target":"16"}}},
+ {"beds":[],"game":{"visit_id":13,"next_player":1,"player":2,"name":"Sam","visit":[],"scored":0,"darts":15,"points":162}},
+-{"beds":["S16"],"game":{"moments":[56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75],"target":"17","visit":["S16"],"scored":16,"darts":16,"points":178},"rows":{"1":{"points":178,"progress":16}}},
+-{"beds":["S16","S17"],"game":{"moments":[58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77],"target":"18","visit":["S16","S17"],"scored":33,"darts":17,"points":195},"rows":{"1":{"points":195,"progress":17}}},
+-{"beds":["S16","S17","T18"],"game":{"moments":[61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80],"target":"19","visit":["S16","S17","T18"],"scored":87,"darts":18,"points":249},"rows":{"1":{"points":249,"progress":18}}},
++{"beds":["S16"],"game":{"moments":[56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75],"target":"17","visit":["S16"],"scored":16,"darts":16,"points":178},"rows":{"1":{"points":178,"progress":16,"target":"17"}}},
++{"beds":["S16","S17"],"game":{"moments":[58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77],"target":"18","visit":["S16","S17"],"scored":33,"darts":17,"points":195},"rows":{"1":{"points":195,"progress":17,"target":"18"}}},
++{"beds":["S16","S17","T18"],"game":{"moments":[61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80],"target":"19","visit":["S16","S17","T18"],"scored":87,"darts":18,"points":249},"rows":{"1":{"points":249,"progress":18,"target":"19"}}},
+ {"beds":[],"game":{"visit_id":14,"next_player":2,"player":1,"name":"Alex","target":"16","visit":[],"scored":0,"points":211}},
+-{"beds":["T16"],"game":{"moments":[63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82],"target":"17","visit":["T16"],"scored":48,"darts":19,"points":259},"rows":{"0":{"points":259,"progress":16}}},
+-{"beds":["T16","S17"],"game":{"moments":[65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84],"target":"18","visit":["T16","S17"],"scored":65,"darts":20,"points":276},"rows":{"0":{"points":276,"progress":17}}},
+-{"beds":["T16","S17","T18"],"game":{"moments":[68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87],"target":"19","visit":["T16","S17","T18"],"scored":119,"darts":21,"points":330},"rows":{"0":{"points":330,"progress":18}}},
++{"beds":["T16"],"game":{"moments":[63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82],"target":"17","visit":["T16"],"scored":48,"darts":19,"points":259},"rows":{"0":{"points":259,"progress":16,"target":"17"}}},
++{"beds":["T16","S17"],"game":{"moments":[65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84],"target":"18","visit":["T16","S17"],"scored":65,"darts":20,"points":276},"rows":{"0":{"points":276,"progress":17,"target":"18"}}},
++{"beds":["T16","S17","T18"],"game":{"moments":[68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87],"target":"19","visit":["T16","S17","T18"],"scored":119,"darts":21,"points":330},"rows":{"0":{"points":330,"progress":18,"target":"19"}}},
+ {"beds":[],"game":{"visit_id":15,"next_player":1,"moments":[69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88],"player":2,"name":"Sam","visit":[],"scored":0,"darts":18,"points":249}},
+-{"beds":["D19"],"game":{"moments":[71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90],"target":"20","visit":["D19"],"scored":38,"darts":19,"points":287},"rows":{"1":{"points":287,"progress":19}}},
+-{"beds":["D19","D20"],"game":{"stakes":"match","stakes_beds":["BULL","25"],"moments":[73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92],"target":"25","visit":["D19","D20"],"scored":78,"darts":20,"points":327},"rows":{"1":{"points":327,"progress":20}}},
+-{"beds":["D19","D20","BULL"],"game":{"result":{"decides":"match","winners":[2],"draw":false,"final":false},"stakes":null,"stakes_beds":[],"next_player":null,"moments":[78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97],"target":null,"won":true,"visit":["D19","D20","BULL"],"scored":128,"darts":21,"points":377},"rows":{"1":{"points":377,"progress":21}}},
++{"beds":["D19"],"game":{"moments":[71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90],"target":"20","visit":["D19"],"scored":38,"darts":19,"points":287},"rows":{"1":{"points":287,"progress":19,"target":"20"}}},
++{"beds":["D19","D20"],"game":{"stakes":"match","stakes_beds":["BULL","25"],"moments":[73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92],"target":"25","visit":["D19","D20"],"scored":78,"darts":20,"points":327},"rows":{"1":{"points":327,"progress":20,"target":"25"}}},
++{"beds":["D19","D20","BULL"],"game":{"result":{"decides":"match","winners":[2],"draw":false,"final":false},"stakes":null,"stakes_beds":[],"next_player":null,"moments":[78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97],"target":null,"won":true,"visit":["D19","D20","BULL"],"scored":128,"darts":21,"points":377},"rows":{"1":{"points":377,"progress":21,"target":null}}},
+ {"beds":[],"game":{"visit_id":16,"result":{"decides":"match","winners":[2],"draw":false,"final":true},"moments":[79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98],"winner":2,"won":false,"visit":[],"scored":null},"rows":{"1":{"legs":1,"sets":1,"match_legs":1}}}
+ ]},
+ "gotcha":{"players":3,"facts":[
 diff --git a/docs/security.de.md b/docs/security.de.md
 index 6922eef0..6b187a34 100644
 --- a/docs/security.de.md
@@ -7694,7 +7869,7 @@ index ad2b1f62..0b03590d 100644
      'manual_0123456789abcdef0123456789abcdef_practice_remaining': 'sensor.garage_practice_remaining_score | - | enabled | - | - | - | practice_remaining | named',
      'manual_0123456789abcdef0123456789abcdef_practice_round_the_world_order': 'select.garage_practice_round_the_world_order | config | enabled | - | - | - | practice_round_the_world_order | named',
 diff --git a/tests/fixtures/game_states.json b/tests/fixtures/game_states.json
-index 2eaf0446..266e9ea7 100644
+index 2eaf0446..9118db1f 100644
 --- a/tests/fixtures/game_states.json
 +++ b/tests/fixtures/game_states.json
 @@ -1,22 +1,22 @@
@@ -7738,13 +7913,22 @@ index 2eaf0446..266e9ea7 100644
  {"game": "cricket", "moment": "a visit under way", "practice": {"state": "unknown", "attributes": {"game": "cricket", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 2, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 4, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "20"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "number_closed", "dart": 1, "row": 0, "target": "20", "dead": false}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "T19", "points": 57, "target": "19"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "number_closed", "dart": 2, "row": 1, "target": "19", "dead": false}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S18", "points": 18, "target": "18"}, {"id": 1790884800005, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "T19", "S18"], "points": 135, "scored": null, "marks": 7, "bust": false}, {"id": 1790884800006, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "T18", "points": 54, "target": "20"}, {"id": 1790884800007, "visit": 3, "seat": 2, "type": "number_closed", "dart": 1, "row": 2, "target": "18", "dead": false}, {"id": 1790884800008, "visit": 3, "seat": 2, "type": "dart", "dart": 2, "bed": "S17", "points": 17, "target": "20"}, {"id": 1790884800009, "visit": 3, "seat": 2, "type": "dart", "dart": 3, "bed": "MISS", "points": 0, "target": "20"}, {"id": 1790884800010, "visit": 3, "seat": 2, "type": "visit", "dart": null, "beds": ["T18", "S17", "MISS"], "points": 71, "scored": null, "marks": 4, "bust": false}, {"id": 1790884800011, "visit": 4, "seat": 1, "type": "dart", "dart": 1, "bed": "S20", "points": 20, "target": "18"}, {"id": 1790884800012, "visit": 4, "seat": 1, "type": "dart", "dart": 2, "bed": "T5", "points": 15, "target": "18"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": "T18", "bust": false, "won": false, "visit": ["S20", "T5"], "counted": ["20", null], "visit_marks": 1, "darts": 5, "average": null, "points": 20, "mpr": 4.8, "numbers": [20, 19, 18, 17, 16, 15, 25], "scores": [{"player": 1, "name": "Alex", "marks": [3, 3, 1, 0, 0, 0, 0], "points": 20, "legs": 0, "sets": 0, "match_legs": 0, "mpr": 4.8, "key": "1.1"}, {"player": 2, "name": "Sam", "marks": [0, 0, 3, 1, 0, 0, 0], "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "mpr": 4.0, "key": "1.2"}], "plan": null}}, "drill": {"state": "T18", "attributes": {}}},
  {"game": "cricket", "moment": "alone", "practice": {"state": "unknown", "attributes": {"game": "cricket", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 1, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": null, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "20"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "number_closed", "dart": 1, "row": 0, "target": "20", "dead": true}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "T19", "points": 57, "target": "19"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "number_closed", "dart": 2, "row": 1, "target": "19", "dead": true}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "T18", "points": 54, "target": "18"}, {"id": 1790884800005, "visit": 2, "seat": 1, "type": "number_closed", "dart": 3, "row": 2, "target": "18", "dead": true}, {"id": 1790884800006, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "T19", "T18"], "points": 171, "scored": null, "marks": 9, "bust": false}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": "T17", "bust": false, "won": false, "visit": [], "counted": [], "visit_marks": 0, "darts": 3, "average": null, "points": 0, "mpr": 9.0, "numbers": [20, 19, 18, 17, 16, 15, 25], "scores": [{"player": 1, "name": "Alex", "marks": [3, 3, 3, 0, 0, 0, 0], "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "mpr": 9.0, "key": "1.1"}], "plan": null}}, "drill": {"state": "T17", "attributes": {}}},
  {"game": "cricket", "moment": "two teams", "practice": {"state": "unknown", "attributes": {"game": "cricket", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 4, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 3, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "20"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "number_closed", "dart": 1, "row": 0, "target": "20", "dead": false}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S19", "points": 19, "target": "19"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S18", "points": 18, "target": "19"}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "S19", "S18"], "points": 97, "scored": null, "marks": 5, "bust": false}, {"id": 1790884800005, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "T17", "points": 51, "target": "20"}, {"id": 1790884800006, "visit": 3, "seat": 2, "type": "number_closed", "dart": 1, "row": 3, "target": "17", "dead": false}], "double_in": false, "bull_off": null, "teams": [{"team": 1, "name": "Alex & Kim", "players": [1, 3]}, {"team": 2, "name": "Sam & Lea", "players": [2, 4]}], "bot": null, "player": 2, "name": "Sam", "winner": null, "checkout": null, "target": "T20", "bust": false, "won": false, "visit": ["T17"], "counted": ["17"], "visit_marks": 3, "darts": 1, "average": null, "points": 0, "mpr": 9.0, "numbers": [20, 19, 18, 17, 16, 15, 25], "scores": [{"player": 1, "name": "Alex", "marks": [3, 1, 1, 0, 0, 0, 0], "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "mpr": 5.0, "key": "1.1", "team": 1}, {"player": 2, "name": "Sam", "marks": [0, 0, 0, 3, 0, 0, 0], "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "mpr": 9.0, "key": "1.2", "team": 2}, {"player": 3, "name": "Kim", "marks": [3, 1, 1, 0, 0, 0, 0], "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "mpr": null, "key": "1.3", "team": 1}, {"player": 4, "name": "Lea", "marks": [0, 0, 0, 3, 0, 0, 0], "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "mpr": null, "key": "1.4", "team": 2}], "plan": null}}, "drill": {"state": "T20", "attributes": {}}},
+@@ -44,7 +44,7 @@
+ {"game": "count_up", "moment": "an extra round after a tie", "practice": {"state": "unknown", "attributes": {"game": "count_up", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 3, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 5, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20"], "points": 60, "scored": 60, "marks": null, "bust": false}, {"id": 1790884800002, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800003, "visit": 3, "seat": 2, "type": "visit", "dart": null, "beds": ["T20"], "points": 60, "scored": 60, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 4, "seat": 3, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": null}, {"id": 1790884800005, "visit": 4, "seat": 3, "type": "visit", "dart": null, "beds": ["S1"], "points": 1, "scored": 1, "marks": null, "bust": false}, {"id": 1790884800006, "visit": 5, "seat": 1, "type": "dart", "dart": 1, "bed": "S5", "points": 5, "target": null}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": null, "bust": false, "won": false, "visit": ["S5"], "scored": 5, "darts": 2, "average": null, "points": 65, "round": 2, "rounds": 1, "playoff": [1, 2], "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 65, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "scorecard": [60]}, {"player": 2, "name": "Sam", "points": 60, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "scorecard": [60]}, {"player": 3, "name": "Kim", "points": 1, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.3", "scorecard": [1]}], "plan": null}}, "drill": {"state": "unknown", "attributes": {}}},
+ {"game": "bermuda", "moment": "a miss halves", "practice": {"state": "unknown", "attributes": {"game": "bermuda", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 4, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S12", "points": 12, "target": "12"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S12", "points": 12, "target": "12"}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S12", "points": 12, "target": "12"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["S12", "S12", "S12"], "points": 36, "scored": 36, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S12", "points": 12, "target": "12"}, {"id": 1790884800005, "visit": 3, "seat": 2, "type": "visit", "dart": null, "beds": ["S12"], "points": 12, "scored": 12, "marks": null, "bust": false}, {"id": 1790884800006, "visit": 4, "seat": 1, "type": "dart", "dart": 1, "bed": "S20", "points": 20, "target": "13"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": "13", "bust": false, "won": false, "visit": ["S20"], "scored": 0, "darts": 4, "average": null, "points": 36, "round": 2, "rounds": 13, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": true, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 36, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1"}, {"player": 2, "name": "Sam", "points": 12, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2"}], "plan": null}}, "drill": {"state": "13", "attributes": {}}},
+ {"game": "bermuda", "moment": "played without halving", "practice": {"state": "unknown", "attributes": {"game": "bermuda", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 1, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S12", "points": 12, "target": "12"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S12", "points": 12, "target": "12"}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S12", "points": 12, "target": "12"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["S12", "S12", "S12"], "points": 36, "scored": 36, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S12", "points": 12, "target": "12"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 2, "name": "Sam", "winner": null, "checkout": null, "target": "12", "bust": false, "won": false, "visit": ["S12"], "scored": 12, "darts": 1, "average": null, "points": 12, "round": 1, "rounds": 13, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 36, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1"}, {"player": 2, "name": "Sam", "points": 12, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2"}], "plan": null}}, "drill": {"state": "12", "attributes": {}}},
+-{"game": "round_the_world", "moment": "three targets done", "practice": {"state": "unknown", "attributes": {"game": "round_the_world", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 4, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S2", "points": 2, "target": "2"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "target_done", "dart": 2, "target": "2", "hits": 1}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S3", "points": 3, "target": "3"}, {"id": 1790884800005, "visit": 2, "seat": 1, "type": "target_done", "dart": 3, "target": "3", "hits": 1}, {"id": 1790884800006, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["S1", "S2", "S3"], "points": 6, "scored": 6, "marks": null, "bust": false}, {"id": 1790884800007, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800008, "visit": 3, "seat": 2, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800009, "visit": 3, "seat": 2, "type": "dart", "dart": 2, "bed": "S5", "points": 5, "target": "2"}, {"id": 1790884800010, "visit": 3, "seat": 2, "type": "dart", "dart": 3, "bed": "S12", "points": 12, "target": "2"}, {"id": 1790884800011, "visit": 3, "seat": 2, "type": "visit", "dart": null, "beds": ["S1", "S5", "S12"], "points": 18, "scored": 1, "marks": null, "bust": false}, {"id": 1790884800012, "visit": 4, "seat": 1, "type": "dart", "dart": 1, "bed": "S4", "points": 4, "target": "4"}, {"id": 1790884800013, "visit": 4, "seat": 1, "type": "target_done", "dart": 1, "target": "4", "hits": 1}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": "5", "bust": false, "won": false, "visit": ["S4"], "scored": 4, "darts": 4, "average": null, "points": 10, "round": null, "rounds": null, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 10, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "progress": 4}, {"player": 2, "name": "Sam", "points": 1, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "progress": 1}], "plan": null}}, "drill": {"state": "5", "attributes": {}}},
++{"game": "round_the_world", "moment": "three targets done", "practice": {"state": "unknown", "attributes": {"game": "round_the_world", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 4, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S2", "points": 2, "target": "2"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "target_done", "dart": 2, "target": "2", "hits": 1}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S3", "points": 3, "target": "3"}, {"id": 1790884800005, "visit": 2, "seat": 1, "type": "target_done", "dart": 3, "target": "3", "hits": 1}, {"id": 1790884800006, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["S1", "S2", "S3"], "points": 6, "scored": 6, "marks": null, "bust": false}, {"id": 1790884800007, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800008, "visit": 3, "seat": 2, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800009, "visit": 3, "seat": 2, "type": "dart", "dart": 2, "bed": "S5", "points": 5, "target": "2"}, {"id": 1790884800010, "visit": 3, "seat": 2, "type": "dart", "dart": 3, "bed": "S12", "points": 12, "target": "2"}, {"id": 1790884800011, "visit": 3, "seat": 2, "type": "visit", "dart": null, "beds": ["S1", "S5", "S12"], "points": 18, "scored": 1, "marks": null, "bust": false}, {"id": 1790884800012, "visit": 4, "seat": 1, "type": "dart", "dart": 1, "bed": "S4", "points": 4, "target": "4"}, {"id": 1790884800013, "visit": 4, "seat": 1, "type": "target_done", "dart": 1, "target": "4", "hits": 1}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": "5", "bust": false, "won": false, "visit": ["S4"], "scored": 4, "darts": 4, "average": null, "points": 10, "round": null, "rounds": null, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 10, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "progress": 4, "target": "5"}, {"player": 2, "name": "Sam", "points": 1, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "progress": 1, "target": "2"}], "plan": null}}, "drill": {"state": "5", "attributes": {}}},
+ {"game": "gotcha", "moment": "straight out", "practice": {"state": "unknown", "attributes": {"game": "gotcha", "double_out": false, "in_mode": "straight", "out_mode": "straight", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 4, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "T20", "T20"], "points": 180, "scored": 180, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S20", "points": 20, "target": null}, {"id": 1790884800005, "visit": 3, "seat": 2, "type": "visit", "dart": null, "beds": ["S20"], "points": 20, "scored": 20, "marks": null, "bust": false}, {"id": 1790884800006, "visit": 4, "seat": 1, "type": "dart", "dart": 1, "bed": "S20", "points": 20, "target": null}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": null, "bust": false, "won": false, "visit": ["S20"], "scored": 20, "darts": 4, "average": null, "points": 200, "round": null, "rounds": null, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": 301, "scores": [{"player": 1, "name": "Alex", "points": 200, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "left": 101}, {"player": 2, "name": "Sam", "points": 20, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "left": 281}], "plan": null}}, "drill": {"state": "unknown", "attributes": {}}},
+ {"game": "gotcha", "moment": "too far, with double out", "practice": {"state": "unknown", "attributes": {"game": "gotcha", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 4, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S20", "points": 20, "target": null}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S1", "points": 1, "target": null}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "S20", "S1"], "points": 81, "scored": 81, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S20", "points": 20, "target": null}, {"id": 1790884800005, "visit": 3, "seat": 2, "type": "visit", "dart": null, "beds": ["S20"], "points": 20, "scored": 20, "marks": null, "bust": false}, {"id": 1790884800006, "visit": 4, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800007, "visit": 4, "seat": 1, "type": "bust", "dart": 1}, {"id": 1790884800008, "visit": 4, "seat": 1, "type": "visit", "dart": null, "beds": ["T20"], "points": 60, "scored": 0, "marks": null, "bust": true}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": null, "bust": true, "won": false, "visit": ["T20"], "scored": 0, "darts": 4, "average": null, "points": 81, "round": null, "rounds": null, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": 101, "scores": [{"player": 1, "name": "Alex", "points": 81, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "left": 20}, {"player": 2, "name": "Sam", "points": 20, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "left": 81}], "plan": null}}, "drill": {"state": "unknown", "attributes": {}}},
+ {"game": "gotcha", "moment": "the match won", "practice": {"state": "unknown", "attributes": {"game": "gotcha", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": 1, "result": {"decides": "match", "winners": [1], "draw": false, "final": true}, "stakes": null, "stakes_beds": [], "next_player": null, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": null}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S1", "points": 1, "target": null}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "D20", "points": 40, "target": null}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "S1", "D20"], "points": 101, "scored": 101, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "leg_won", "dart": 3, "winners": [1], "decides": "match", "how": "darts", "checkout": null, "darts": 3}, {"id": 1790884800005, "visit": 2, "seat": 1, "type": "match_won", "dart": 3, "winners": [1]}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": 1, "checkout": null, "target": null, "bust": false, "won": false, "visit": [], "scored": null, "darts": 3, "average": null, "points": 101, "round": null, "rounds": null, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": 101, "scores": [{"player": 1, "name": "Alex", "points": 101, "legs": 1, "sets": 1, "match_legs": 1, "key": "1.1", "left": 0}, {"player": 2, "name": "Sam", "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "left": 101}], "plan": null}}, "drill": {"state": "unknown", "attributes": {}}},
 @@ -67,5 +67,12 @@
  {"game": "jdc_challenge", "moment": "the doubles", "practice": {"state": "unknown", "attributes": {"game": null, "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 1, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 8, "leg": 1, "starter": null, "result": null, "stakes": null, "stakes_beds": [], "next_player": null, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "10"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "target_done", "dart": null, "target": "10", "hits": 0}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800003, "visit": 3, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "11"}, {"id": 1790884800004, "visit": 3, "seat": 1, "type": "target_done", "dart": null, "target": "11", "hits": 0}, {"id": 1790884800005, "visit": 3, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800006, "visit": 4, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "12"}, {"id": 1790884800007, "visit": 4, "seat": 1, "type": "target_done", "dart": null, "target": "12", "hits": 0}, {"id": 1790884800008, "visit": 4, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800009, "visit": 5, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "13"}, {"id": 1790884800010, "visit": 5, "seat": 1, "type": "target_done", "dart": null, "target": "13", "hits": 0}, {"id": 1790884800011, "visit": 5, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800012, "visit": 6, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "14"}, {"id": 1790884800013, "visit": 6, "seat": 1, "type": "target_done", "dart": null, "target": "14", "hits": 0}, {"id": 1790884800014, "visit": 6, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800015, "visit": 7, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "15"}, {"id": 1790884800016, "visit": 7, "seat": 1, "type": "target_done", "dart": null, "target": "15", "hits": 0}, {"id": 1790884800017, "visit": 7, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800018, "visit": 8, "seat": 1, "type": "dart", "dart": 1, "bed": "D1", "points": 2, "target": "D1"}, {"id": 1790884800019, "visit": 8, "seat": 1, "type": "target_done", "dart": 1, "target": "D1", "hits": 1}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "plan": null}}, "drill": {"state": "D2", "attributes": {"drill": "jdc_challenge", "finished": false, "visit": ["D1"], "results": [], "part": 2, "progress": 7, "targets": 33, "score": 50, "parts": [0, 50, 0], "darts": 7, "best": null, "name": "Alex"}}},
  {"game": "singles", "moment": "the second number", "practice": {"state": "unknown", "attributes": {"game": null, "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 1, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": null, "result": null, "stakes": null, "stakes_beds": [], "next_player": null, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "D1", "points": 2, "target": "1"}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "T1", "points": 3, "target": "1"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["S1", "D1", "T1"], "points": 6, "scored": null, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "target_done", "dart": null, "target": "1", "hits": 3}, {"id": 1790884800005, "visit": 3, "seat": 1, "type": "dart", "dart": 1, "bed": "T2", "points": 6, "target": "2"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "plan": null}}, "drill": {"state": "2", "attributes": {"drill": "singles", "finished": false, "visit": ["T2"], "results": [], "progress": 1, "targets": 21, "score": 9, "darts": 4, "hits": 4, "hit_rate": 100.0, "best": null, "name": "Alex"}}},
  {"game": "singles", "moment": "played to its end", "practice": {"state": "unknown", "attributes": {"game": null, "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 1, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 23, "leg": 1, "starter": null, "result": null, "stakes": null, "stakes_beds": [], "next_player": null, "last_leg": null, "moments": [{"id": 1790884800044, "visit": 16, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800045, "visit": 17, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "16"}, {"id": 1790884800046, "visit": 17, "seat": 1, "type": "target_done", "dart": null, "target": "16", "hits": 0}, {"id": 1790884800047, "visit": 17, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800048, "visit": 18, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "17"}, {"id": 1790884800049, "visit": 18, "seat": 1, "type": "target_done", "dart": null, "target": "17", "hits": 0}, {"id": 1790884800050, "visit": 18, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800051, "visit": 19, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "18"}, {"id": 1790884800052, "visit": 19, "seat": 1, "type": "target_done", "dart": null, "target": "18", "hits": 0}, {"id": 1790884800053, "visit": 19, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800054, "visit": 20, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "19"}, {"id": 1790884800055, "visit": 20, "seat": 1, "type": "target_done", "dart": null, "target": "19", "hits": 0}, {"id": 1790884800056, "visit": 20, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800057, "visit": 21, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "20"}, {"id": 1790884800058, "visit": 21, "seat": 1, "type": "target_done", "dart": null, "target": "20", "hits": 0}, {"id": 1790884800059, "visit": 21, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800060, "visit": 22, "seat": 1, "type": "dart", "dart": 1, "bed": "MISS", "points": 0, "target": "any_bull"}, {"id": 1790884800061, "visit": 22, "seat": 1, "type": "target_done", "dart": null, "target": "any_bull", "hits": 0}, {"id": 1790884800062, "visit": 22, "seat": 1, "type": "visit", "dart": null, "beds": ["MISS"], "points": 0, "scored": null, "marks": null, "bust": false}, {"id": 1790884800063, "visit": 22, "seat": 1, "type": "drill_finished", "dart": null, "completed": true, "score": 0, "darts": 21}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "plan": null}}, "drill": {"state": "unknown", "attributes": {"drill": "singles", "finished": true, "visit": [], "results": [{"drill": "singles", "score": 0, "darts": 21, "hits": 0, "hit_rate": 0.0, "ended": "2026-10-01T20:00:00+00:00"}], "progress": 21, "targets": 21, "score": 0, "darts": 21, "hits": 0, "hit_rate": 0.0, "best": 0, "name": "Alex"}}},
 -{"game": "treble_20", "moment": "the second round", "practice": {"state": "unknown", "attributes": {"game": null, "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 1, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": null, "result": null, "stakes": null, "stakes_beds": [], "next_player": null, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "T20"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S20", "points": 20, "target": "T20"}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S1", "points": 1, "target": "T20"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "S20", "S1"], "points": 81, "scored": null, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 3, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "T20"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "plan": null}}, "drill": {"state": "T20", "attributes": {"drill": "treble_20", "finished": false, "visit": ["T20"], "results": [], "progress": 1, "targets": 33, "score": 141, "darts": 4, "hits": 2, "hit_rate": 50.0, "average": 105.75, "best": null, "name": "Alex"}}}
 +{"game": "treble_20", "moment": "the second round", "practice": {"state": "unknown", "attributes": {"game": null, "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 1, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": null, "result": null, "stakes": null, "stakes_beds": [], "next_player": null, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "T20"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S20", "points": 20, "target": "T20"}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S1", "points": 1, "target": "T20"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20", "S20", "S1"], "points": 81, "scored": null, "marks": null, "bust": false}, {"id": 1790884800004, "visit": 3, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "T20"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "plan": null}}, "drill": {"state": "T20", "attributes": {"drill": "treble_20", "finished": false, "visit": ["T20"], "results": [], "progress": 1, "targets": 33, "score": 141, "darts": 4, "hits": 2, "hit_rate": 50.0, "average": 105.75, "best": null, "name": "Alex"}}},
-+{"game": "around_the_clock", "moment": "a match", "practice": {"state": "unknown", "attributes": {"game": "around_the_clock", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 1, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S2", "points": 2, "target": "2"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "target_done", "dart": 2, "target": "2", "hits": 1}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S3", "points": 3, "target": "3"}, {"id": 1790884800005, "visit": 2, "seat": 1, "type": "target_done", "dart": 3, "target": "3", "hits": 1}, {"id": 1790884800006, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["S1", "S2", "S3"], "points": 6, "scored": null, "marks": null, "bust": false}, {"id": 1790884800007, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800008, "visit": 3, "seat": 2, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800009, "visit": 3, "seat": 2, "type": "dart", "dart": 2, "bed": "S5", "points": 5, "target": "2"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 2, "name": "Sam", "winner": null, "checkout": null, "target": "2", "bust": false, "won": false, "visit": ["S1", "S5"], "scored": 1, "darts": 2, "average": null, "points": 1, "round": null, "rounds": null, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 3, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "progress": 3, "finished": false}, {"player": 2, "name": "Sam", "points": 1, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "progress": 1, "finished": false}], "setup": null, "checked_out": false, "attempt_visit": null, "attempt_visits": null, "targets": 21, "plan": null}}, "drill": {"state": "2", "attributes": {}}},
++{"game": "around_the_clock", "moment": "a match", "practice": {"state": "unknown", "attributes": {"game": "around_the_clock", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 3, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 1, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "S2", "points": 2, "target": "2"}, {"id": 1790884800003, "visit": 2, "seat": 1, "type": "target_done", "dart": 2, "target": "2", "hits": 1}, {"id": 1790884800004, "visit": 2, "seat": 1, "type": "dart", "dart": 3, "bed": "S3", "points": 3, "target": "3"}, {"id": 1790884800005, "visit": 2, "seat": 1, "type": "target_done", "dart": 3, "target": "3", "hits": 1}, {"id": 1790884800006, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["S1", "S2", "S3"], "points": 6, "scored": null, "marks": null, "bust": false}, {"id": 1790884800007, "visit": 3, "seat": 2, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "1"}, {"id": 1790884800008, "visit": 3, "seat": 2, "type": "target_done", "dart": 1, "target": "1", "hits": 1}, {"id": 1790884800009, "visit": 3, "seat": 2, "type": "dart", "dart": 2, "bed": "S5", "points": 5, "target": "2"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 2, "name": "Sam", "winner": null, "checkout": null, "target": "2", "bust": false, "won": false, "visit": ["S1", "S5"], "scored": 1, "darts": 2, "average": null, "points": 1, "round": null, "rounds": null, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 3, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "progress": 3, "finished": false, "target": "4"}, {"player": 2, "name": "Sam", "points": 1, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "progress": 1, "finished": false, "target": "2"}], "setup": null, "checked_out": false, "attempt_visit": null, "attempt_visits": null, "targets": 21, "plan": null}}, "drill": {"state": "2", "attributes": {}}},
 +{"game": "catch_40", "moment": "a match, with a route", "practice": {"state": "41", "attributes": {"game": "catch_40", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 2, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S20", "points": 20, "target": "25"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": "S1 D20", "target": "61", "bust": false, "won": false, "visit": ["S20"], "scored": 0, "darts": 1, "average": null, "points": 0, "round": 1, "rounds": 40, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "progress": 0, "finished": false}, {"player": 2, "name": "Sam", "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "progress": 0, "finished": false}], "setup": null, "checked_out": false, "attempt_visit": 1, "attempt_visits": 2, "targets": 40, "plan": null}}, "drill": {"state": "61", "attributes": {}}},
 +{"game": "catch_40", "moment": "a match, a score to set up", "practice": {"state": "60", "attributes": {"game": "catch_40", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 2, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "S1", "points": 1, "target": "25"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "dart", "dart": 2, "bed": "MISS", "points": 0, "target": "S20"}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": null, "target": "61", "bust": false, "won": false, "visit": ["S1", "MISS"], "scored": 0, "darts": 2, "average": null, "points": 0, "round": 1, "rounds": 40, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "progress": 0, "finished": false}, {"player": 2, "name": "Sam", "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "progress": 0, "finished": false}], "setup": {"route": "S20", "leave": 40}, "checked_out": false, "attempt_visit": 1, "attempt_visits": 2, "targets": 40, "plan": null}}, "drill": {"state": "61", "attributes": {}}},
 +{"game": "catch_40", "moment": "a match, a bust", "practice": {"state": "61", "attributes": {"game": "catch_40", "double_out": true, "in_mode": "straight", "out_mode": "double", "bull_mode": "25_50", "max_rounds": 0, "players": 2, "legs_to_win": 1, "sets_to_win": 1, "draws": false, "draw": false, "match": 1, "fresh": false, "visit_id": 2, "leg": 1, "starter": 1, "result": null, "stakes": null, "stakes_beds": [], "next_player": 2, "last_leg": null, "moments": [{"id": 1790884800000, "visit": 2, "seat": 1, "type": "dart", "dart": 1, "bed": "T20", "points": 60, "target": "25"}, {"id": 1790884800001, "visit": 2, "seat": 1, "type": "bust", "dart": 1}, {"id": 1790884800002, "visit": 2, "seat": 1, "type": "visit", "dart": null, "beds": ["T20"], "points": 60, "scored": 0, "marks": null, "bust": true}], "double_in": false, "bull_off": null, "teams": null, "bot": null, "player": 1, "name": "Alex", "winner": null, "checkout": "25 D18", "target": "61", "bust": true, "won": false, "visit": ["T20"], "scored": 0, "darts": 1, "average": null, "points": 0, "round": 1, "rounds": 40, "playoff": null, "phase": "play", "needs_players": null, "halve_on_miss": false, "goal": null, "scores": [{"player": 1, "name": "Alex", "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.1", "progress": 0, "finished": false}, {"player": 2, "name": "Sam", "points": 0, "legs": 0, "sets": 0, "match_legs": 0, "key": "1.2", "progress": 0, "finished": false}], "setup": null, "checked_out": false, "attempt_visit": 1, "attempt_visits": 2, "targets": 40, "plan": null}}, "drill": {"state": "61", "attributes": {}}},
@@ -8149,7 +8333,7 @@ index 25a2fd2a..0bfc5fae 100644
    assert.equal(form.computeLabel(overlay), "Stream overlay view");
    assert.match(form.computeHelper(overlay), /with \/overlay at its end, for a browser source in OBS/);
 diff --git a/tests/frontend/game-view.mjs b/tests/frontend/game-view.mjs
-index 10b64026..dbee2526 100644
+index 10b64026..5c07c55b 100644
 --- a/tests/frontend/game-view.mjs
 +++ b/tests/frontend/game-view.mjs
 @@ -15,6 +15,9 @@ const CHECKOUTS = ["checkout", "checkout_121", "catch_40"];
@@ -8229,12 +8413,18 @@ index 10b64026..dbee2526 100644
      scores: scoresOf("PartyScore"),
    },
    PartyScore: {
-@@ -247,8 +258,9 @@ export const TYPES = {
+@@ -247,8 +258,15 @@ export const TYPES = {
        about: "The points of every round played",
        only: ["golf", "baseball", "count_up"],
      },
 -    progress: { type: "number | null", about: "How many of the 21 targets are done", only: ["round_the_world"] },
 +    progress: { type: "number | null", about: "How many of the targets are done", only: ["round_the_world", ...TRAINING], seen: ["round_the_world"] },
++    target: {
++      type: "string | null",
++      about: "What the player aims at next, where everybody is at a target of their own; null once the player is round",
++      only: ["round_the_world", "around_the_clock", "doubles"],
++      seen: ["round_the_world"],
++    },
      left: { type: "number | null", about: "The points left to the target score", only: ["gotcha"] },
 +    finished: { type: "boolean", about: "Whether the player has played the training game to its end", only: TRAINING, seen: ["bobs_27", "singles"] },
    },
@@ -8766,6 +8956,43 @@ index 00000000..faf14b8d
 +  assert.deepEqual(order(scoreboard(10, { visit_on_top: true })), ["visit", "main"]);
 +  assert.deepEqual(order(scoreboard(10, { visit_on_top: true, show_visit: false })), ["main"]);
 +});
+diff --git a/tests/frontend/official-games.test.mjs b/tests/frontend/official-games.test.mjs
+index e5e59a42..32bd2914 100644
+--- a/tests/frontend/official-games.test.mjs
++++ b/tests/frontend/official-games.test.mjs
+@@ -52,9 +52,9 @@ test("Round the World shows how far every player has come round the board", () =
+     target: "4",
+     scored: 6,
+     scores: [
+-      { player: 1, name: "Alex", points: 6, progress: 3 },
+-      { player: 2, name: "Sam", points: 0, progress: 0 },
+-      { player: 3, name: "Kim", points: 0, progress: "far" },
++      { player: 1, name: "Alex", points: 6, progress: 3, target: "4" },
++      { player: 2, name: "Sam", points: 0, progress: 0, target: "25" },
++      { player: 3, name: "Kim", points: 0, progress: "far", target: 7 },
+     ],
+   });
+   const parsed = partyView(world);
+@@ -66,7 +66,18 @@ test("Round the World shows how far every player has come round the board", () =
+   const html = board(world);
+   assert.match(html.main, /3\/21/);
+   assert.match(html.main, /0\/21/);
+-  assert.match(html.main, /<span class="bed">4<\/span>/);
++  // Everybody sees what they need next, not only the player at the board.
++  assert.deepEqual(
++    parsed.scores.map((score) => score.target),
++    ["4", "25", null]
++  );
++  assert.deepEqual(html.main.match(/<span class="bed">[^<]*<\/span>/g), [
++    '<span class="bed">4</span>',
++    '<span class="bed">bull_target</span>',
++  ]);
++  // Once the match is over, nobody needs anything.
++  const over = board({ ...world, attributes: { ...world.attributes, winner: 1, won: true, target: null } });
++  assert.doesNotMatch(over.main, /class="bed"/);
+   // The caller says what the integration counted, as the target moves with every hit.
+   assert.deepEqual(visitCount(view(world), ["S1", "S2", "S3"], null), { kind: "score", score: 6 });
+   assert.equal(visitCount(view(party("round_the_world", { scores: [] })), ["S1"], null), null);
 diff --git a/tests/frontend/play-comfort.test.mjs b/tests/frontend/play-comfort.test.mjs
 index 4f6fac8a..a2954e09 100644
 --- a/tests/frontend/play-comfort.test.mjs
@@ -9742,10 +9969,10 @@ index 91cfcc79..64ad1875 100644
      assert resets(aioclient_mock) == 1
 diff --git a/tests/test_drill_match.py b/tests/test_drill_match.py
 new file mode 100644
-index 00000000..888bc240
+index 00000000..57e4597a
 --- /dev/null
 +++ b/tests/test_drill_match.py
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,379 @@
 +"""The training games with several players: everybody plays, in turn."""
 +
 +import json
@@ -9810,12 +10037,14 @@ index 00000000..888bc240
 +    assert named(events, "turn_changed")[0]["target"] == "4"
 +    snapshot = game.snapshot()
 +    assert [score["progress"] for score in snapshot["scores"]] == [3, 1, 0]
++    assert [score["target"] for score in snapshot["scores"]] == ["4", "2", "1"]
 +    assert points(game) == [3, 1, 0] and snapshot["targets"] == 21
 +    assert snapshot["round"] is None and snapshot["rounds"] is None
 +    # A dart moves the target at once, and a corrected one back.
 +    game.track([dart("S4")], now=NOW)
 +    assert game.snapshot()["target"] == "5"
 +    assert game.snapshot()["scores"][0]["progress"] == 4
++    assert [score["target"] for score in game.snapshot()["scores"]] == ["5", "2", "1"]
 +    game.track([dart("S18")], now=NOW)
 +    assert game.snapshot()["target"] == "4"
 +    for number in range(4, 19, 3):
@@ -10664,6 +10893,39 @@ index 00000000..69e7b057
 +    # Lowered, the match ends with as many as fit.
 +    await set_number(hass, "practice_max_players", 5)
 +    assert state(hass, "number", "practice_players") == "5"
+diff --git a/tests/test_official_games.py b/tests/test_official_games.py
+index 14593a54..e648e0c5 100644
+--- a/tests/test_official_games.py
++++ b/tests/test_official_games.py
+@@ -128,7 +128,10 @@ def test_round_the_world_goes_round_and_adds_the_points_of_its_targets():
+     # Any bed completes the target, and the next dart aims at the next one.
+     visit = game.book(0, darts("S1", "D2", "T3"))
+     assert visit.progress == [3] and visit.points == [14] and visit.hits == 3
+-    assert game.target(0) == "4" and game.details(0) == {"progress": 3}
++    assert game.target(0) == "4" and game.details(0) == {
++        "progress": 3,
++        "target": "4",
++    }
+     # A dart at a later number does not count.
+     game.book(0, darts("S5", "MISS", "S4"))
+     assert game.progress == [4] and game.points == [18]
+@@ -156,6 +159,7 @@ def test_round_the_world_is_won_with_the_bull_after_the_last_number():
+     assert dict(events)["leg_won"]["darts"] == 2
+     assert dict(events)["leg_won"]["points"] == 50
+     assert practice.snapshot()["won"] is True
++    assert [score["target"] for score in practice.snapshot()["scores"]] == [None, "1"]
+ 
+ 
+ def test_round_the_world_shows_the_target_of_every_dart_while_it_is_thrown():
+@@ -165,6 +169,8 @@ def test_round_the_world_shows_the_target_of_every_dart_while_it_is_thrown():
+     assert snapshot["target"] == "2" and snapshot["scored"] == 1
+     assert snapshot["scores"][0]["progress"] == 1
+     assert snapshot["scores"][1]["progress"] == 0
++    # Everybody sees what they need next, not only the player at the board.
++    assert [score["target"] for score in snapshot["scores"]] == ["2", "1"]
+     practice.track(darts("S1", "T2"), now=NOW)
+     assert practice.snapshot()["target"] == "3"
+     assert practice.snapshot()["scored"] == 7
 diff --git a/tests/test_party_players.py b/tests/test_party_players.py
 index c738a041..fe299579 100644
 --- a/tests/test_party_players.py

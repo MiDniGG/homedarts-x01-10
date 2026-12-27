@@ -13,6 +13,7 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Spieler in X01 und Cricket | 4 | einstellbar 4-12, Standard 4 (Entität „Übungsspiel maximale Spieler“) |
 | Spieler in Party-Spielen | 8 | wie die Einstellung, aber mindestens 8 |
 | Spieler in Trainingsspielen (Around the Clock, Bob's 27, ...) | 1 | wie Party-Spiele: alle reihum, eigener Stand je Spieler, Sieger; Gleichstand wird am Bull ausgeworfen |
+| Nächstes Ziel in Round the World, Around the Clock und Doppeltraining | nur beim Spieler am Board | bei allen Spielern |
 | Board hängt nach der Entnahme, weil es noch eine Hand sieht | bleibt hängen | wird nach 5 Sekunden von selbst zurückgesetzt |
 | Offene Dashboards nach einem Update | alte Karten bis zum Neuladen | laden sich nach dem HA-Neustart selbst neu |
 | Namensfelder „Übungsspiel Spieler N“ | 1-8 | 1-12 |
@@ -57,7 +58,7 @@ Bedienung, Karten und alles Weitere: [Dokumentation des Originals](https://denni
 
 ## Versionen
 
-Version = Version des Originals + Revision der Patches, z. B. `2.14.0.1`.
+Version = Version des Originals + Revision der Patches, z. B. `2.14.0.2`.
 Der Workflow [`build.yml`](.github/workflows/build.yml) prüft täglich, ob es ein
 neues Release des Originals gibt, spielt die Patches ein, lässt alle Tests des
 Originals laufen und veröffentlicht ein Release mit `homedarts.zip`.
