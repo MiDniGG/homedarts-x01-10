@@ -809,13 +809,15 @@ class RoundTheWorld(PartyGame):
         del self.progress[player]
 
     def details(self, player: int) -> dict[str, Any]:
-        return {"progress": self.progress[player]}
+        """The targets done, and the one that the player aims at next."""
+        return {"progress": self.progress[player], "target": self.target(player)}
 
     def live_target(self, player: int, result: Visit) -> str | None:
         return self._name(result.progress[player])
 
     def live_details(self, player: int, result: Visit) -> dict[str, Any]:
-        return {"progress": result.progress[player]}
+        done = result.progress[player]
+        return {"progress": done, "target": self._name(done)}
 
     def stored(self) -> dict[str, Any]:
         return {

@@ -316,14 +316,21 @@ class DrillMatch(PartyGame):
         return target
 
     def details(self, player: int) -> dict[str, Any]:
-        return {
+        details: dict[str, Any] = {
             "progress": self._progress(self.drills[player].snapshot()),
             "finished": self.done(player),
         }
+        if self.race:
+            # In a race everybody is at a target of their own.
+            details["target"] = self.target(player)
+        return details
 
     def live_details(self, player: int, result: Visit) -> dict[str, Any]:
         details = self.details(player)
         if result.progress:
+            if self.race and result.progress[player] != details["progress"]:
+                # Only the darts of the player at the board move a target.
+                details["target"] = self.live_target(player, result)
             details["progress"] = result.progress[player]
         return details
 

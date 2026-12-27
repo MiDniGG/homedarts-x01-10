@@ -184,6 +184,8 @@ function legNote(game, ui) {
   return note(`${playerName(ui, winner, true)} · ${shot}`, "won");
 }
 
+const targetChip = (target, ui) => `<span class="bed">${escapeHtml(targetText(ui, target))}</span>`;
+
 // What the player at the board aims at in a party game.
 function partyNote(party, ui) {
   const { t } = ui;
@@ -201,7 +203,7 @@ function partyNote(party, ui) {
     const number = party.taken;
     return note(number ? fill(t("killer_taken"), { number }) : t("killer_choose"), number ? "taken" : "");
   }
-  if (party.target) return `<span class="bed">${escapeHtml(targetText(ui, party.target))}</span>`;
+  if (party.target) return targetChip(party.target, ui);
   if (current?.left !== null && current?.left !== undefined) return note(fill(t("gotcha_left"), { points: current.left }));
   if (killer && current?.killer) return note(t("killer_hunt"));
   return "";
@@ -215,7 +217,9 @@ function partyPlayers(party, ui) {
   const winners = legWinners(party);
   const noteOf = (score, active) => {
     if (winners.length) return winners.includes(score.player) ? note(t("game_shot"), "won") : "";
-    return active ? partyNote(party, ui) : "";
+    if (active) return partyNote(party, ui);
+    // The others see what they need next, too, where everybody has a target of their own.
+    return party.winner === null && score.target ? targetChip(score.target, ui) : "";
   };
   return party.scores.map((score) => {
     const active = party.winner === null && score.player === party.player;

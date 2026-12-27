@@ -350,6 +350,8 @@ export function partyView(state) {
       // Round the World: the targets done; Gotcha: the points left to the target score.
       progress: Number.isInteger(score.progress) ? score.progress : null,
       left: Number.isInteger(score.left) ? score.left : null,
+      // What the player aims at next, where everybody is at a target of their own.
+      target: typeof score.target === "string" && score.target ? score.target : null,
       // A training game: whether the player has played it to its end.
       finished: score.finished === true,
     }));
