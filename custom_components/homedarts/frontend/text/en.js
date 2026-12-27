@@ -440,7 +440,7 @@ export default {
   "caller_voice": "Voice",
   "caller_voice_helper": "Recorded calls sound like a person on every device. A folder of /media/homedarts/voices, such as a voice pack of darts-caller, is here as well.",
   "caller_volume": "Volume of the caller",
-  "caller_volume_helper": "How loud the calls and the cheer are, beside the volume of the device.",
+  "caller_volume_helper": "How loud the calls and the cheer are, beside the volume of the device. Above 100%, only a recorded voice gets louder.",
   "caller_sayings": "Sayings",
   "caller_sayings_helper": "What the caller says besides the numbers. The board keeps it for all its screens.",
   "sayings_no_board": "There is no board yet whose caller could say something.",

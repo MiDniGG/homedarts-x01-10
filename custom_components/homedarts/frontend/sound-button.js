@@ -5,7 +5,7 @@
 
 import { callerAudio } from "./caller-voice.js";
 import { voicePackName } from "./caller.js";
-import { SCOREBOARD_DEFAULTS } from "./entities.js";
+import { LOUDEST_VOICE, SCOREBOARD_DEFAULTS } from "./entities.js";
 import { gameState, gameView } from "./games.js";
 import { loadLooks, wears } from "./looks.js";
 import { chooseHere, layered, screenChoices } from "./moods.js";
@@ -29,6 +29,7 @@ const SOUND_TOOLS = {
   language,
   layered,
   loadLooks,
+  loudest: LOUDEST_VOICE,
   readColor,
   screenChoices,
   showConfig,

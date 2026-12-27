@@ -3,6 +3,7 @@
  * the settings name, and the calls that the scoreboard brings.
  */
 
+import { LOUDEST_VOICE } from "./entities.js";
 import { onCast } from "./page.js";
 import { documentation, escapeHtml, fill, language, voiceLanguage } from "./texts.js";
 import {
@@ -160,9 +161,15 @@ export class CardCaller {
     return voiceLanguage(this.card._hass);
   }
 
-  get volume() {
+  // How loud he speaks: 1 as his pack was recorded, up to 2 for louder than that.
+  get voiceVolume() {
     const volume = this.config.caller_volume;
-    return Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) / 100 : 1;
+    return Number.isFinite(volume) ? Math.min(LOUDEST_VOICE, Math.max(0, volume)) / 100 : 1;
+  }
+
+  // How loud everything around him is: only his voice gets louder than it was recorded.
+  get volume() {
+    return Math.min(1, this.voiceVolume);
   }
 
   // Whether this card has a switch for the sound at all: that of the caller or that of the show.
@@ -704,7 +711,7 @@ export class CardCaller {
     if (spoken) {
       this.offer(saying);
       const { volume: level = 1, ...tone } = TONES[saying.mood];
-      const how = { round, lang: this.lang, fetch: this.fetch, context, even, volume };
+      const how = { round, lang: this.lang, fetch: this.fetch, context, even, volume: this.voiceVolume };
       const files = plan.map((url) => ({ url }));
       await (files.length ? playCall(files, "", how) : sayWords(words, this.lang, volume * level, tone));
     }
@@ -828,7 +835,7 @@ export class CardCaller {
     const { fetch, lang, voice } = this;
     const { context } = callerAudio;
     const { volume: soft, ...tone } = whisper ? TONES.whisper : { volume: 1 };
-    const volume = this.volume * soft;
+    const volume = this.voiceVolume * soft;
     if (!voice || !context) return sayWords(words, lang, volume, tone);
     const plan = parts.map((part) => (part.sound ? { url: soundUrl(voice.sounds.get(part.sound)) } : part));
     const wait = callerAudio.voice === false && !passes(kind) ? { wait: SOUND_PATIENCE } : {};

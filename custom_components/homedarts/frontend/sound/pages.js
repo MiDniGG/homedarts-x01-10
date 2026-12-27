@@ -55,7 +55,7 @@ function home(sheet) {
     `<button type="button" class="big" data-do="caller" data-key="caller" ${pressed(speaks)}>${speaks ? "🔊" : "🔇"} ${sheet.t(speaks ? "sound_caller_on" : "sound_caller_off")}</button>` +
     `<button type="button" class="big step" data-do="volume" data-value="-10" data-key="softer" aria-label="${sheet.t("sound_softer")}">−</button>` +
     `<button type="button" class="big step" data-do="volume" data-value="10" data-key="louder" aria-label="${sheet.t("sound_louder")}">+</button></div>` +
-    `<div class="level"><small id="volume">${sheet.t("sound_volume")}</small><progress max="100" value="${volume}" aria-labelledby="volume"></progress><small>${sheet.percent(volume)}</small></div>` +
+    `<div class="level"><small id="volume">${sheet.t("sound_volume")}</small><progress max="${sheet.tools.loudest}" value="${volume}" aria-labelledby="volume"></progress><small>${sheet.percent(volume)}</small></div>` +
     `${speaks ? `<p class="words">${sheet.playing()}</p>` : ""}${aloud ? `<p class="note">${sheet.t("sound_aloud", { names: aloud })}</p>` : ""}${mute}</section>`;
   const tile = (name) => {
     const on = name === (mood ?? "usual");

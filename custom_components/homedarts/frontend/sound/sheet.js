@@ -146,7 +146,7 @@ export class SoundSheet {
   }
 
   get volume() {
-    return Math.round(this.card._caller.volume * 100);
+    return Math.round(this.card._caller.voiceVolume * 100);
   }
 
   // What holds for good: on every screen, or on this one.
@@ -424,7 +424,7 @@ export class SoundSheet {
   }
 
   do_volume(step) {
-    const volume = Math.min(100, Math.max(LOWEST, this.volume + Number(step)));
+    const volume = Math.min(this.tools.loudest, Math.max(LOWEST, this.volume + Number(step)));
     this.tools.chooseHere(this.card._deviceId, { caller_volume: volume });
     clearTimeout(this.hearing);
     // It is that of this screen, and the speakers have their own.

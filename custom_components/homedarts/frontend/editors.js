@@ -10,6 +10,7 @@ import {
   HEAT_PALETTES,
   IDLE_PANELS,
   LEADERBOARD_DEFAULTS,
+  LOUDEST_VOICE,
   PERIODS,
   PLAYERS_DEFAULTS,
   SCOREBOARD_DEFAULTS,
@@ -64,7 +65,7 @@ const sayingsField = { name: "caller_sayings", type: SAYINGS_FIELD_TYPE, context
 const speakerField = { name: "caller_speaker", type: SPEAKER_FIELD_TYPE, context: { device: "device_id", pack: "caller_voice" } };
 const volumeField = {
   name: "caller_volume",
-  selector: { number: { min: 0, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } },
+  selector: { number: { min: 0, max: LOUDEST_VOICE, step: 5, mode: "slider", unit_of_measurement: "%" } },
   default: SCOREBOARD_DEFAULTS.caller_volume,
 };
 // Every dart called by its points or its bed, for players who cannot see the board well.

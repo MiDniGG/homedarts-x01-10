@@ -172,7 +172,8 @@ export function utter(text, lang, volume = 1, { rate, pitch } = {}) {
   const utterance = new SpeechSynthesisUtterance(text);
   // The words are those of the card's language, so the voice must be too.
   utterance.lang = lang;
-  utterance.volume = volume;
+  // The voice of a browser gets no louder than it is.
+  utterance.volume = Math.min(1, volume);
   if (rate) Object.assign(utterance, { rate, pitch });
   const voice = bestVoice(lang);
   if (voice) utterance.voice = voice;
@@ -240,6 +241,8 @@ export const callerVoice = {
   // How often a dart silenced it.
   hushed: 0,
   sounded: 0,
+  // What holds the peaks of a caller down who is louder than his recordings, see wayOut.
+  limiter: null,
 };
 // The decoded sounds kept, the most recent last.
 const KEPT_SOUNDS = 64;
@@ -270,6 +273,28 @@ const LOUDEST = 0.98;
 // A sound that is cut off fades out within so many seconds: one that just stops clicks, and one
 // that fades sounds like somebody who falls silent.
 const CUT = 0.12;
+
+// The caller can be louder than the recordings of a pack: a volume of 2 adds 14 decibels. The peaks of most of
+// them are as loud as a sound can be already, so a limiter holds those down, and what is heard gets louder by
+// about five. By its rules, it makes up for that by six tenths of what a full tone loses in it, which is taken
+// away again.
+const VOICE_LOUDER = Math.log2(10 ** (14 / 20));
+const VOICE_LIMIT = { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.04 };
+const VOICE_MAKES_UP = 10 ** ((-0.6 * VOICE_LIMIT.threshold * (1 - 1 / VOICE_LIMIT.ratio)) / 20);
+
+// Where the sounds of a pack go: at a volume of up to 1 straight to the device, beyond it through the limiter.
+function wayOut(context, volume) {
+  if (volume <= 1) return context.destination;
+  if (callerVoice.limiter?.context !== context) {
+    const [limit, trim] = [context.createDynamicsCompressor(), context.createGain()];
+    for (const [name, value] of Object.entries(VOICE_LIMIT)) limit[name].value = value;
+    trim.gain.value = 1 / VOICE_MAKES_UP;
+    limit.connect(trim);
+    trim.connect(context.destination);
+    callerVoice.limiter = { context, node: limit };
+  }
+  return callerVoice.limiter.node;
+}
 
 // Where a decoded sound begins and ends, in seconds, and how much louder it has to be played.
 export function soundShape(buffer) {
@@ -369,18 +394,19 @@ export async function nextSound(urls, played, fetch) {
 }
 
 // Sounds that follow each other, on the clock of the audio context, so that no pause between
-// them is longer than it should be, however busy the device is.
+// them is longer than it should be, however busy the device is. A volume above 1 is louder than the files.
 export function playSounds(sounds, context, even, volume = 1) {
   let at = Math.max(context.currentTime, callerVoice.rest);
   const [begins, gains] = [[], []];
+  const level = volume > 1 ? volume ** VOICE_LOUDER : volume;
   const sources = sounds.map((sound) => {
     const source = context.createBufferSource();
     source.buffer = sound.buffer;
     const gain = context.createGain();
-    gain.gain.value = (even ? sound.gain : 1) * volume;
+    gain.gain.value = (even ? sound.gain : 1) * level;
     gains.push(gain);
     source.connect(gain);
-    gain.connect(context.destination);
+    gain.connect(wayOut(context, volume));
     source.start(at, sound.from, sound.length);
     begins.push(at);
     at += sound.length + COMMA;

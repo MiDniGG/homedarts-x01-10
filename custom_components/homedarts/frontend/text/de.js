@@ -437,7 +437,7 @@ export default {
   "caller_voice": "Stimme",
   "caller_voice_helper": "Aufgenommene Ansagen klingen auf jedem Gerät wie ein Mensch. Ein Ordner in /media/homedarts/voices, etwa ein Voice-Pack von darts-caller, steht hier auch.",
   "caller_volume": "Lautstärke des Callers",
-  "caller_volume_helper": "Wie laut Ansagen und Jubel sind, neben der Lautstärke des Geräts.",
+  "caller_volume_helper": "Wie laut Ansagen und Jubel sind, neben der Lautstärke des Geräts. Über 100 % wird nur eine aufgenommene Stimme lauter.",
   "caller_sayings": "Sprüche",
   "caller_sayings_helper": "Was der Caller außer den Zahlen sagt. Das Board merkt es sich für alle seine Bildschirme.",
   "sayings_no_board": "Es gibt noch kein Board, dessen Caller etwas sagen könnte.",

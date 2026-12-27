@@ -437,7 +437,7 @@ export default {
   "caller_voice": "Stem",
   "caller_voice_helper": "Opgenomen teksten klinken op elk apparaat als een mens. Een map in /media/homedarts/voices, zoals een stempakket van darts-caller, staat hier ook.",
   "caller_volume": "Volume van de caller",
-  "caller_volume_helper": "Hoe hard de caller en het gejuich klinken, naast het volume van het apparaat.",
+  "caller_volume_helper": "Hoe hard de caller en het gejuich klinken, naast het volume van het apparaat. Boven 100% wordt alleen een opgenomen stem harder.",
   "caller_sayings": "Uitspraken",
   "caller_sayings_helper": "Wat de caller zegt naast de getallen. Het bord onthoudt het voor al zijn schermen.",
   "sayings_no_board": "Er is nog geen bord waarvan de caller iets kan zeggen.",

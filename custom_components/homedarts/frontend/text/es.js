@@ -437,7 +437,7 @@ export default {
   "caller_voice": "Voz",
   "caller_voice_helper": "Las frases grabadas suenan como una persona en cualquier dispositivo. Una carpeta de /media/homedarts/voices, como un paquete de voz de darts-caller, también aparece aquí.",
   "caller_volume": "Volumen del locutor",
-  "caller_volume_helper": "Lo fuerte que suenan los anuncios y la ovación, además del volumen del dispositivo.",
+  "caller_volume_helper": "Lo fuerte que suenan los anuncios y la ovación, además del volumen del dispositivo. Por encima del 100 %, solo suena más fuerte una voz grabada.",
   "caller_sayings": "Frases",
   "caller_sayings_helper": "Lo que dice el caller además de los números. El tablero lo guarda para todas sus pantallas.",
   "sayings_no_board": "Todavía no hay ningún tablero cuyo caller pueda decir algo.",

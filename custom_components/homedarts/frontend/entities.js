@@ -104,6 +104,9 @@ export const LEADERBOARD_DEFAULTS = {
 
 export const PERIODS = ["all", "month", "week"];
 
+// The most of `caller_volume`: as his pack was recorded, 100, is the middle.
+export const LOUDEST_VOICE = 200;
+
 export const SCOREBOARD_DEFAULTS = {
   full_height: false,
   show_visit: true,
@@ -133,7 +136,7 @@ export const SCOREBOARD_DEFAULTS = {
   // The end of a match as a show: music, silence before the last darts, and a band for whoever wins.
   call_show: true,
   call_match: true,
-  // In percent, beside the volume of the device.
+  // In percent, beside the volume of the device: up to LOUDEST_VOICE.
   caller_volume: 100,
   // For blind and low-vision players: every dart, the route of a checkout and the next target.
   call_darts: "off",

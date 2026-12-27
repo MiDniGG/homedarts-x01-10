@@ -437,7 +437,7 @@ export default {
   "caller_voice": "Voix",
   "caller_voice_helper": "Les annonces enregistrées sonnent comme une personne sur chaque appareil. Un dossier de /media/homedarts/voices, comme un pack de voix de darts-caller, figure ici aussi.",
   "caller_volume": "Volume de l'annonceur",
-  "caller_volume_helper": "Le volume des annonces et de l'ovation, en plus de celui de l'appareil.",
+  "caller_volume_helper": "Le volume des annonces et de l'ovation, en plus de celui de l'appareil. Au-dessus de 100 %, seule une voix enregistrée est plus forte.",
   "caller_sayings": "Petites phrases",
   "caller_sayings_helper": "Ce que le caller dit en plus des chiffres. La cible le retient pour tous ses écrans.",
   "sayings_no_board": "Il n'y a pas encore de cible dont le caller pourrait dire quelque chose.",
