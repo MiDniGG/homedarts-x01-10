@@ -24,6 +24,7 @@ Unofficial community project, not affiliated with Autodarts. Not an official rel
 | Out-Modus in der Spielerliste | - | Knopf „OUT / wie Spiel“ neben den Startpunkten, Tippen wechselt Straight, Double, Master |
 | Namen in der Spielerliste | - | Feld „Name suchen oder neu“ filtert bekannte Spieler beim Tippen |
 | Nur das Voice-Pack | `caller_pack_only` | Nur die Aufnahmen des Packs sprechen, fehlende Ansagen bleiben stumm |
+| Lautstärke der Stimme | 0-100 % | 0-200 %, 100 % in der Mitte ist wie bisher; darüber wird eine aufgenommene Stimme lauter („Ton & Show“ oder Caller-Optionen) |
 | Einzelnen Dart entfernen | - | Dart antippen und entfernen (`homedarts.remove_dart`) |
 | Dart nachtragen | nur mit „Übungsspiel manuelle Eingabe“ | „+“ im ersten leeren Dart der Aufnahme, `homedarts.throw_dart` ohne den Schalter |
 | Status beim Herausziehen | springt sofort zurück | „Bereit“ erst nach 1,5 s ohne Hand am Board, kein Flackern |
@@ -55,7 +56,7 @@ Bedienung, Karten und alles Weitere: [Dokumentation des Originals](https://denni
 
 ## Versionen
 
-Version = Version des Originals + Revision der Patches, z. B. `2.27.0.1`.
+Version = Version des Originals + Revision der Patches, z. B. `2.27.0.2`.
 Der Workflow [`build.yml`](.github/workflows/build.yml) prüft täglich, ob es ein
 neues Release des Originals gibt, spielt die Patches ein, lässt alle Tests des
 Originals laufen und veröffentlicht ein Release mit `homedarts.zip`.

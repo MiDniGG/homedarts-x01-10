@@ -1,4 +1,4 @@
-From 151b18f6f758e960ae8be59cefde8a779f4f5b30 Mon Sep 17 00:00:00 2001
+From 45a3deb7f2bbce9724e5031236cf0aa4e026baa4 Mon Sep 17 00:00:00 2001
 From: Andreas Pries <6615476+MiDniGG@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 10:39:03 +0100
 Subject: [PATCH] =?UTF-8?q?:sparkles:=20X01,=20Cricket=20und=20Party-Spiel?=
@@ -30,18 +30,22 @@ Content-Transfer-Encoding: 8bit
 
 - Round the World, Around the Clock und Doppeltraining: jeder Spieler sieht sein
   nächstes Ziel, nicht nur der am Board
+
+- Lautstärke des Callers bis 200 %: 100 ist wie aufgenommen, darüber wird die
+  aufgenommene Stimme lauter, ein Limiter hält die Spitzen
 ---
  .github/labeler.yml                           |   1 +
  custom_components/homedarts/bot.py            |  13 +-
  custom_components/homedarts/drill_match.py    | 406 +++++++++++++++
  custom_components/homedarts/drills.py         |   6 +-
  custom_components/homedarts/export.py         |  14 +-
+ .../homedarts/frontend/caller-voice.js        |  34 +-
  .../homedarts/frontend/caller.js              |  17 +-
  .../homedarts/frontend/card-base.js           |  72 ++-
- .../homedarts/frontend/card-caller.js         |  18 +-
+ .../homedarts/frontend/card-caller.js         |  33 +-
  .../homedarts/frontend/dashboard.js           |  83 ++-
- .../homedarts/frontend/editors.js             |  22 +-
- .../homedarts/frontend/entities.js            |  25 +
+ .../homedarts/frontend/editors.js             |  25 +-
+ .../homedarts/frontend/entities.js            |  30 +-
  .../homedarts/frontend/game-panels.js         |  55 +-
  custom_components/homedarts/frontend/games.js |  47 +-
  .../homedarts/frontend/homedarts-card.js      |   6 +-
@@ -52,12 +56,15 @@ Content-Transfer-Encoding: 8bit
  custom_components/homedarts/frontend/looks.js |   4 +
  .../homedarts/frontend/scoreboard-card.js     | 128 ++++-
  .../homedarts/frontend/skins/state.js         |  26 +-
+ .../homedarts/frontend/sound-button.js        |   3 +-
  .../homedarts/frontend/sound/demo.js          |   2 +
- .../homedarts/frontend/text/de.js             |  23 +-
- .../homedarts/frontend/text/en.js             |  23 +-
- .../homedarts/frontend/text/es.js             |  23 +-
- .../homedarts/frontend/text/fr.js             |  23 +-
- .../homedarts/frontend/text/nl.js             |  23 +-
+ .../homedarts/frontend/sound/pages.js         |   2 +-
+ .../homedarts/frontend/sound/sheet.js         |   4 +-
+ .../homedarts/frontend/text/de.js             |  25 +-
+ .../homedarts/frontend/text/en.js             |  25 +-
+ .../homedarts/frontend/text/es.js             |  25 +-
+ .../homedarts/frontend/text/fr.js             |  25 +-
+ .../homedarts/frontend/text/nl.js             |  25 +-
  custom_components/homedarts/games.py          | 124 ++++-
  .../homedarts/games_coordinator.py            |  32 +-
  custom_components/homedarts/icons.json        |  12 +
@@ -84,13 +91,15 @@ Content-Transfer-Encoding: 8bit
  .../homedarts/translations/fr.json            |  57 ++-
  .../homedarts/translations/nl.json            |  57 ++-
  custom_components/homedarts/websocket.py      |   6 +-
- docs/cards.de.md                              |   4 +-
- docs/cards.md                                 |   4 +-
+ docs/cards.de.md                              |   6 +-
+ docs/cards.md                                 |   6 +-
  docs/entities.de.md                           |  12 +-
  docs/entities.md                              |  12 +-
  docs/games.de.md                              |   4 +-
  docs/games.md                                 |   4 +-
  docs/playground/games.json                    | 446 ++++++++--------
+ docs/scoreboard.de.md                         |   2 +-
+ docs/scoreboard.md                            |   2 +-
  docs/security.de.md                           |   2 +-
  docs/security.md                              |   2 +-
  docs/skins/homedarts-skin.d.ts                |  22 +-
@@ -103,7 +112,7 @@ Content-Transfer-Encoding: 8bit
  tests/fixtures/moments.json                   |  78 +--
  tests/fixtures/skin_api_1.json                |   5 +-
  tests/frontend/building-blocks.test.mjs       |   8 +-
- tests/frontend/card-caller.test.mjs           |  31 ++
+ tests/frontend/card-caller.test.mjs           |  74 ++-
  tests/frontend/come-and-go.test.mjs           |   2 +-
  tests/frontend/darts.test.mjs                 |   3 +-
  tests/frontend/editors.test.mjs               |  63 ++-
@@ -127,6 +136,7 @@ Content-Transfer-Encoding: 8bit
  tests/frontend/skins-pages.test.mjs           |   2 +-
  tests/frontend/skins-state.test.mjs           |   3 +-
  tests/frontend/skins-text.test.mjs            |   4 +
+ tests/frontend/sound-page.test.mjs            |   7 +-
  tests/frontend/status-card.test.mjs           |   6 +-
  tests/frontend/strategy.test.mjs              |  83 +++
  tests/frontend/takeout-button.test.mjs        | 166 ++++++
@@ -163,7 +173,7 @@ Content-Transfer-Encoding: 8bit
  tests/test_tournament_setup.py                |   8 +
  tests/test_training_undo.py                   |  48 +-
  tests/test_visit_by_hand.py                   | 378 ++++++++++++++
- 132 files changed, 6203 insertions(+), 839 deletions(-)
+ 139 files changed, 6311 insertions(+), 865 deletions(-)
  create mode 100644 custom_components/homedarts/drill_match.py
  create mode 100644 tests/frontend/more-players.test.mjs
  create mode 100644 tests/frontend/player-modes.test.mjs
@@ -694,6 +704,81 @@ index 60e1f8e7..2d4d78c5 100644
                  for key in PLAYER_COLUMNS
              ),
          ]
+diff --git a/custom_components/homedarts/frontend/caller-voice.js b/custom_components/homedarts/frontend/caller-voice.js
+index 0542585e..7c3c1337 100644
+--- a/custom_components/homedarts/frontend/caller-voice.js
++++ b/custom_components/homedarts/frontend/caller-voice.js
+@@ -172,7 +172,8 @@ export function utter(text, lang, volume = 1, { rate, pitch } = {}) {
+   const utterance = new SpeechSynthesisUtterance(text);
+   // The words are those of the card's language, so the voice must be too.
+   utterance.lang = lang;
+-  utterance.volume = volume;
++  // The voice of a browser gets no louder than it is.
++  utterance.volume = Math.min(1, volume);
+   if (rate) Object.assign(utterance, { rate, pitch });
+   const voice = bestVoice(lang);
+   if (voice) utterance.voice = voice;
+@@ -240,6 +241,8 @@ export const callerVoice = {
+   // How often a dart silenced it.
+   hushed: 0,
+   sounded: 0,
++  // What holds the peaks of a caller down who is louder than his recordings, see wayOut.
++  limiter: null,
+ };
+ // The decoded sounds kept, the most recent last.
+ const KEPT_SOUNDS = 64;
+@@ -271,6 +274,28 @@ const LOUDEST = 0.98;
+ // that fades sounds like somebody who falls silent.
+ const CUT = 0.12;
+ 
++// The caller can be louder than the recordings of a pack: a volume of 2 adds 14 decibels. The peaks of most of
++// them are as loud as a sound can be already, so a limiter holds those down, and what is heard gets louder by
++// about five. By its rules, it makes up for that by six tenths of what a full tone loses in it, which is taken
++// away again.
++const VOICE_LOUDER = Math.log2(10 ** (14 / 20));
++const VOICE_LIMIT = { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.04 };
++const VOICE_MAKES_UP = 10 ** ((-0.6 * VOICE_LIMIT.threshold * (1 - 1 / VOICE_LIMIT.ratio)) / 20);
++
++// Where the sounds of a pack go: at a volume of up to 1 straight to the device, beyond it through the limiter.
++function wayOut(context, volume) {
++  if (volume <= 1) return context.destination;
++  if (callerVoice.limiter?.context !== context) {
++    const [limit, trim] = [context.createDynamicsCompressor(), context.createGain()];
++    for (const [name, value] of Object.entries(VOICE_LIMIT)) limit[name].value = value;
++    trim.gain.value = 1 / VOICE_MAKES_UP;
++    limit.connect(trim);
++    trim.connect(context.destination);
++    callerVoice.limiter = { context, node: limit };
++  }
++  return callerVoice.limiter.node;
++}
++
+ // Where a decoded sound begins and ends, in seconds, and how much louder it has to be played.
+ export function soundShape(buffer) {
+   const { sampleRate, length } = buffer;
+@@ -369,18 +394,19 @@ export async function nextSound(urls, played, fetch) {
+ }
+ 
+ // Sounds that follow each other, on the clock of the audio context, so that no pause between
+-// them is longer than it should be, however busy the device is.
++// them is longer than it should be, however busy the device is. A volume above 1 is louder than the files.
+ export function playSounds(sounds, context, even, volume = 1) {
+   let at = Math.max(context.currentTime, callerVoice.rest);
+   const [begins, gains] = [[], []];
++  const level = volume > 1 ? volume ** VOICE_LOUDER : volume;
+   const sources = sounds.map((sound) => {
+     const source = context.createBufferSource();
+     source.buffer = sound.buffer;
+     const gain = context.createGain();
+-    gain.gain.value = (even ? sound.gain : 1) * volume;
++    gain.gain.value = (even ? sound.gain : 1) * level;
+     gains.push(gain);
+     source.connect(gain);
+-    gain.connect(context.destination);
++    gain.connect(wayOut(context, volume));
+     source.start(at, sound.from, sound.length);
+     begins.push(at);
+     at += sound.length + COMMA;
 diff --git a/custom_components/homedarts/frontend/caller.js b/custom_components/homedarts/frontend/caller.js
 index 5494caa9..97e9590c 100644
 --- a/custom_components/homedarts/frontend/caller.js
@@ -915,10 +1000,36 @@ index 513967ce..f8cf3eb3 100644
          // Passing the turn before the visit is over and undoing the last one need a second tap.
          this._call("homedarts", action === "next" ? "next_player" : "undo_visit", data({}));
 diff --git a/custom_components/homedarts/frontend/card-caller.js b/custom_components/homedarts/frontend/card-caller.js
-index 1cd12b8a..0f4ebd24 100644
+index 1cd12b8a..59398f3d 100644
 --- a/custom_components/homedarts/frontend/card-caller.js
 +++ b/custom_components/homedarts/frontend/card-caller.js
-@@ -562,6 +562,11 @@ export class CardCaller {
+@@ -3,6 +3,7 @@
+  * the settings name, and the calls that the scoreboard brings.
+  */
+ 
++import { LOUDEST_VOICE } from "./entities.js";
+ import { onCast } from "./page.js";
+ import { documentation, escapeHtml, fill, language, voiceLanguage } from "./texts.js";
+ import {
+@@ -160,9 +161,15 @@ export class CardCaller {
+     return voiceLanguage(this.card._hass);
+   }
+ 
+-  get volume() {
++  // How loud he speaks: 1 as his pack was recorded, up to 2 for louder than that.
++  get voiceVolume() {
+     const volume = this.config.caller_volume;
+-    return Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) / 100 : 1;
++    return Number.isFinite(volume) ? Math.min(LOUDEST_VOICE, Math.max(0, volume)) / 100 : 1;
++  }
++
++  // How loud everything around him is: only his voice gets louder than it was recorded.
++  get volume() {
++    return Math.min(1, this.voiceVolume);
+   }
+ 
+   // Whether this card has a switch for the sound at all: that of the caller or that of the show.
+@@ -562,6 +569,11 @@ export class CardCaller {
      });
    }
  
@@ -930,7 +1041,7 @@ index 1cd12b8a..0f4ebd24 100644
    // The names in a call that the pack has no sound for, though it records them.
    namesMissing(call) {
      const { voice } = this;
-@@ -573,13 +578,16 @@ export class CardCaller {
+@@ -573,13 +585,16 @@ export class CardCaller {
    partsOf(call, plays) {
      const { voice } = this;
      const words = [{ text: callerText(call, this.t) }];
@@ -950,7 +1061,7 @@ index 1cd12b8a..0f4ebd24 100644
    }
  
    // The calls as the show has them.
-@@ -664,7 +672,7 @@ export class CardCaller {
+@@ -664,7 +679,7 @@ export class CardCaller {
      if (callerVoice.sounded >= this.landed) return null;
      const { voice } = this;
      const sounds = voice && plays ? sayingSounds(saying, who) : [];
@@ -959,7 +1070,21 @@ index 1cd12b8a..0f4ebd24 100644
      const parts = spoken ? sounds.map((sound) => soundUrl(voice.sounds.get(sound))) : [];
      return { saying, spoken, plan: take ? [take] : parts, words: sayingWords(saying, who), even: voice?.recorded };
    }
-@@ -824,7 +832,7 @@ export class CardCaller {
+@@ -696,7 +711,7 @@ export class CardCaller {
+     if (spoken) {
+       this.offer(saying);
+       const { volume: level = 1, ...tone } = TONES[saying.mood];
+-      const how = { round, lang: this.lang, fetch: this.fetch, context, even, volume };
++      const how = { round, lang: this.lang, fetch: this.fetch, context, even, volume: this.voiceVolume };
+       const files = plan.map((url) => ({ url }));
+       await (files.length ? playCall(files, "", how) : sayWords(words, this.lang, volume * level, tone));
+     }
+@@ -820,11 +835,11 @@ export class CardCaller {
+     const { fetch, lang, voice } = this;
+     const { context } = callerAudio;
+     const { volume: soft, ...tone } = whisper ? TONES.whisper : { volume: 1 };
+-    const volume = this.volume * soft;
++    const volume = this.voiceVolume * soft;
      if (!voice || !context) return sayWords(words, lang, volume, tone);
      const plan = parts.map((part) => (part.sound ? { url: soundUrl(voice.sounds.get(part.sound)) } : part));
      const wait = callerAudio.voice === false && !passes(kind) ? { wait: SOUND_PATIENCE } : {};
@@ -1136,10 +1261,27 @@ index 5baa4630..19d3a39f 100644
            const scoreboard = scoreboardOptions(config);
            if (Object.keys(scoreboard).length) config.scoreboard = scoreboard;
 diff --git a/custom_components/homedarts/frontend/editors.js b/custom_components/homedarts/frontend/editors.js
-index 3fc711d3..3b72279a 100644
+index 3fc711d3..dcf54be7 100644
 --- a/custom_components/homedarts/frontend/editors.js
 +++ b/custom_components/homedarts/frontend/editors.js
-@@ -96,6 +96,8 @@ const FORM_HELPERS = {
+@@ -10,6 +10,7 @@ import {
+   HEAT_PALETTES,
+   IDLE_PANELS,
+   LEADERBOARD_DEFAULTS,
++  LOUDEST_VOICE,
+   PERIODS,
+   PLAYERS_DEFAULTS,
+   SCOREBOARD_DEFAULTS,
+@@ -64,7 +65,7 @@ const sayingsField = { name: "caller_sayings", type: SAYINGS_FIELD_TYPE, context
+ const speakerField = { name: "caller_speaker", type: SPEAKER_FIELD_TYPE, context: { device: "device_id", pack: "caller_voice" } };
+ const volumeField = {
+   name: "caller_volume",
+-  selector: { number: { min: 0, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } },
++  selector: { number: { min: 0, max: LOUDEST_VOICE, step: 5, mode: "slider", unit_of_measurement: "%" } },
+   default: SCOREBOARD_DEFAULTS.caller_volume,
+ };
+ // Every dart called by its points or its bed, for players who cannot see the board well.
+@@ -96,6 +97,8 @@ const FORM_HELPERS = {
    caller_options: "caller_options_helper",
    caller_voice: "caller_voice_helper",
    caller_volume: "caller_volume_helper",
@@ -1148,7 +1290,7 @@ index 3fc711d3..3b72279a 100644
    call_darts: "call_darts_helper",
    lobby_section: "lobby_section_helper",
    lobby_games: "lobby_games_helper",
-@@ -269,6 +271,7 @@ export const FORMS = {
+@@ -269,6 +272,7 @@ export const FORMS = {
        [
          "full_height",
          "show_visit",
@@ -1156,7 +1298,7 @@ index 3fc711d3..3b72279a 100644
          "show_status",
          "caller",
          "show_summary",
-@@ -291,6 +294,7 @@ export const FORMS = {
+@@ -291,6 +295,7 @@ export const FORMS = {
          ),
          dartCallsField(),
          voiceField,
@@ -1164,7 +1306,7 @@ index 3fc711d3..3b72279a 100644
          volumeField,
          sayingsField,
          speakerField,
-@@ -330,7 +334,7 @@ export const FORMS = {
+@@ -330,7 +335,7 @@ export const FORMS = {
        type: "expandable",
        name: "input_section",
        flatten: true,
@@ -1173,7 +1315,7 @@ index 3fc711d3..3b72279a 100644
      },
      {
        type: "expandable",
-@@ -397,13 +401,18 @@ export const strategyForm = (hass) => [
+@@ -397,13 +402,18 @@ export const strategyForm = (hass) => [
    deviceField,
    titleField,
    { name: "theme", selector: { theme: {} } },
@@ -1193,7 +1335,7 @@ index 3fc711d3..3b72279a 100644
        volumeField,
        speakerField,
        dartCallsField(),
-@@ -473,11 +482,18 @@ export const strategyForm = (hass) => [
+@@ -473,11 +483,18 @@ export const strategyForm = (hass) => [
  ];
  
  // Labels and help of the dashboard's settings that differ from those of the cards.
@@ -1214,10 +1356,16 @@ index 3fc711d3..3b72279a 100644
    overlay_view: "strategy_overlay_helper",
  };
 diff --git a/custom_components/homedarts/frontend/entities.js b/custom_components/homedarts/frontend/entities.js
-index 54d33815..1562bc69 100644
+index 54d33815..5207cf0e 100644
 --- a/custom_components/homedarts/frontend/entities.js
 +++ b/custom_components/homedarts/frontend/entities.js
-@@ -107,6 +107,8 @@ export const PERIODS = ["all", "month", "week"];
+@@ -104,9 +104,14 @@ export const LEADERBOARD_DEFAULTS = {
+ 
+ export const PERIODS = ["all", "month", "week"];
+ 
++// The most of `caller_volume`: as his pack was recorded, 100, is the middle.
++export const LOUDEST_VOICE = 200;
++
  export const SCOREBOARD_DEFAULTS = {
    full_height: false,
    show_visit: true,
@@ -1226,7 +1374,7 @@ index 54d33815..1562bc69 100644
    show_status: true,
    // A button that shows the scoreboard alone on the whole screen, which then stays on.
    fullscreen_button: true,
-@@ -115,6 +117,11 @@ export const SCOREBOARD_DEFAULTS = {
+@@ -115,6 +120,11 @@ export const SCOREBOARD_DEFAULTS = {
    sound_button: true,
    // The caller speaks only when switched on, and a tap unlocks the sound.
    caller: false,
@@ -1238,7 +1386,16 @@ index 54d33815..1562bc69 100644
    call_scores: true,
    call_checkouts: true,
    call_results: true,
-@@ -303,6 +310,7 @@ export const SCOREBOARD_KEYS = {
+@@ -126,7 +136,7 @@ export const SCOREBOARD_DEFAULTS = {
+   // The end of a match as a show: music, silence before the last darts, and a band for whoever wins.
+   call_show: true,
+   call_match: true,
+-  // In percent, beside the volume of the device.
++  // In percent, beside the volume of the device: up to LOUDEST_VOICE.
+   caller_volume: 100,
+   // For blind and low-vision players: every dart, the route of a checkout and the next target.
+   call_darts: "off",
+@@ -303,6 +313,7 @@ export const SCOREBOARD_KEYS = {
    outMode: "select.practice_out_mode",
    bullMode: "select.practice_bull_mode",
    maxRounds: "number.practice_max_rounds",
@@ -1246,7 +1403,7 @@ index 54d33815..1562bc69 100644
    doubleOut: "switch.practice_double_out",
    doubleIn: "switch.practice_double_in",
    bullOff: "switch.practice_bull_off",
-@@ -552,6 +560,23 @@ export function boardStatus(stateOf) {
+@@ -552,6 +563,23 @@ export function boardStatus(stateOf) {
    return ["", "throw"].includes(status) ? ["ready", "status_ready"] : ["unknown", "status_unknown"];
  }
  
@@ -2473,6 +2630,27 @@ index a5a75223..64bfa1e5 100644
        up: players.find((player) => player.up) ?? null,
        next: at(whole(attributes.next_player)),
        note: note.words,
+diff --git a/custom_components/homedarts/frontend/sound-button.js b/custom_components/homedarts/frontend/sound-button.js
+index 63cd7875..378649ee 100644
+--- a/custom_components/homedarts/frontend/sound-button.js
++++ b/custom_components/homedarts/frontend/sound-button.js
+@@ -5,7 +5,7 @@
+ 
+ import { callerAudio } from "./caller-voice.js";
+ import { voicePackName } from "./caller.js";
+-import { SCOREBOARD_DEFAULTS } from "./entities.js";
++import { LOUDEST_VOICE, SCOREBOARD_DEFAULTS } from "./entities.js";
+ import { gameState, gameView } from "./games.js";
+ import { loadLooks, wears } from "./looks.js";
+ import { chooseHere, layered, screenChoices } from "./moods.js";
+@@ -29,6 +29,7 @@ const SOUND_TOOLS = {
+   language,
+   layered,
+   loadLooks,
++  loudest: LOUDEST_VOICE,
+   readColor,
+   screenChoices,
+   showConfig,
 diff --git a/custom_components/homedarts/frontend/sound/demo.js b/custom_components/homedarts/frontend/sound/demo.js
 index 035226be..4c3846ee 100644
 --- a/custom_components/homedarts/frontend/sound/demo.js
@@ -2486,8 +2664,43 @@ index 035226be..4c3846ee 100644
    legs: player - 1,
    sets: 0,
    match_legs: player - 1,
+diff --git a/custom_components/homedarts/frontend/sound/pages.js b/custom_components/homedarts/frontend/sound/pages.js
+index 5d79f9d0..7c444fc5 100644
+--- a/custom_components/homedarts/frontend/sound/pages.js
++++ b/custom_components/homedarts/frontend/sound/pages.js
+@@ -55,7 +55,7 @@ function home(sheet) {
+     `<button type="button" class="big" data-do="caller" data-key="caller" ${pressed(speaks)}>${speaks ? "🔊" : "🔇"} ${sheet.t(speaks ? "sound_caller_on" : "sound_caller_off")}</button>` +
+     `<button type="button" class="big step" data-do="volume" data-value="-10" data-key="softer" aria-label="${sheet.t("sound_softer")}">−</button>` +
+     `<button type="button" class="big step" data-do="volume" data-value="10" data-key="louder" aria-label="${sheet.t("sound_louder")}">+</button></div>` +
+-    `<div class="level"><small id="volume">${sheet.t("sound_volume")}</small><progress max="100" value="${volume}" aria-labelledby="volume"></progress><small>${sheet.percent(volume)}</small></div>` +
++    `<div class="level"><small id="volume">${sheet.t("sound_volume")}</small><progress max="${sheet.tools.loudest}" value="${volume}" aria-labelledby="volume"></progress><small>${sheet.percent(volume)}</small></div>` +
+     `${speaks ? `<p class="words">${sheet.playing()}</p>` : ""}${aloud ? `<p class="note">${sheet.t("sound_aloud", { names: aloud })}</p>` : ""}${mute}</section>`;
+   const tile = (name) => {
+     const on = name === (mood ?? "usual");
+diff --git a/custom_components/homedarts/frontend/sound/sheet.js b/custom_components/homedarts/frontend/sound/sheet.js
+index 7db61441..24f7245f 100644
+--- a/custom_components/homedarts/frontend/sound/sheet.js
++++ b/custom_components/homedarts/frontend/sound/sheet.js
+@@ -146,7 +146,7 @@ export class SoundSheet {
+   }
+ 
+   get volume() {
+-    return Math.round(this.card._caller.volume * 100);
++    return Math.round(this.card._caller.voiceVolume * 100);
+   }
+ 
+   // What holds for good: on every screen, or on this one.
+@@ -424,7 +424,7 @@ export class SoundSheet {
+   }
+ 
+   do_volume(step) {
+-    const volume = Math.min(100, Math.max(LOWEST, this.volume + Number(step)));
++    const volume = Math.min(this.tools.loudest, Math.max(LOWEST, this.volume + Number(step)));
+     this.tools.chooseHere(this.card._deviceId, { caller_volume: volume });
+     clearTimeout(this.hearing);
+     // It is that of this screen, and the speakers have their own.
 diff --git a/custom_components/homedarts/frontend/text/de.js b/custom_components/homedarts/frontend/text/de.js
-index ecdcaeaa..67b3de40 100644
+index ecdcaeaa..69874263 100644
 --- a/custom_components/homedarts/frontend/text/de.js
 +++ b/custom_components/homedarts/frontend/text/de.js
 @@ -51,7 +51,7 @@ export default {
@@ -2520,6 +2733,15 @@ index ecdcaeaa..67b3de40 100644
    "show_status": "Board-Status anzeigen",
    "fullscreen_button": "Vollbild-Taste",
    "sound_button": "Taste „Ton & Show“",
+@@ -430,7 +437,7 @@ export default {
+   "caller_voice": "Stimme",
+   "caller_voice_helper": "Aufgenommene Ansagen klingen auf jedem Gerät wie ein Mensch. Ein Ordner in /media/homedarts/voices, etwa ein Voice-Pack von darts-caller, steht hier auch.",
+   "caller_volume": "Lautstärke des Callers",
+-  "caller_volume_helper": "Wie laut Ansagen und Jubel sind, neben der Lautstärke des Geräts.",
++  "caller_volume_helper": "Wie laut Ansagen und Jubel sind, neben der Lautstärke des Geräts. Über 100 % wird nur eine aufgenommene Stimme lauter.",
+   "caller_sayings": "Sprüche",
+   "caller_sayings_helper": "Was der Caller außer den Zahlen sagt. Das Board merkt es sich für alle seine Bildschirme.",
+   "sayings_no_board": "Es gibt noch kein Board, dessen Caller etwas sagen könnte.",
 @@ -769,6 +776,7 @@ export default {
    // Darts auf der Anzeigetafel korrigieren und eingeben
    "correct_title": "Dart {dart} korrigieren",
@@ -2584,7 +2806,7 @@ index ecdcaeaa..67b3de40 100644
    "strategy_overlay": "Ansicht Stream-Overlay",
    "strategy_overlay_helper": "Die Ansicht unter der Adresse des Dashboards mit /overlay am Ende, für eine Browserquelle in OBS; bei den Tabs steht sie nicht.",
 diff --git a/custom_components/homedarts/frontend/text/en.js b/custom_components/homedarts/frontend/text/en.js
-index d345e609..077a34c3 100644
+index d345e609..9672cc8f 100644
 --- a/custom_components/homedarts/frontend/text/en.js
 +++ b/custom_components/homedarts/frontend/text/en.js
 @@ -51,7 +51,7 @@ export default {
@@ -2617,6 +2839,15 @@ index d345e609..077a34c3 100644
    "show_status": "Show the board status",
    "fullscreen_button": "Full-screen button",
    "sound_button": "“Sound & show” button",
+@@ -433,7 +440,7 @@ export default {
+   "caller_voice": "Voice",
+   "caller_voice_helper": "Recorded calls sound like a person on every device. A folder of /media/homedarts/voices, such as a voice pack of darts-caller, is here as well.",
+   "caller_volume": "Volume of the caller",
+-  "caller_volume_helper": "How loud the calls and the cheer are, beside the volume of the device.",
++  "caller_volume_helper": "How loud the calls and the cheer are, beside the volume of the device. Above 100%, only a recorded voice gets louder.",
+   "caller_sayings": "Sayings",
+   "caller_sayings_helper": "What the caller says besides the numbers. The board keeps it for all its screens.",
+   "sayings_no_board": "There is no board yet whose caller could say something.",
 @@ -772,6 +779,7 @@ export default {
    // Correcting and entering darts on the scoreboard
    "correct_title": "Correct dart {dart}",
@@ -2681,7 +2912,7 @@ index d345e609..077a34c3 100644
    "strategy_overlay": "Stream overlay view",
    "strategy_overlay_helper": "The view at the address of the dashboard with /overlay at its end, for a browser source in OBS; the tabs leave it out.",
 diff --git a/custom_components/homedarts/frontend/text/es.js b/custom_components/homedarts/frontend/text/es.js
-index b2cdc680..72fad534 100644
+index b2cdc680..32f5e6ae 100644
 --- a/custom_components/homedarts/frontend/text/es.js
 +++ b/custom_components/homedarts/frontend/text/es.js
 @@ -51,7 +51,7 @@ export default {
@@ -2714,6 +2945,15 @@ index b2cdc680..72fad534 100644
    "show_status": "Mostrar el estado de la diana",
    "fullscreen_button": "Botón de pantalla completa",
    "sound_button": "Botón «Sonido y espectáculo»",
+@@ -430,7 +437,7 @@ export default {
+   "caller_voice": "Voz",
+   "caller_voice_helper": "Las frases grabadas suenan como una persona en cualquier dispositivo. Una carpeta de /media/homedarts/voices, como un paquete de voz de darts-caller, también aparece aquí.",
+   "caller_volume": "Volumen del locutor",
+-  "caller_volume_helper": "Lo fuerte que suenan los anuncios y la ovación, además del volumen del dispositivo.",
++  "caller_volume_helper": "Lo fuerte que suenan los anuncios y la ovación, además del volumen del dispositivo. Por encima del 100 %, solo suena más fuerte una voz grabada.",
+   "caller_sayings": "Frases",
+   "caller_sayings_helper": "Lo que dice el caller además de los números. El tablero lo guarda para todas sus pantallas.",
+   "sayings_no_board": "Todavía no hay ningún tablero cuyo caller pueda decir algo.",
 @@ -768,6 +775,7 @@ export default {
    "say_target": "Objetivo: {target}",
    "correct_title": "Corregir el dardo {dart}",
@@ -2778,7 +3018,7 @@ index b2cdc680..72fad534 100644
    "strategy_overlay": "Vista de superposición del stream",
    "strategy_overlay_helper": "La vista en la dirección del panel de control con /overlay al final, para una fuente de navegador en OBS; no aparece entre las pestañas.",
 diff --git a/custom_components/homedarts/frontend/text/fr.js b/custom_components/homedarts/frontend/text/fr.js
-index b92540d6..5901722d 100644
+index b92540d6..0e1848a6 100644
 --- a/custom_components/homedarts/frontend/text/fr.js
 +++ b/custom_components/homedarts/frontend/text/fr.js
 @@ -51,7 +51,7 @@ export default {
@@ -2811,6 +3051,15 @@ index b92540d6..5901722d 100644
    "show_status": "Afficher l'état de la cible",
    "fullscreen_button": "Bouton plein écran",
    "sound_button": "Bouton « Son et spectacle »",
+@@ -430,7 +437,7 @@ export default {
+   "caller_voice": "Voix",
+   "caller_voice_helper": "Les annonces enregistrées sonnent comme une personne sur chaque appareil. Un dossier de /media/homedarts/voices, comme un pack de voix de darts-caller, figure ici aussi.",
+   "caller_volume": "Volume de l'annonceur",
+-  "caller_volume_helper": "Le volume des annonces et de l'ovation, en plus de celui de l'appareil.",
++  "caller_volume_helper": "Le volume des annonces et de l'ovation, en plus de celui de l'appareil. Au-dessus de 100 %, seule une voix enregistrée est plus forte.",
+   "caller_sayings": "Petites phrases",
+   "caller_sayings_helper": "Ce que le caller dit en plus des chiffres. La cible le retient pour tous ses écrans.",
+   "sayings_no_board": "Il n'y a pas encore de cible dont le caller pourrait dire quelque chose.",
 @@ -768,6 +775,7 @@ export default {
    "say_target": "Visez\u00a0: {target}",
    "correct_title": "Corriger la fléchette {dart}",
@@ -2875,7 +3124,7 @@ index b92540d6..5901722d 100644
    "strategy_overlay": "Vue d'incrustation du stream",
    "strategy_overlay_helper": "La vue à l'adresse du tableau de bord suivie de /overlay, pour une source navigateur dans OBS\u00a0; elle n'apparaît pas dans les onglets.",
 diff --git a/custom_components/homedarts/frontend/text/nl.js b/custom_components/homedarts/frontend/text/nl.js
-index 1454deeb..0dec654f 100644
+index 1454deeb..009ff469 100644
 --- a/custom_components/homedarts/frontend/text/nl.js
 +++ b/custom_components/homedarts/frontend/text/nl.js
 @@ -51,7 +51,7 @@ export default {
@@ -2908,6 +3157,15 @@ index 1454deeb..0dec654f 100644
    "show_status": "Bordstatus tonen",
    "fullscreen_button": "Knop voor volledig scherm",
    "sound_button": "Knop ‘Geluid & show’",
+@@ -430,7 +437,7 @@ export default {
+   "caller_voice": "Stem",
+   "caller_voice_helper": "Opgenomen teksten klinken op elk apparaat als een mens. Een map in /media/homedarts/voices, zoals een stempakket van darts-caller, staat hier ook.",
+   "caller_volume": "Volume van de caller",
+-  "caller_volume_helper": "Hoe hard de caller en het gejuich klinken, naast het volume van het apparaat.",
++  "caller_volume_helper": "Hoe hard de caller en het gejuich klinken, naast het volume van het apparaat. Boven 100% wordt alleen een opgenomen stem harder.",
+   "caller_sayings": "Uitspraken",
+   "caller_sayings_helper": "Wat de caller zegt naast de getallen. Het bord onthoudt het voor al zijn schermen.",
+   "sayings_no_board": "Er is nog geen bord waarvan de caller iets kan zeggen.",
 @@ -768,6 +775,7 @@ export default {
    "say_target": "Doel: {target}",
    "correct_title": "Dart {dart} corrigeren",
@@ -6532,7 +6790,7 @@ index 30702115..e7a19690 100644
      }
  )
 diff --git a/docs/cards.de.md b/docs/cards.de.md
-index 2a84826c..131bb495 100644
+index 2a84826c..9035ff7e 100644
 --- a/docs/cards.de.md
 +++ b/docs/cards.de.md
 @@ -305,8 +305,8 @@ Wähle das nächste Spiel direkt am Board, ohne Handy: Tippe zwischen den Spiele
@@ -6546,8 +6804,17 @@ index 2a84826c..131bb495 100644
      - **Wer mit wem spielt:** *Mischen* lost die Reihenfolge aus und sagt, wer beginnt. Zu viert bei X01 oder einem Cricket-Spiel, der Bot eingeschlossen, spielen mit *Zwei Teams* 1 und 3 gegen 2 und 4, und die Auswahl sagt, wer gegen wen spielt und was beide Teams im Schnitt werfen. *Partner wechseln* und *Ausgeglichene Teams* [ändern die Teams](games.de.md#teams).
  - **Format:** Legs zum Satzgewinn und Sätze zum Sieg, für ein Match mehrerer Spieler, mit einem Satz, der sagt, was sie bedeuten. Bei einem Turnier sagt ein Satz, wie das gewählte Format gespielt wird und wie viele Matches es mit diesen Spielern hat.
  - **Die Regel des Spiels:** Unter dem gewählten Spiel steht, was am meisten von ihm abhängt, so, wie es das letzte Spiel hatte: der Out-Modus von X01 und Gotcha, *Straight*, *Double* oder *Master*, das Ziel von Gotcha, die Löcher von Golf, die Runden von Count-Up, die Reihenfolge von Round the World, das Halbieren von Bermuda und Three in a Bed von Wild Mouse.
+@@ -448,7 +448,7 @@ Seiten ohne Inhalt werden übersprungen. Ein Dart, ein neues Spiel oder ein Tipp
+ | `call_route` | Wahrheitswert | `false` | Den Weg eines Checkouts ansagen, und nach jedem Dart, der einen anderen lässt, das Feld, das als Nächstes kommt |
+ | `call_target` | Wahrheitswert | `false` | Das nächste Ziel eines Trainings- oder Partyspiels ansagen, etwa Doppel 16 |
+ | `caller_voice` | Text | leer | Ein [Voice-Pack](scoreboard.de.md#voice-packs): der Name eines Ordners in `/media/homedarts/voices` mit aufgenommenen Ansagen, etwa eines Packs von darts-caller oder [einer Stimme, die du aufgenommen hast](scoreboard.de.md#eine-bessere-stimme); leer ist die Stimme des Browsers |
+-| `caller_volume` | Zahl, 0–100 | `100` | Wie laut Caller und Jubel sind, in Prozent, neben der Lautstärke des Geräts |
++| `caller_volume` | Zahl, 0–200 | `100` | Wie laut Caller und Jubel sind, in Prozent, neben der Lautstärke des Geräts. Über 100 wird nur eine aufgenommene Stimme lauter: ihre leisen Worte am meisten, ihre Spitzen nicht, damit sie klar bleibt |
+ | `lobby` | Wahrheitswert | `true` | Die [Spielauswahl](#spielauswahl) und den [Plan des Tages](games.de.md#trainingspläne) anbieten |
+ | `lobby_games` | Liste von Spielen | jedes Spiel | Die Spiele, die die Spielauswahl anbietet, etwa `["501", cricket, killer]`; den Plan des Tages gibt es nur, wenn alle seine Spiele dazugehören |
+ | `lobby_after` | Sekunden, 0–600 | `8` | Wie lange das Ergebnis eines Spiels bleibt, bevor sich die Spielauswahl von selbst öffnet, das eines Trainingsplans mindestens eine Minute; `0` zeigt es, bis du auf **Neues Spiel** tippst |
 diff --git a/docs/cards.md b/docs/cards.md
-index 52b9bc81..a27150bd 100644
+index 52b9bc81..4511269e 100644
 --- a/docs/cards.md
 +++ b/docs/cards.md
 @@ -305,8 +305,8 @@ Choose the next game at the board, without a phone: tap **New game** below the s
@@ -6561,6 +6828,15 @@ index 52b9bc81..a27150bd 100644
      - **Who plays with whom:** *Shuffle* draws the order and says who starts. With four players of X01 or a Cricket game, the bot included, *Two teams* plays 1 and 3 against 2 and 4, and the screen says who plays against whom and what both teams score on average. *New partners* and *Even teams* [change the teams](games.md#teams).
  - **Format:** legs to win a set and sets to win, for a match of several players, with a sentence that says what they mean. For a tournament, a sentence says how the chosen format is played, and how many matches it has with these players.
  - **The rule of the game:** below the chosen game stands what most depends on it, as the last game had it: the out mode of X01 and Gotcha, *Straight*, *Double* or *Master*, the target of Gotcha, the holes of Golf, the rounds of Count-Up, the order of Round the World, the halving of Bermuda and three in a bed of Wild Mouse.
+@@ -448,7 +448,7 @@ Panels with nothing to show are skipped. A dart, a new game or a tap anywhere en
+ | `call_route` | boolean | `false` | Call the route of a checkout, and after each dart that leaves another one the bed that comes next |
+ | `call_target` | boolean | `false` | Call the next target of a training or party game, such as Double 16 |
+ | `caller_voice` | text | empty | A [voice pack](scoreboard.md#voice-packs): the name of a folder of `/media/homedarts/voices` with recorded calls, such as a pack of darts-caller or [a voice that you recorded](scoreboard.md#a-better-voice); empty is the browser's voice |
+-| `caller_volume` | number, 0–100 | `100` | How loud the caller and the cheer are, in percent, beside the volume of the device |
++| `caller_volume` | number, 0–200 | `100` | How loud the caller and the cheer are, in percent, beside the volume of the device. Above 100, only a recorded voice gets louder: its quiet words most, and its peaks not at all, so that it stays clear |
+ | `lobby` | boolean | `true` | Offer the [new game screen](#new-game-screen) and the [plan of the day](games.md#training-plans) |
+ | `lobby_games` | list of games | every game | The games the new game screen offers, for example `["501", cricket, killer]`; the plan of the day is offered only if all its games are among them |
+ | `lobby_after` | seconds, 0–600 | `8` | How long the result of a game stays before the new game screen opens by itself, that of a training plan at least a minute; `0` keeps it until you tap **New game** |
 diff --git a/docs/entities.de.md b/docs/entities.de.md
 index 00f1c0b6..d03d3726 100644
 --- a/docs/entities.de.md
@@ -7258,6 +7534,32 @@ index 916e4e80..cc272841 100644
  {"beds":[],"game":{"visit_id":16,"result":{"decides":"match","winners":[2],"draw":false,"final":true},"winner":2,"won":false,"visit":[],"scored":null,"tension":0,"worth":null},"rows":{"1":{"legs":1,"sets":1,"match_legs":1}}}
  ]},
  "gotcha":{"players":3,"facts":[
+diff --git a/docs/scoreboard.de.md b/docs/scoreboard.de.md
+index 5d99b8ae..131e6f92 100644
+--- a/docs/scoreboard.de.md
++++ b/docs/scoreboard.de.md
+@@ -215,7 +215,7 @@ Die Tabelle ordnet nach Punkten, zwei für einen Sieg und einen für ein [Unents
+ 
+ Von oben nach unten geht die Seite von dem, was für einen Moment gilt, zu dem, was immer gilt:
+ 
+-- **Dieser Bildschirm:** der Caller an oder aus, und wie laut. Das gilt nur für dieses eine Gerät. Spricht der Caller aus [Lautsprechern im Raum](speakers.de.md), ist der Schalter der von allen, und die Seite nennt die Lautsprecher; wie laut sie sind, steht auf deren eigener Seite.
++- **Dieser Bildschirm:** der Caller an oder aus, und wie laut. In der Mitte, bei 100 %, ist eine aufgenommene Stimme so laut wie ihre Dateien; bis 200 % wird sie lauter, für einen Raum mit Musik. Das gilt nur für dieses eine Gerät. Spricht der Caller aus [Lautsprechern im Raum](speakers.de.md), ist der Schalter der von allen, und die Seite nennt die Lautsprecher; wie laut sie sind, steht auf deren eigener Seite.
+ - **Heute Abend:** die Stimmung, auf allen Bildschirmen des Boards. Sie geht von selbst: Sechs Stunden nach dem letzten Dart ist alles wieder wie immer.
+ 
+     | Stimmung | Was sie tut |
+diff --git a/docs/scoreboard.md b/docs/scoreboard.md
+index a9a9dda7..b1816ba1 100644
+--- a/docs/scoreboard.md
++++ b/docs/scoreboard.md
+@@ -215,7 +215,7 @@ The table ranks by points, two for a win and one for a [draw](games.md#best-of-a
+ 
+ From top to bottom, the page goes from what holds for a moment to what holds for good:
+ 
+-- **This screen:** the caller on or off, and how loud. It holds for this one device alone. Where the caller speaks from [speakers of your home](speakers.md), the switch is that of everybody, and the page names the speakers; how loud they are stands on their own page.
++- **This screen:** the caller on or off, and how loud. In the middle, at 100%, a recorded voice is as loud as its files; up to 200%, it gets louder than that, for a room with music. It holds for this one device alone. Where the caller speaks from [speakers of your home](speakers.md), the switch is that of everybody, and the page names the speakers; how loud they are stands on their own page.
+ - **Tonight:** the mood, on every screen of the board. It goes by itself: six hours after the last dart, everything is as usual again.
+ 
+     | Mood | What it does |
 diff --git a/docs/security.de.md b/docs/security.de.md
 index a4911576..4a6148c2 100644
 --- a/docs/security.de.md
@@ -8020,10 +8322,67 @@ index 5c5debc1..0ffa6abb 100644
  
  test("the pad chooses its keys or its board with the segmented control of every card", () => {
 diff --git a/tests/frontend/card-caller.test.mjs b/tests/frontend/card-caller.test.mjs
-index 5ce47b94..06115392 100644
+index 5ce47b94..13c6f245 100644
 --- a/tests/frontend/card-caller.test.mjs
 +++ b/tests/frontend/card-caller.test.mjs
-@@ -779,6 +779,37 @@ test("a name without a sound is left out of the calls of a pack, and no other vo
+@@ -71,7 +71,14 @@ class Context extends window.EventTarget {
+ 
+   createGain() {
+     const gain = { value: 1, levels: [], setTargetAtTime: (value) => gain.levels.push(value) };
+-    return { gain, connect() {} };
++    const node = { gain, connect: (to) => (node.to = to) };
++    return node;
++  }
++
++  createDynamicsCompressor() {
++    const limit = { connect: (to) => (limit.to = to) };
++    for (const name of ["threshold", "knee", "ratio", "attack", "release"]) limit[name] = {};
++    return limit;
+   }
+ 
+   async decodeAudioData(data) {
+@@ -643,6 +650,40 @@ test("the volume of the caller is a share of that of the device, and anything el
+   }
+ });
+ 
++test("a recorded voice gets louder than its files, with its peaks held down, and nothing else does", async () => {
++  const said = async (caller_volume) => {
++    loaded();
++    const { card, tap } = scoreboard({ caller_volume, caller_voice: "home" }, inHome(["caller_on"]));
++    tap();
++    await turns();
++    const { context } = callerAudio;
++    const [{ gain }] = context.started;
++    card.remove();
++    await settle();
++    return { context, gain };
++  };
++  const usual = await said(100);
++  assert.equal(usual.gain.to, usual.context.destination);
++  const half = await said(150);
++  const loud = await said(200);
++  const most = await said(900);
++  // Five times is 14 decibels.
++  const times = ({ gain }) => Math.round((gain.gain.value / usual.gain.gain.value) * 100) / 100;
++  assert.deepEqual([half, loud, most].map(times), [2.57, 5.01, 5.01]);
++  assert.equal(loud.gain.to.threshold.value, -3);
++  assert.ok(loud.gain.to.to.gain.value < 1);
++  assert.equal(loud.gain.to.to.to, loud.context.destination);
++  // Every sound of a page goes through the same limiter.
++  const sound = { buffer: {}, from: 0, length: 1, gain: 1 };
++  loaded();
++  const context = new Context();
++  const over = playSounds([sound, sound], context, true, 2);
++  const [one, other] = context.started;
++  assert.equal(one.gain.to, other.gain.to);
++  other.onended();
++  await over;
++});
++
+ // A pack in Home Assistant, whose files `send(url)` hands out; a key with a list has several.
+ const inHome = (keys, send = () => ({ ok: true })) => {
+   const asked = [];
+@@ -779,6 +820,37 @@ test("a name without a sound is left out of the calls of a pack, and no other vo
    card.remove();
  });
  
@@ -9435,6 +9794,24 @@ index 5b5de797..93babe82 100644
      if (state && weight(kinds.get(state.game.kind)?.state) < weight(state)) kinds.set(state.game.kind, { ...item, state });
    }
    const games = [...kinds.values()].map(
+diff --git a/tests/frontend/sound-page.test.mjs b/tests/frontend/sound-page.test.mjs
+index 57088720..8130b7b4 100644
+--- a/tests/frontend/sound-page.test.mjs
++++ b/tests/frontend/sound-page.test.mjs
+@@ -174,8 +174,11 @@ test("everybody switches the caller and its volume for this screen, also where t
+   assert.deepEqual(speech.spoken.slice(before), ["Caller on"]);
+   await tap("louder");
+   await tap("louder");
+-  await tap("louder");
+-  assert.equal(card._config.caller_volume, 100);
++  assert.deepEqual([card._config.caller_volume, part("progress").value, part("progress").max], [100, 100, 200]);
++  // The middle is as loud as the recordings are, and there is more than that.
++  for (let taps = 0; taps < 12; taps += 1) await tap("louder");
++  assert.equal(card._config.caller_volume, 200);
++  for (let taps = 0; taps < 10; taps += 1) await tap("softer");
+   await tap("caller");
+   assert.equal(callerAudio.unlocked, false);
+   await tap("softer");
 diff --git a/tests/frontend/status-card.test.mjs b/tests/frontend/status-card.test.mjs
 index 3e404333..485d6e1a 100644
 --- a/tests/frontend/status-card.test.mjs
